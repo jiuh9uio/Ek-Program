@@ -15,6 +15,8 @@ jobs:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -171,10 +173,15 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-          COMMIT_MSG: ${{ github.event.head_commit.message }}
         run: |
           $v = $env:EK_VERSION
-          $notes = if ($env:COMMIT_MSG) { ($env:COMMIT_MSG -split "`n" | Where-Object { $_ -notmatch '^(Co-Authored-By|Claude-Session):' }) -join "`n" } else { "EK-Service $v" }
+          # „Was ist neu?“: alle Änderungen seit der zuletzt veröffentlichten Version
+          $prev = gh release view --json tagName --jq .tagName 2>$null
+          git fetch --tags --quiet
+          $range = if ($prev -and (git rev-parse -q --verify "refs/tags/$prev")) { "$prev..HEAD" } else { 'HEAD~1..HEAD' }
+          $notes = (git log $range --format='%B%n' | Where-Object { $_ -notmatch '^(Co-Authored-By|Claude-Session):' }) -join "`n"
+          $notes = ($notes -replace "(`n\s*){3,}", "`n`n").Trim()
+          if (-not $notes) { $notes = "EK-Service $v" }
           Set-Content "$env:RUNNER_TEMP\notes.txt" $notes.Trim() -Encoding UTF8
           gh release create "v$v" "dist-app\EK-Service-Setup-$v.exe" "dist-app\EK-Service-Programm-$v.zip" windows\EK-Service-Update.bat --title "EK-Service $v" --notes-file "$env:RUNNER_TEMP\notes.txt" --target $env:GITHUB_SHA --latest
           if ($LASTEXITCODE -ne 0) { throw 'Veröffentlichen fehlgeschlagen' }
