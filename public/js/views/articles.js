@@ -111,37 +111,39 @@ export async function render(el, { can, setActions }) {
       body: `<form id="af" class="form-grid form-2col">
         <div class="field cat-wrap"><span>Artikelname * ${ro ? '' : '<small class="muted">– tippen für Vorschläge aus dem Produktkatalog</small>'}</span><input name="name" value="${esc(a.name || '')}" required autocomplete="off" ${dis(ro)}>
           <div class="cat-sug" id="cat-sug" hidden></div></div>
-        <label class="field"><span>Artikelnummer <small class="muted">(leer = automatisch)</small></span><input name="article_no" value="${esc(a.article_no || '')}" placeholder="z. B. AFG-001" ${dis(ro)}></label>
-        <label class="field"><span>Kategorie</span><select name="category_id" ${dis(ro)}>${options(cats.filter((c) => c.active || c.id === a.category_id), a.category_id)}</select></label>
-        <label class="field"><span>Hersteller</span><input name="manufacturer" value="${esc(a.manufacturer || '')}" ${dis(ro)}></label>
-        <label class="field"><span>Lieferant</span><select name="supplier_id" ${dis(ro)}>${options(sups.filter((s) => s.active || s.id === a.supplier_id), a.supplier_id)}</select></label>
-        <label class="field"><span>Lagerort</span><select name="location_id" ${dis(ro)}>${options(locs.filter((l) => l.active || l.id === a.location_id), a.location_id)}</select></label>
-        <label class="field"><span>Gebindegröße</span><input name="pack_size" value="${esc(a.pack_size || '')}" placeholder="z. B. 24 x 0,33 l" ${dis(ro)}></label>
-        <label class="field"><span>Mengeneinheit (Zähleinheit)</span><select name="unit_id" ${dis(ro)}>${options(units, a.unit_id)}</select></label>
-        <label class="field"><span>Bestelleinheit (optional, z. B. Karton)</span><select name="order_unit_id" ${dis(ro)}>${options(units, a.order_unit_id, { empty: '– wie Zähleinheit –' })}</select></label>
-        <label class="field"><span>Inhalt je Bestelleinheit (in Zähleinheiten)</span><input name="units_per_order" inputmode="decimal" value="${fmtNum(a.units_per_order ?? 1)}" ${dis(ro)}></label>
+        <label class="field"><span>Einheit (gezählt wird in …)</span><select name="unit_id" ${dis(ro)}>${options(units, a.unit_id)}</select></label>
         ${ro ? '' : '<div class="field span2 order-how"><span>📦 Wie wird bestellt?</span><div class="chips" id="order-chips"></div></div>'}
-        <label class="field"><span>Einkaufspreis netto (€ je Einheit)</span><input name="price_net" inputmode="decimal" value="${fmtNum(a.price_net)}" ${dis(roP)}></label>
-        <label class="field"><span>Mindestbestellmenge</span><input name="min_order_qty" inputmode="decimal" value="${fmtNum(a.min_order_qty)}" ${dis(ro)}></label>
-        <label class="field"><span>Mindestbestand (MIN)</span><input name="min_stock" inputmode="decimal" value="${fmtNum(a.min_stock)}" ${dis(roMM)}></label>
-        <label class="field"><span>Maximalbestand (MAX, Zielbestand)</span><input name="max_stock" inputmode="decimal" value="${fmtNum(a.max_stock)}" ${dis(roMM)}></label>
-        <label class="field"><span>Bestellintervall / Gebindeschritt</span><input name="order_step" inputmode="decimal" value="${fmtNum(a.order_step)}" ${dis(ro)}></label>
+        <label class="field"><span>Mindestens da (MIN)</span><input name="min_stock" inputmode="decimal" value="${fmtNum(a.min_stock)}" ${dis(roMM)}></label>
+        <label class="field"><span>Auffüllen bis (MAX)</span><input name="max_stock" inputmode="decimal" value="${fmtNum(a.max_stock)}" ${dis(roMM)}></label>
+        <label class="field"><span>Lieferant</span><select name="supplier_id" ${dis(ro)}>${options(sups.filter((s) => s.active || s.id === a.supplier_id), a.supplier_id)}</select></label>
+        <div class="hint span2" id="calc-hint"></div>
         ${id ? `<div class="field"><span>Aktueller Ist-Bestand</span><div class="static">${a.current_stock === null ? 'nicht kontrolliert' : fmtQty(a.current_stock) + ' ' + esc(a.unit_plural || '')} ${a.stock_checked_at ? `<small class="muted">(${fmtDateTime(a.stock_checked_at)})</small>` : ''}
           ${can('articles.manage') ? '<button type="button" class="btn btn-sm" id="corr">Korrigieren</button>' : ''}</div></div>`
         : `<label class="field"><span>Anfangsbestand (optional)</span><input name="current_stock" inputmode="decimal" placeholder="leer = nicht kontrolliert"></label>`}
+        <details class="art-simple-more span2" ${presetCode ? 'open' : ''}><summary>Weitere Angaben (Kategorie, Lagerort, Preis, Barcode …)</summary><div class="form-grid form-2col">
+        <label class="field"><span>Artikelnummer <small class="muted">(leer = automatisch)</small></span><input name="article_no" value="${esc(a.article_no || '')}" placeholder="z. B. AFG-001" ${dis(ro)}></label>
+        <label class="field"><span>Kategorie</span><select name="category_id" ${dis(ro)}>${options(cats.filter((c) => c.active || c.id === a.category_id), a.category_id)}</select></label>
+        <label class="field"><span>Hersteller</span><input name="manufacturer" value="${esc(a.manufacturer || '')}" ${dis(ro)}></label>
+        <label class="field"><span>Lagerort</span><select name="location_id" ${dis(ro)}>${options(locs.filter((l) => l.active || l.id === a.location_id), a.location_id)}</select></label>
+        <label class="field"><span>Gebindegröße</span><input name="pack_size" value="${esc(a.pack_size || '')}" placeholder="z. B. 24 x 0,33 l" ${dis(ro)}></label>
+        <label class="field"><span>Bestelleinheit (optional, z. B. Karton)</span><select name="order_unit_id" ${dis(ro)}>${options(units, a.order_unit_id, { empty: '– wie Zähleinheit –' })}</select></label>
+        <label class="field"><span>Inhalt je Bestelleinheit (in Zähleinheiten)</span><input name="units_per_order" inputmode="decimal" value="${fmtNum(a.units_per_order ?? 1)}" ${dis(ro)}></label>
+        <label class="field"><span>Einkaufspreis netto (€ je Einheit)</span><input name="price_net" inputmode="decimal" value="${fmtNum(a.price_net)}" ${dis(roP)}></label>
+        <label class="field"><span>Mindestbestellmenge</span><input name="min_order_qty" inputmode="decimal" value="${fmtNum(a.min_order_qty)}" ${dis(ro)}></label>
+        <label class="field"><span>Bestellintervall / Gebindeschritt</span><input name="order_step" inputmode="decimal" value="${fmtNum(a.order_step)}" ${dis(ro)}></label>
         <label class="field"><span>Sortierung (Einkaufsmodus)</span><input name="sort_order" inputmode="numeric" value="${a.sort_order ?? 0}" ${dis(ro)}></label>
         <label class="check"><input type="checkbox" name="active" ${a.active ? 'checked' : ''} ${dis(ro)}> Aktiv (im Einkaufsmodus sichtbar)</label>
         <label class="field span2"><span>Bemerkungen</span><textarea name="notes" rows="2" ${dis(ro)}>${esc(a.notes || '')}</textarea></label>
         <div class="field span2"><span>Artikelbild (optional)</span>
           <div class="img-edit"><img id="img-prev" alt="" ${image ? `src="${image}"` : 'hidden'}>
           ${ro ? '' : '<label class="btn btn-sm">Bild wählen / Foto<input type="file" accept="image/*" capture="environment" id="img-in" hidden></label><button type="button" class="btn btn-sm" id="img-del">Bild entfernen</button>'}</div></div>
-        <div class="hint span2" id="calc-hint"></div>
         <div class="field span2 codes-box"><span>🏷️ Barcodes / QR-Codes / Etiketten-Code</span>
           <div id="code-list"></div>
           ${ro ? '' : `<div class="row"><input id="code-in" data-scan-accept placeholder="Code scannen oder eintippen, dann Enter" autocomplete="off" value="${esc(presetCode)}">
             <button type="button" class="btn btn-sm" id="code-add">Hinzufügen</button>${id ? '<button type="button" class="btn btn-sm" id="code-gen">Eigenen Code erzeugen</button>' : ''}</div>`}
           ${id ? '<div class="btn-row mt"><button type="button" class="btn btn-sm" id="lbl-a4">🖨️ Etikett A4</button><button type="button" class="btn btn-sm" id="lbl-bon">🧾 Etikett Bondrucker</button></div>' : ''}
         </div>
+        </div></details>
       </form>
       ${id && a.movements?.length ? `<details class="mt"><summary>Bestandsbewegungen (${a.movements.length})</summary><div class="table-wrap"><table class="table table-sm"><thead><tr><th>Zeit</th><th>Art</th><th class="num">Vorher</th><th class="num">Nachher</th><th class="num">Änderung</th><th>Benutzer</th><th>Bemerkung</th></tr></thead>
         <tbody>${a.movements.map((mv) => `<tr><td>${fmtDateTime(mv.at)}</td><td>${({ count: 'Kontrolle', receipt: 'Wareneingang', correction: 'Korrektur' })[mv.type]}</td><td class="num">${mv.qty_before === null ? '–' : fmtQty(mv.qty_before)}</td><td class="num">${mv.qty_after === null ? '–' : fmtQty(mv.qty_after)}</td><td class="num">${mv.delta === null ? '' : (mv.delta > 0 ? '+' : '') + fmtQty(mv.delta)}</td><td>${esc(mv.user_name || '')}</td><td>${esc([mv.note, mv.list_number].filter(Boolean).join(' · '))}</td></tr>`).join('')}</tbody></table></div></details>` : ''}`,

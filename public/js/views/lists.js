@@ -21,7 +21,7 @@ const FILTERS = [
 async function renderOverview(el, { can, setActions }) {
   let filter = sessionStorage.getItem('ek.lists.filter') || 'open';
   let q = '';
-  const actions = setActions(can('list.create') ? '<button class="btn btn-primary" id="new-list">+ Neue Einkaufsliste</button>' : '');
+  const actions = setActions(can('list.create') ? '<button class="btn btn-primary" id="new-list">🛒 Einkauf starten</button>' : '');
   actions.querySelector('#new-list')?.addEventListener('click', () => newListWizard());
 
   el.innerHTML = `

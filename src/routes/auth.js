@@ -4,7 +4,20 @@ const v = require('../http/validate');
 const A = require('../auth');
 const { audit, diff } = require('../services/audit');
 
-module.exports = function register(router) {
+const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+
+module.exports = function register(router, { config = {} } = {}) {
+  // Ohne Anmeldung starten (nur Windows-Programm, nur dieses Gerät): automatisch als Administrator
+  router.post('/api/auth/auto', { auth: false }, ({ db, req, setCookie }) => {
+    if (!config.autoLogin || !LOOPBACK.has(req.socket.remoteAddress)) throw new HttpError(403, 'Automatische Anmeldung ist nicht aktiv.');
+    const user = db.get("SELECT * FROM users WHERE active = 1 AND role = 'admin' ORDER BY id LIMIT 1");
+    if (!user) throw new HttpError(409, 'Kein aktiver Administrator vorhanden.');
+    const token = A.createSession(db, user.id, req.headers['user-agent']);
+    db.run('UPDATE users SET last_login_at = ? WHERE id = ?', new Date().toISOString(), user.id);
+    setCookie(token, 60 * 60 * 24 * 30);
+    return { user: A.publicUser(user) };
+  });
+
   // Benutzerkacheln für die Touch-Anmeldung (nur Namen, keine sensiblen Daten)
   router.get('/api/auth/users', { auth: false }, ({ db }) =>
     db.all('SELECT id, username, display_name, role FROM users WHERE active = 1 ORDER BY role DESC, display_name COLLATE NOCASE'));
@@ -43,7 +56,8 @@ module.exports = function register(router) {
   router.get('/api/auth/me', {}, ({ db, user }) => ({
     user: A.publicUser(user),
     company_name: db.getSetting('company_name', ''),
-    default_admin_password: user.role === 'admin' && !!db.getSetting('default_admin_password', false),
+    default_admin_password: !config.autoLogin && user.role === 'admin' && !!db.getSetting('default_admin_password', false),
+    auto_login: !!config.autoLogin,
     permissions_catalog: A.PERMISSIONS,
   }));
 

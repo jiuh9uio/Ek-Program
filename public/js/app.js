@@ -5,24 +5,35 @@ import { enableScanner, setFallbackHandler } from './scanner.js';
 import { initUpdater, renderUpdateBanner } from './update.js';
 import { setUser, prefs as rwPrefs, setPrefs as rwSetPrefs, checkAchievements, sound } from './reward.js';
 
+// Vier Hauptpunkte: Start · Einkaufen · Artikel · Einstellungen. Unterpunkte erscheinen als Reiter.
 const VIEWS = {
-  dashboard: { label: 'Dashboard', icon: '▦', load: () => import('./views/dashboard.js') },
-  mode: { label: 'Einkaufsmodus', icon: '✓', load: () => import('./views/mode.js'), perm: ['stock.count', 'list.create'] },
-  count: { label: 'Bestandszählungen', icon: '📋', load: () => import('./views/count.js'), perm: ['stock.count'] },
-  lists: { label: 'Einkaufslisten', icon: '☰', load: () => import('./views/lists.js') },
-  articles: { label: 'Artikel', icon: '▤', load: () => import('./views/articles.js') },
-  suppliers: { label: 'Lieferanten', icon: '⛟', load: () => import('./views/suppliers.js') },
-  master: { label: 'Stammdaten', icon: '⚙', load: () => import('./views/master.js'), perm: ['articles.manage'] },
-  printers: { label: 'Drucker', icon: '⎙', load: () => import('./views/printers.js'), perm: ['printers.manage'] },
-  users: { label: 'Benutzer', icon: '👤', load: () => import('./views/users.js'), perm: ['users.manage'] },
-  achievements: { label: 'Meine Erfolge', icon: '🏆', load: () => import('./views/achievements.js') },
-  audit: { label: 'Protokoll', icon: '⧗', load: () => import('./views/audit.js'), perm: ['system.manage'] },
-  settings: { label: 'System', icon: '⛭', load: () => import('./views/settings.js'), perm: ['system.manage'] },
+  dashboard: { label: 'Start', icon: '🏠', load: () => import('./views/dashboard.js') },
+  lists: { label: 'Einkaufslisten', group: 'shop', load: () => import('./views/lists.js') },
+  count: { label: 'Zählungen', group: 'shop', load: () => import('./views/count.js'), perm: ['stock.count'] },
+  mode: { label: 'Schnellmodus', group: 'shop', load: () => import('./views/mode.js'), perm: ['stock.count', 'list.create'] },
+  articles: { label: 'Artikel', icon: '📦', load: () => import('./views/articles.js') },
+  suppliers: { label: 'Lieferanten', group: 'setup', load: () => import('./views/suppliers.js') },
+  master: { label: 'Kategorien & Lagerorte', group: 'setup', load: () => import('./views/master.js'), perm: ['articles.manage'] },
+  printers: { label: 'Drucker', group: 'setup', load: () => import('./views/printers.js'), perm: ['printers.manage'] },
+  settings: { label: 'System', group: 'setup', load: () => import('./views/settings.js'), perm: ['system.manage'] },
+  users: { label: 'Benutzer', group: 'setup', load: () => import('./views/users.js'), perm: ['users.manage'] },
+  audit: { label: 'Protokoll', group: 'setup', load: () => import('./views/audit.js'), perm: ['system.manage'] },
+  achievements: { label: 'Erfolge', group: 'setup', fun: true, load: () => import('./views/achievements.js') },
 };
+const GROUPS = { shop: { label: 'Einkaufen', icon: '🛒' }, setup: { label: 'Einstellungen', icon: '⚙️' } };
+const NAV = ['dashboard', 'shop', 'articles', 'setup'];
 
-export const state = { user: null, company: '', catalog: {}, defaultAdminPassword: false };
+export const state = { user: null, company: '', catalog: {}, defaultAdminPassword: false, autoLogin: false };
 export const can = (p) => !!state.user && state.user.permissions.includes(p);
-const allowed = (v) => !v.perm || v.perm.some(can);
+const allowed = (v) => (!v.perm || v.perm.some(can)) && (!v.fun || rwPrefs().fun);
+const members = (g) => Object.entries(VIEWS).filter(([, v]) => v.group === g && allowed(v));
+/** Hauptmenü: [Schlüssel für Markierung, Link, Symbol, Text] */
+function navItems() {
+  return NAV.map((k) => {
+    if (GROUPS[k]) { const m = members(k); return m.length ? [k, `#/${m[0][0]}`, GROUPS[k].icon, GROUPS[k].label] : null; }
+    return allowed(VIEWS[k]) ? [k, `#/${k}`, VIEWS[k].icon, VIEWS[k].label] : null;
+  }).filter(Boolean);
+}
 
 let currentView = null;
 
@@ -35,7 +46,8 @@ async function boot() {
     applyMe(me);
     renderShell();
   } catch {
-    renderLogin();
+    // Windows-Programm nur für dieses Gerät: ohne Anmeldung direkt starten
+    try { await post('/api/auth/auto', {}, { quiet: true }); applyMe(await get('/api/auth/me', { quiet: true })); renderShell(); } catch { renderLogin(); }
   }
 }
 
@@ -44,9 +56,10 @@ function applyMe(me) {
   state.company = me.company_name;
   state.catalog = me.permissions_catalog;
   state.defaultAdminPassword = me.default_admin_password;
+  state.autoLogin = !!me.auto_login;
   setUser(me.user.id);
   enableScanner(true);
-  setTimeout(() => checkAchievements(), 1500);
+  setTimeout(() => checkAchievements(), 1500); // nur aktiv, wenn Belohnungen eingeschaltet
 }
 
 // ---------------- Anmeldung (touchfreundlich: Benutzerkacheln + PIN-Feld) ----------------
@@ -106,14 +119,15 @@ async function renderLogin() {
 // ---------------- Rahmen mit Navigation ----------------
 function renderShell() {
   const app = document.getElementById('app');
-  const nav = Object.entries(VIEWS).filter(([, v]) => allowed(v));
+  const nav = navItems();
   app.innerHTML = `
     <div class="shell">
       <aside class="sidebar" id="sidebar">
         <div class="brand"><img src="/icon.svg" alt=""><div><strong>EK-Service</strong><small>${esc(state.company || 'Service')}</small></div></div>
-        <nav>${nav.map(([k, v]) => `<a href="#/${k}" data-view="${k}"><span class="nav-ico">${v.icon}</span>${esc(v.label)}</a>`).join('')}</nav>
+        <nav>${nav.map(([k, href, icon, label]) => `<a href="${href}" data-view="${k}"><span class="nav-ico">${icon}</span>${esc(label)}</a>`).join('')}</nav>
         <div class="sidebar-foot">
-          <button class="user-chip" id="user-menu" type="button"><span class="avatar">${esc(state.user.display_name.slice(0, 1).toUpperCase())}</span><span><strong>${esc(state.user.display_name)}</strong><small>${state.user.role === 'admin' ? 'Administrator' : 'Servicemitarbeiter'}</small></span></button>
+          ${state.autoLogin ? '<button class="user-chip" id="user-menu" type="button"><span class="avatar">✨</span><span><strong>Anzeige &amp; Effekte</strong><small>Töne, Konfetti …</small></span></button>'
+            : `<button class="user-chip" id="user-menu" type="button"><span class="avatar">${esc(state.user.display_name.slice(0, 1).toUpperCase())}</span><span><strong>${esc(state.user.display_name)}</strong><small>${state.user.role === 'admin' ? 'Administrator' : 'Servicemitarbeiter'}</small></span></button>`}
         </div>
       </aside>
       <div class="main-wrap">
@@ -124,13 +138,13 @@ function renderShell() {
         </header>
         ${state.defaultAdminPassword ? '<div class="banner banner-warn">Sicherheitshinweis: Das Standardpasswort „admin“ ist noch aktiv. Bitte über das Benutzermenü (unten links) ändern.</div>' : ''}
         <div id="update-slot"></div>
+        <nav class="subnav" id="subnav" hidden></nav>
         <main id="view" class="view"></main>
       </div>
-      <nav class="bottom-nav">${nav.filter(([k]) => ['dashboard', 'mode', 'lists', 'articles'].includes(k)).map(([k, v]) => `<a href="#/${k}" data-view="${k}"><span>${v.icon}</span><small>${esc(v.label)}</small></a>`).join('')}<button type="button" id="more-btn"><span>⋯</span><small>Mehr</small></button></nav>
+      <nav class="bottom-nav">${nav.map(([k, href, icon, label]) => `<a href="${href}" data-view="${k}"><span>${icon}</span><small>${esc(label)}</small></a>`).join('')}</nav>
     </div>`;
   const sidebar = app.querySelector('#sidebar');
   app.querySelector('#menu-btn').addEventListener('click', () => sidebar.classList.toggle('open'));
-  app.querySelector('#more-btn').addEventListener('click', () => sidebar.classList.toggle('open'));
   sidebar.addEventListener('click', (e) => { if (e.target.closest('a')) sidebar.classList.remove('open'); });
   app.querySelector('#user-menu').addEventListener('click', userMenu);
   window.onhashchange = route;
@@ -139,25 +153,27 @@ function renderShell() {
 }
 
 function userMenu() {
-  const m = modal({
-    title: state.user.display_name,
-    body: `<p class="muted">Angemeldet als <strong>${esc(state.user.username)}</strong> (${state.user.role === 'admin' ? 'Administrator' : 'Servicemitarbeiter'})</p>
-      <form id="pw-form" class="form-grid">
+  const pw = state.autoLogin ? '' : `<form id="pw-form" class="form-grid">
         <label class="field"><span>Aktuelles Passwort/PIN</span><input type="password" name="current" required></label>
         <label class="field"><span>Neues Passwort/PIN (mind. 4 Zeichen)</span><input type="password" name="next" required minlength="4"></label>
         <button class="btn" type="submit">Passwort ändern</button>
-      </form>
-      <hr><h3>Rückmeldungen auf diesem Gerät</h3>
+      </form><hr>`;
+  const m = modal({
+    title: state.autoLogin ? 'Anzeige & Effekte' : state.user.display_name,
+    body: `${state.autoLogin ? '' : `<p class="muted">Angemeldet als <strong>${esc(state.user.username)}</strong> (${state.user.role === 'admin' ? 'Administrator' : 'Servicemitarbeiter'})</p>`}
+      ${pw}
       <div class="form-grid" id="rw-prefs">
-        <label class="check"><input type="checkbox" data-rw="sound" ${rwPrefs().sound ? 'checked' : ''}> 🔊 Töne</label>
-        <label class="check"><input type="checkbox" data-rw="haptics" ${rwPrefs().haptics ? 'checked' : ''}> 📳 Vibration (Smartphone/Tablet)</label>
-        <label class="check"><input type="checkbox" data-rw="motion" ${rwPrefs().motion ? 'checked' : ''}> ✨ Animationen &amp; Konfetti</label>
-      </div>
-      <hr><details><summary>Meine Berechtigungen</summary><ul class="perm-list">${state.user.permissions.map((p) => `<li>${esc(state.catalog[p] || p)}</li>`).join('')}</ul></details>`,
-    actions: [{ label: 'Abmelden', cls: 'btn-danger', onClick: async () => { await post('/api/auth/logout'); state.user = null; renderLogin(); } }, { label: 'Schließen' }],
+        <label class="check"><input type="checkbox" data-rw="fun" ${rwPrefs().fun ? 'checked' : ''}> 🎉 Belohnungen &amp; Effekte (Konfetti, Abzeichen, „Erfolge“)</label>
+        <label class="check"><input type="checkbox" data-rw="sound" ${rwPrefs().sound ? 'checked' : ''}> 🔊 Töne beim Zählen</label>
+      </div>`,
+    actions: state.autoLogin ? [{ label: 'Schließen' }] : [{ label: 'Abmelden', cls: 'btn-danger', onClick: async () => { await post('/api/auth/logout'); state.user = null; renderLogin(); } }, { label: 'Schließen' }],
   });
-  m.body.querySelectorAll('[data-rw]').forEach((c) => c.addEventListener('change', () => { rwSetPrefs({ [c.dataset.rw]: c.checked }); if (c.dataset.rw === 'sound' && c.checked) sound.success(); }));
-  m.body.querySelector('#pw-form').addEventListener('submit', async (e) => {
+  m.body.querySelectorAll('[data-rw]').forEach((c) => c.addEventListener('change', () => {
+    rwSetPrefs({ [c.dataset.rw]: c.checked });
+    if (c.dataset.rw === 'sound' && c.checked) sound.success();
+    if (c.dataset.rw === 'fun') { m.close(); renderShell(); }
+  }));
+  m.body.querySelector('#pw-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = e.target;
     try {
@@ -176,8 +192,13 @@ async function route() {
   const def = VIEWS[name] && allowed(VIEWS[name]) ? VIEWS[name] : VIEWS.dashboard;
   const key = VIEWS[name] && allowed(VIEWS[name]) ? name : 'dashboard';
   if (currentView && currentView.destroy) currentView.destroy();
-  document.querySelectorAll('[data-view]').forEach((a) => a.classList.toggle('active', a.dataset.view === key));
-  document.getElementById('view-title').textContent = def.label;
+  const top = def.group || key;
+  document.querySelectorAll('[data-view]').forEach((a) => a.classList.toggle('active', a.dataset.view === top));
+  const sub = document.getElementById('subnav');
+  const tabs = def.group ? members(def.group) : [];
+  sub.hidden = tabs.length < 2;
+  sub.innerHTML = tabs.map(([k, v]) => `<a href="#/${k}" class="${k === key ? 'on' : ''}">${esc(v.label)}</a>`).join('');
+  document.getElementById('view-title').textContent = def.group ? GROUPS[def.group].label : def.label;
   document.getElementById('topbar-actions').innerHTML = '';
   const el = document.getElementById('view');
   el.innerHTML = '<div class="loading">Lädt …</div>';

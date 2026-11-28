@@ -8,7 +8,7 @@ import { pushScanHandler } from '../scanner.js';
 import { resolveCode } from './scanhelp.js';
 import { matches, modal } from '../ui.js';
 import { extraDialog } from './extras.js';
-import { sound, haptic, pop, floatText, confetti, celebrate, checkAchievements } from '../reward.js';
+import { sound, haptic, pop, floatText, confetti, celebrate, checkAchievements, prefs as rwPrefs } from '../reward.js';
 
 const MILESTONES = [[25, '🚀', 'Ein Viertel geschafft!'], [50, '💪', 'Halbzeit!'], [75, '🏁', 'Endspurt – drei Viertel geschafft!']];
 const COMBOS = { 5: '🔥 5 in Folge!', 10: '🔥🔥 10 in Folge – starkes Tempo!', 20: '⚡ 20 in Folge – Zählmaschine!', 40: '🌟 40 in Folge – unglaublich!' };
@@ -31,7 +31,7 @@ export async function render(el, ctx) {
 
 // ---------------- Historie der Zählungen ----------------
 async function renderHistory(el, { can, setActions }) {
-  const a = setActions(can('list.create') ? '<button class="btn btn-primary" id="nl">+ Neue Einkaufsliste</button>' : '');
+  const a = setActions(can('list.create') ? '<button class="btn btn-primary" id="nl">🛒 Einkauf starten</button>' : '');
   a.querySelector('#nl')?.addEventListener('click', newListWizard);
   const rows = await get('/api/counts');
   el.innerHTML = `<p class="muted">Jede Einkaufsliste mit Bestandszählung erzeugt einen Zählbeleg. Gezählte Mengen, Soll/Ist-Differenzen und Bestellvorschläge bleiben dokumentiert.</p>
@@ -169,7 +169,7 @@ async function renderSession(el, { can, setTitle, setActions }, id) {
         ${rest.length ? '<button class="btn btn-lg" id="cont">Offene/übersprungene weiterzählen</button>' : ''}
         <a class="btn btn-lg" href="#/lists/${c.list_id}">🛒 Einkaufsliste ${esc(c.list_number || '')} ansehen</a>
       </div>` : `<div class="done-box mt">
-        ${countStats(c) ? `<div class="rw-stats"><div><span>Gezählt</span><b>${countStats(c).n} Artikel</b></div><div><span>Dauer</span><b>${countStats(c).duration}</b></div>
+        ${rwPrefs().fun && countStats(c) ? `<div class="rw-stats"><div><span>Gezählt</span><b>${countStats(c).n} Artikel</b></div><div><span>Dauer</span><b>${countStats(c).duration}</b></div>
           <div><span>Ø pro Artikel</span><b>${countStats(c).avg < 1 ? "< 1" : countStats(c).avg} Sek.</b></div><div title="Schätzung: Liste schreiben und Mengen ausrechnen entfällt (≈ 30 Sekunden je Artikel)"><span>Zeit gespart (ca.)</span><b>${countStats(c).saved} Min. ⏱️</b></div></div>` : ''}
         ${s.on_list ? `<p class="done-title">✅ Einkaufsliste <b>${esc(c.list_number || '')}</b> ist fertig – ${s.on_list} Position${s.on_list === 1 ? '' : 'en'}, ca. ${fmtEur(s.order_value)}</p>
         <p class="muted">Sie steht ${finishedDays} Tag${finishedDays === 1 ? '' : 'e'} lang oben auf dem Dashboard und bleibt dauerhaft unter „Einkaufslisten“ gespeichert.</p>

@@ -7,7 +7,7 @@ const { createServer } = require('./http/server');
 function createApp(config, log = console) {
   const db = new Db(config.dbFile);
   const router = new Router();
-  require('./routes/auth')(router);
+  require('./routes/auth')(router, { config });
   require('./routes/master')(router);
   require('./routes/articles')(router);
   require('./routes/mode')(router);

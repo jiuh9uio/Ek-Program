@@ -20,13 +20,13 @@ Danach:
    - Windows SmartScreen meldet beim ersten Start eventuell „Unbekannter Herausgeber“, weil das Programm nicht signiert ist. Dann *Weitere Informationen → Trotzdem ausführen* wählen.
    - Die Firewall fragt **nicht** nach: EK-Service ist von außen nicht erreichbar.
 2. **Daten der bisherigen Version übernehmen:** Findet EK-Service beim ersten Start einen alten Ordner `ek-data` (z. B. neben der alten `EK-Service.exe` in `C:\EK-Service\`, auf dem Desktop oder in *Downloads*), fragt es: *„Übernehmen“*, *„Anderen Ordner wählen …“* oder *„Neu beginnen“*. Die alten Dateien bleiben dabei unverändert.
-3. Anmelden mit **Benutzer `admin`, Passwort `admin`** (bei neuem Start). Danach das Passwort sofort ändern (unten links auf den Namen tippen).
-4. Unter **System** den Betriebsnamen eintragen. Zum Ausprobieren können dort Beispieldaten geladen werden.
+3. **Keine Anmeldung nötig:** EK-Service startet direkt. (Nur wenn der Handy-Zugriff eingeschaltet ist oder in `config.json` `"autoLogin": false` steht, gibt es wieder eine Anmeldung: Benutzer `admin`, Passwort `admin`.)
+4. Unter **Einstellungen → System** den Betriebsnamen eintragen. Zum Ausprobieren können dort Beispieldaten geladen werden.
 5. Unter **Drucker** den Bondrucker anlegen und einen Testdruck auslösen.
 
 Bedienung im Fenster: **F11** Vollbild, **Strg + / Strg − / Strg 0** Schrift größer/kleiner/normal (auch per Zwei-Finger-Zoom), **F5** neu laden.
 
-Alle Daten liegen in **`%APPDATA%\EK-Service\daten`** (unter *System → Zugriff & System* gibt es „Datenordner öffnen“):
+Alle Daten liegen in **`%APPDATA%\EK-Service\daten`** (unter *Einstellungen → System* gibt es „Datenordner öffnen“):
 
 - `ek-service.db`: Datenbank
 - `backups\`: automatische Sicherungen
@@ -38,13 +38,22 @@ Die Daten bleiben bei Updates und auch beim Deinstallieren erhalten.
 
 **Zugriff vom Handy (optional, standardmäßig aus):** EK-Service ist nur auf diesem Gerät nutzbar. Wer trotzdem mit dem Handy im WLAN mitzählen möchte, legt im Datenordner eine Datei `config.json` mit `{ "lanAccess": true }` an und startet EK-Service neu. Unter *System → Zugriff* stehen dann die Adressen (Port 8080); die Firewall fragt einmalig nach („Private Netzwerke“ erlauben).
 
+**Aufbau des Programms** – vier Punkte im Menü:
+
+| Menü | Inhalt |
+|---|---|
+| 🏠 **Start** | großer Knopf **„Einkauf starten“**, fertige und offene Listen, Hinweis auf knappe Artikel |
+| 🛒 **Einkaufen** | Reiter *Einkaufslisten*, *Zählungen*, *Schnellmodus* |
+| 📦 **Artikel** | Artikel anlegen und pflegen, Etiketten, Tabelle einfügen |
+| ⚙️ **Einstellungen** | Reiter *Lieferanten*, *Kategorien & Lagerorte*, *Drucker*, *System* (E-Mail, Datensicherung, Updates), *Benutzer*, *Protokoll* |
+
 ---
 
 ## So läuft ein Einkauf (geführte Bestandszählung)
 
 Der Ablauf funktioniert wie in Inventursystemen großer Firmen:
 
-1. **„+ Neue Einkaufsliste“** antippen (Dashboard, Einkaufslisten oder Bestandszählungen), **„Mit Bestandszählung“** wählen und bei **„Wo kaufst du ein?“** den Lieferanten bzw. Einkaufsort antippen, z. B. *Großmarkt*. Dann werden nur dessen Artikel abgefragt. Lagerorte und Kategorien lassen sich zusätzlich eingrenzen.
+1. Auf der Startseite **„🛒 Einkauf starten“** antippen und bei **„Wo kaufst du ein?“** den Einkaufsort antippen, z. B. *Großmarkt* (oder *Überall*), dann **„Los geht’s“**. Unter *Weitere Optionen* lassen sich Lagerorte und Kategorien eingrenzen oder eine Liste ohne Zählen anlegen.
 2. Das System legt einen **Zählbeleg** (z. B. `INV-00001`) und eine leere **Einkaufsliste** (z. B. `EK-00002`) an.
 3. Es führt dich in Laufwegreihenfolge Artikel für Artikel durchs Lager: *„Coca-Cola 0,2 l – Wie viele Kästen sind noch da?“*
 4. Du tippst die Menge über den großen Ziffernblock ein, z. B. **2**. Das System zeigt sofort: **„🛒 Nachkaufen: 8 Kästen (auffüllen bis MAX 10)“**.
@@ -61,9 +70,9 @@ Der Ablauf funktioniert wie in Inventursystemen großer Firmen:
    - **🧾 Bon drucken**: direkt auf den Bondrucker, ohne Dialog.
    - **✉️ E-Mail senden**: PDF als Anhang an Standard-Empfänger oder Lieferanten (mit einem Tipp hinzufügbar).
 
-   Fertige Listen stehen **2 Tage** (einstellbar unter *System*) oben auf dem Dashboard mit denselben Knöpfen. Danach verschwinden sie aus dieser Schnellansicht, bleiben aber dauerhaft unter *Einkaufslisten* gespeichert.
+   Fertige Listen stehen **2 Tage** (einstellbar unter *Einstellungen → System*) auf der Startseite mit denselben Knöpfen. Danach verschwinden sie aus dieser Schnellansicht, bleiben aber dauerhaft unter *Einkaufslisten* gespeichert.
 
-**E-Mail einrichten (einmalig):** *System → E-Mail-Versand*. Anbieter antippen (Gmail, Outlook/Microsoft 365, IONOS, Strato, GMX, WEB.DE, T-Online), dann Benutzer, Passwort und Absender eintragen und **„Test-E-Mail senden“**. Bei Gmail und Microsoft ist ein **App-Passwort** nötig, nicht das normale Passwort. Das Passwort wird in der lokalen Datenbank gespeichert und nie an die Oberfläche zurückgegeben.
+**E-Mail einrichten (einmalig):** *Einstellungen → System → E-Mail-Versand*. Anbieter antippen (Gmail, Outlook/Microsoft 365, IONOS, Strato, GMX, WEB.DE, T-Online), dann Benutzer, Passwort und Absender eintragen und **„Test-E-Mail senden“**. Bei Gmail und Microsoft ist ein **App-Passwort** nötig, nicht das normale Passwort. Das Passwort wird in der lokalen Datenbank gespeichert und nie an die Oberfläche zurückgegeben.
 
 **Sonderwünsche:** Vor dem Fertigstellen fragt das Programm: *„Noch Sonderwünsche?“*. Hier kommt alles hinein, was nicht in der Artikelliste steht: ein neuer Wein zum Probieren, Deko für eine Feier, ein Wunsch vom Küchenchef.
 
@@ -85,6 +94,7 @@ Beim Anlegen eines Artikels einfach den Namen tippen, z. B. „cola“, „augus
 - Der Katalog funktioniert offline und enthält über 250 typische Service-Artikel: Softdrinks, Wasser, Säfte, Bier, Wein, Sekt, Spirituosen, Liköre, Sirups, Cocktailzutaten, Kaffee/Tee, Verbrauchsmaterial und Reinigung.
 - Er enthält **typische Gebinde, aber bewusst keine Preise und keine EAN-Nummern**. Bitte mit dem eigenen Lieferanten abgleichen.
 - Auch beim Sonderwunsch schlägt der Katalog Name und Einheit vor.
+- Das Formular zeigt nur das Nötigste: **Name, Einheit, Wie wird bestellt?, MIN, MAX, Lieferant** (und Anfangsbestand). Kategorie, Lagerort, Preis, Barcodes, Bild und Bemerkungen stehen zugeklappt unter **„Weitere Angaben“**.
 
 ## MIN/MAX von Claude berechnen lassen und per Tabelle einfügen
 
@@ -164,14 +174,15 @@ Einfach in das Feld scannen oder eintippen. Ein Code gehört immer genau zu eine
 - Gedruckt wird ein Code-128-Barcode, den Barcode- und QR-Scanner lesen. Sehr lange Codes druckt der Bondrucker als QR-Code.
 - Im Druckdialog „Ränder: Keine / 100 %“ wählen.
 
-## Belohnungen & angenehme Bedienung
+## Belohnungen & Effekte (standardmäßig aus)
+
+Damit die Bedienung schlicht bleibt, sind Konfetti, Abzeichen, „Erfolge“ und Töne **ausgeschaltet**. Einschalten unten links unter **„✨ Anzeige & Effekte“**. Dann gibt es:
 
 - **Sofort-Feedback:** sanfte Töne, kurze Vibration auf Handy/Tablet, kleine Animationen beim Zählen, Abhaken, Speichern, Drucken und Mailen.
 - **Zählung:** Fortschrittsbalken mit „+1 ✓“, Meilensteine (¼, Halbzeit, Endspurt), Serien („🔥 10 in Folge“), Konfetti bei „Alles gezählt“ und beim Fertigstellen.
 - **Erfolgsbilanz** nach jeder Zählung: Anzahl, Dauer, Ø Sekunden pro Artikel, geschätzte gesparte Zeit (≈ 30 s je Artikel für Liste schreiben und Mengen ausrechnen).
 - **Meine Erfolge:** Level von *Neuling* bis *Inventur-Großmeister*, Erfahrungspunkte und 13 Abzeichen (z. B. *Erste Zählung*, *Vollständig*, *Blitzzähler*, *Dranbleiber*), jeweils mit Freischalt-Feier.
-- **Dashboard:** persönliche Begrüßung, Tagesbilanz, Level-Leiste und **Lagergesundheit** des Teams als Ring. Wenn alles im grünen Bereich ist, gibt es einmal am Tag Konfetti.
-- **Einstellbar pro Gerät** (unten links auf den Namen tippen): Töne, Vibration, Animationen/Konfetti. „Bewegung reduzieren“ des Betriebssystems wird automatisch beachtet.
+- „Bewegung reduzieren“ des Betriebssystems wird automatisch beachtet.
 - **Bewusst ohne** Ranglisten zwischen Mitarbeitern und ohne Druck- oder Verlustmeldungen: Erfolge sind persönlich, die Lagergesundheit gehört dem ganzen Team.
 
 ## Funktionen
@@ -188,7 +199,7 @@ Einfach in das Feld scannen oder eintippen. Ein Code gehört immer genau zu eine
 | **Wareneingang** | Gelieferte Mengen und tatsächliche Preise erfassen. Die Mengen werden dem Bestand zugebucht, Korrekturen sind möglich, der neue Einkaufspreis kann optional übernommen werden |
 | **Historie** | Eindeutige Nummer (EK-00001), Ersteller, Mengen, Lieferanten, geschätzte und tatsächliche Kosten, Status, vollständiger Änderungsverlauf, Druckhistorie mit Nachdruck |
 | **Lieferanten** | Alle geforderten Felder, Bestell- und Liefertage, Mindestbestellwert, Versandkosten, Artikelzuordnung |
-| **Dashboard** | Artikel unter und am MIN, nicht kontrolliert, offene Listen und Bestellungen, ausstehende Lieferungen, geschätztes Einkaufsvolumen, letzte Bestandskontrolle. Dazu monatliche Kosten sowie Kosten nach Kategorie und Lieferant, Lagerwert und Überbestände (gebundenes Kapital) |
+| **Start** | Artikel unter und am MIN, nicht kontrolliert, offene Listen und Bestellungen, ausstehende Lieferungen, geschätztes Einkaufsvolumen, letzte Bestandskontrolle. Dazu monatliche Kosten sowie Kosten nach Kategorie und Lieferant, Lagerwert und Überbestände (gebundenes Kapital) |
 | **Benutzer & Rechte** | Rollen Administrator und Servicemitarbeiter, Zusatzrechte einzeln vergebbar. Touch-Anmeldung mit PIN-Feld, Sperre nach 5 Fehlversuchen, mindestens ein Admin bleibt immer erhalten |
 | **Protokoll** | Alle relevanten Änderungen mit Benutzer, Zeit und Vorher/Nachher-Werten |
 | **Datensicherung** | Täglich automatisch (Rotation), manuell, Download, Wiederherstellung aus Liste oder Datei (vorher wird automatisch eine Sicherheitskopie angelegt), Integritätsprüfung |

@@ -3,14 +3,16 @@
 import { get } from './api.js';
 import { esc } from './ui.js';
 
-const KEY = 'ek.reward.prefs';
+const KEY = 'ek.reward.prefs2'; // v2: Effekte standardmäßig aus (schlichte Bedienung)
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function prefs() {
-  try { return { sound: true, haptics: true, motion: true, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { sound: true, haptics: true, motion: true }; }
+  const def = { fun: false, sound: false, haptics: true };
+  try { return { ...def, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return def; }
 }
 export function setPrefs(p) { try { localStorage.setItem(KEY, JSON.stringify({ ...prefs(), ...p })); } catch { /* egal */ } }
-const motionOn = () => prefs().motion && !reducedMotion();
+const motionOn = () => prefs().fun && !reducedMotion();
+const funOn = () => prefs().fun;
 
 // ---------- Töne (Web Audio, keine Dateien nötig) ----------
 let ctx = null;
@@ -44,7 +46,7 @@ export const sound = {
 
 // ---------- Vibration ----------
 export function haptic(pattern = 12) {
-  if (!prefs().haptics || !navigator.vibrate) return;
+  if (!prefs().haptics || !navigator.vibrate) return; // kurzes Feedback beim Tippen (Tablet) bleibt
   try { navigator.vibrate(pattern); } catch { /* nicht unterstützt */ }
 }
 
@@ -111,6 +113,7 @@ function showCard({ icon, title, text, ms, big }) {
 }
 /** Große Feiern (Abzeichen, Liste fertig) laufen nacheinander; kleine ersetzen sich sofort (kein Rückstau). */
 export function celebrate({ icon = '🎉', title, text = '', ms = 3200, big = false }) {
+  if (!funOn()) return Promise.resolve();
   if (!big) {
     if (minor && minor._close) minor._close();
     const p = showCard({ icon, title, text, ms: Math.min(ms, 2400), big });
@@ -129,7 +132,7 @@ const seenKey = () => `ek.reward.seen.${meId}`;
 
 /** Prüft auf neu freigeschaltete Abzeichen/Level und feiert sie. */
 export async function checkAchievements() {
-  if (!meId) return null;
+  if (!meId || !funOn()) return null;
   let a;
   try { a = await get('/api/me/achievements', { quiet: true }); } catch { return null; }
   let seen = null;

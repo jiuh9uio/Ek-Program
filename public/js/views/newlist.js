@@ -11,29 +11,30 @@ export async function newListWizard() {
   const chips = (rows, name) => rows.filter((r) => r.active && r.article_count > 0).map((r) => `<label class="chip-check"><input type="checkbox" name="${name}" value="${r.id}" checked><span>${esc(r.name)} <small>${r.article_count}</small></span></label>`).join('');
 
   const m = modal({
-    title: 'Neue Einkaufsliste', wide: true,
-    body: `<div class="wiz-options">
-      ${counting ? `<label class="wiz-opt"><input type="radio" name="mode" value="count" checked><span><strong>📋 Mit Bestandszählung <em>empfohlen</em></strong>
-        <small>Das System führt dich Artikel für Artikel durchs Lager und fragt, wie viel noch da ist. Die Nachkaufmenge bis zum Maximalbestand kommt automatisch auf die Einkaufsliste.</small></span></label>` : ''}
-      <label class="wiz-opt"><input type="radio" name="mode" value="rec" ${counting ? '' : 'checked'}><span><strong>⚡ Aktuelle Empfehlungen übernehmen</strong>
-        <small>Ohne Zählung: alle Artikel, die laut letztem Bestand unter/am Minimum sind.</small></span></label>
-      <label class="wiz-opt"><input type="radio" name="mode" value="empty"><span><strong>📝 Leere Liste</strong><small>Artikel selbst hinzufügen.</small></span></label>
-    </div>
-    <form id="wf" class="form-grid">
-      <label class="field"><span>Bezeichnung (optional)</span><input name="title" placeholder="z. B. Wocheneinkauf"></label>
-      ${counting ? `<div class="count-opts">
-        <div class="field"><span>🏪 Wo kaufst du ein?</span><div class="sup-tiles">
-          <label class="sup-tile"><input type="radio" name="sup" value="" checked><span><strong>Überall</strong><small>alle Lieferanten</small></span></label>
+    title: '🛒 Einkauf starten', wide: true,
+    body: `<form id="wf" class="form-grid">
+      ${counting ? `<div class="field"><span>🏪 Wo kaufst du ein?</span><div class="sup-tiles">
+          <label class="sup-tile"><input type="radio" name="sup" value="" checked><span><strong>Überall</strong><small>alle Artikel</small></span></label>
           ${sups.map((s) => `<label class="sup-tile"><input type="radio" name="sup" value="${s.id}"><span><strong>${esc(s.name)}</strong><small>${s.article_count} Artikel</small></span></label>`).join('')}
         </div></div>
-        <div class="field"><span>Welche Lagerorte zählen? <button type="button" class="link-btn" data-all="loc">alle/keine</button></span><div class="chip-checks">${chips(locs, 'loc')}</div></div>
-        <div class="field"><span>Welche Kategorien? <button type="button" class="link-btn" data-all="cat">alle/keine</button></span><div class="chip-checks">${chips(cats, 'cat')}</div></div>
-        <label class="check"><input type="checkbox" name="only_due"> Nur fällige Artikel (nicht aktuell gezählt oder knapp)</label>
-        <label class="check"><input type="checkbox" name="only_minmax" checked> Nur Artikel mit hinterlegtem MIN/MAX</label>
-      </div>` : ''}
+        <p class="muted small">Du wirst Artikel für Artikel gefragt, wie viel noch da ist. Was fehlt, kommt automatisch auf die Liste.</p>` : ''}
+      <details class="art-simple-more" ${counting ? '' : 'open'}><summary>Weitere Optionen</summary>
+        <div class="wiz-options">
+          ${counting ? `<label class="wiz-opt"><input type="radio" name="mode" value="count" checked><span><strong>📋 Mit Bestandszählung <em>empfohlen</em></strong></span></label>` : ''}
+          <label class="wiz-opt"><input type="radio" name="mode" value="rec" ${counting ? '' : 'checked'}><span><strong>⚡ Ohne Zählen</strong><small>Alles übernehmen, was laut letztem Bestand knapp ist.</small></span></label>
+          <label class="wiz-opt"><input type="radio" name="mode" value="empty"><span><strong>📝 Leere Liste</strong><small>Artikel selbst hinzufügen.</small></span></label>
+        </div>
+        <label class="field"><span>Bezeichnung (optional)</span><input name="title" placeholder="z. B. Wocheneinkauf"></label>
+        ${counting ? `<div class="count-opts">
+          <div class="field"><span>Welche Lagerorte zählen? <button type="button" class="link-btn" data-all="loc">alle/keine</button></span><div class="chip-checks">${chips(locs, 'loc')}</div></div>
+          <div class="field"><span>Welche Kategorien? <button type="button" class="link-btn" data-all="cat">alle/keine</button></span><div class="chip-checks">${chips(cats, 'cat')}</div></div>
+          <label class="check"><input type="checkbox" name="only_due"> Nur fällige Artikel (nicht aktuell gezählt oder knapp)</label>
+          <label class="check"><input type="checkbox" name="only_minmax" checked> Nur Artikel mit hinterlegtem MIN/MAX</label>
+        </div>` : ''}
+      </details>
     </form>`,
     actions: [{ label: 'Abbrechen' }, {
-      label: 'Starten', cls: 'btn-primary btn-lg', onClick: async (mm) => {
+      label: 'Los geht’s', cls: 'btn-primary btn-lg', onClick: async (mm) => {
         const mode = mm.body.querySelector('input[name=mode]:checked').value;
         const f = mm.body.querySelector('#wf');
         if (mode === 'count') {
