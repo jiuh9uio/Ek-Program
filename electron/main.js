@@ -201,10 +201,15 @@ function createWindow() {
   if (selftestFile) {
     wc.once('did-finish-load', async () => {
       try {
-        await new Promise((r) => setTimeout(r, 1500));
-        const page = await wc.executeJavaScript(`({ title: document.title, tiles: document.querySelectorAll('.user-tile').length, login: !!document.querySelector('#login-form') })`);
+        // warten, bis Startseite (ohne Anmeldung) bzw. Anmeldung angezeigt wird
+        let page = null;
+        for (let i = 0; i < 40; i++) {
+          await new Promise((r) => setTimeout(r, 250));
+          page = await wc.executeJavaScript(`({ title: document.title, login: !!document.querySelector('#login-form'), start: !!document.querySelector('.start-btn'), menu: [...document.querySelectorAll('.sidebar nav a')].map((a) => a.textContent.trim()) })`);
+          if (page.login || page.start) break;
+        }
         const health = await (await fetch(`${origin}/api/health`)).json();
-        fs.writeFileSync(selftestFile, JSON.stringify({ ok: page.login && health.ok, version: app.getVersion(), page, health, dataDir: core.dir, node: process.versions.node, electron: process.versions.electron }, null, 2));
+        fs.writeFileSync(selftestFile, JSON.stringify({ ok: (page.login || page.start) && health.ok, version: app.getVersion(), page, health, dataDir: core.dir, node: process.versions.node, electron: process.versions.electron }, null, 2));
       } catch (e) {
         fs.writeFileSync(selftestFile, JSON.stringify({ ok: false, error: String(e && e.stack || e) }));
       }
