@@ -1,7 +1,9 @@
-// A4-Etikettenbögen mit Code-128-Barcode (Avery Zweckform L7159 3×8, L7163 2×7).
+// A4-Etikettenbögen mit Code-128-Barcode (Avery Zweckform L7159 3×8, L7163 2×7)
+// und Bandetiketten mit QR-Code für Brother P-touch (layout=tape).
 import { post } from './api.js';
 import { esc } from './ui.js';
 import { svg } from './code128.js';
+import { tapeLabelHtml, autoLength, TAPE_CSS, TAPES, DEFAULT_TAPE } from './tapelabel.js';
 
 const LAYOUTS = {
   '3x8': { cols: 3, rows: 8, w: 63.5, h: 33.9, left: 7.2, top: 12.9, gapX: 2.5, gapY: 0 },
@@ -21,7 +23,8 @@ document.getElementById('btn-close').addEventListener('click', () => window.clos
 (async () => {
   const root = document.getElementById('sheets');
   let data;
-  try { data = await post('/api/labels/data', { article_ids: ids }); } catch (e) { root.innerHTML = `<p style="padding:20px">${esc(e.message)}</p>`; return; }
+  try { data = await post('/api/labels/data', { article_ids: ids }); } catch (e) { root.innerHTML = `<p style="padding:20px">${esc(e.message)}</p>`; window.__labelsError = e.message; return; }
+  if (params.get('layout') === 'tape') return renderTape(root, data);
   const labels = [...Array(skip).fill(null), ...data.flatMap((d) => Array(copies).fill(d))];
   const perSheet = L.cols * L.rows;
   const sheets = Math.ceil(labels.length / perSheet);
@@ -44,3 +47,21 @@ document.getElementById('btn-close').addEventListener('click', () => window.clos
   root.innerHTML = html;
   setTimeout(() => window.print(), 500);
 })();
+
+/** Brother P-touch: ein Etikett je Seite, Seitengröße = Länge × Bandbreite. */
+function renderTape(root, data) {
+  const tape = TAPES[Number(params.get('tape'))] ? Number(params.get('tape')) : DEFAULT_TAPE;
+  const len = Number(params.get('len')) || autoLength(data, tape);
+  const labels = data.flatMap((d) => Array(copies).fill(d));
+  const st = document.createElement('style');
+  st.textContent = `${TAPE_CSS}
+    @page { size: ${len}mm ${tape}mm; margin: 0; }
+    .tape { margin: 10px auto; box-shadow: 0 2px 10px rgba(0,0,0,.2); }
+    @media print { .tape { margin: 0; box-shadow: none; page-break-after: always; break-after: page; } .tape:last-child { page-break-after: auto; break-after: auto; } }`;
+  document.head.appendChild(st);
+  document.querySelector('.hint').textContent = `Brother P-touch: Band ${tape} mm, Etikettenlänge ${len} mm. Im Druckdialog den P-touch-Drucker wählen und „Ränder: Keine“.`;
+  document.getElementById('info').textContent = `${data.length} Artikel · ${labels.length} Bandetikett${labels.length === 1 ? '' : 'en'} (${tape} mm × ${len} mm)`;
+  root.innerHTML = labels.map((l) => tapeLabelHtml(l, { tape, len })).join('');
+  window.__labelsReady = { count: labels.length, tape, len };
+  if (params.get('auto') !== '0') setTimeout(() => window.print(), 500);
+}

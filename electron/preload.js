@@ -6,6 +6,8 @@ contextBridge.exposeInMainWorld('ekDesktop', {
   isDesktop: true,
   openDataFolder: () => ipcRenderer.invoke('ek:openDataFolder'),
   runUpdater: () => ipcRenderer.invoke('ek:runUpdater'),
+  printers: () => ipcRenderer.invoke('ek:printers'),
+  printTape: (opts) => ipcRenderer.invoke('ek:printTape', opts),
   checkUpdate: () => ipcRenderer.invoke('ek:updateCheck'),
   updateState: () => ipcRenderer.invoke('ek:updateState'),
   installUpdate: () => ipcRenderer.invoke('ek:updateInstall'),

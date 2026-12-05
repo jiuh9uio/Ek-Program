@@ -147,6 +147,24 @@ Bei jedem Update geschieht automatisch:
 
 Die Daten bleiben bei Updates unverändert; neue Programmversionen passen die Datenbank beim ersten Start automatisch an.
 
+## Etiketten mit QR-Code (Brother P-touch, z. B. PT-E560BT)
+
+Feste Regal-Etiketten zum Abscannen: links der QR-Code, rechts der Artikelname und die Einheit, z. B. **„Coca-Cola 0,2 l – pro Flasche · Kasten à 24“**.
+
+**Einmal einrichten:** Den P-touch per **USB-Kabel** an den Dell anschließen und den **Windows-Druckertreiber von Brother** installieren (support.brother.com → Modell eingeben → Downloads → „Druckertreiber“). Danach erscheint er in EK-Service automatisch als Drucker. Die Bluetooth-Verbindung des Geräts ist meist nur für die Handy-App gedacht.
+
+**Drucken:**
+- Einzeln: Artikel öffnen → **„🏷️ Etikett mit QR-Code drucken (P-touch)“**.
+- Viele auf einmal: *Artikel* → **„🏷️ Etiketten“** → Format *Brother P-touch* (ggf. vorher filtern, z. B. nach Lagerort).
+- Im Dialog: Bandbreite wählen (steht auf der Kassette, am besten **18 oder 24 mm**), Länge *Automatisch* lassen, zuerst **„Probedruck (1 Etikett)“**, dann **„Drucken“**. EK-Service merkt sich Drucker und Band.
+- Kommt das Etikett quer oder abgeschnitten heraus: unter *Erweitert* **„Ausrichtung umkehren“** anhaken und noch einmal den Probedruck machen.
+- Artikel ohne Code bekommen beim ersten Druck automatisch einen eigenen Code (z. B. `EK000012`), der im QR-Code steckt.
+
+**Scannen:** Mit einem Handscanner (USB/Bluetooth im Tastatur-Modus) oder dem eingebauten Scanner des Geräts:
+- **beim Zählen** → springt direkt zum Artikel, danach geht es mit „Weiter“ in der normalen Reihenfolge weiter,
+- **in einer offenen Einkaufsliste** → fragt nach der Menge und setzt den Artikel auf die Liste; steht er schon drauf, wird die Zeile angesprungen und gelb markiert,
+- **sonst überall** → öffnet den Artikel.
+
 ## Barcodes, QR-Codes & Etiketten
 
 **Codes je Artikel:** Im Artikel (Artikel → antippen → „🏷️ Barcodes / QR-Codes“) lassen sich beliebig viele Codes hinterlegen. Beispiele:
@@ -287,7 +305,7 @@ windows/               Update-Datei, Installer-Ergänzungen
 npm install
 npm start                 # Programmfenster öffnen (Electron)
 npm run server            # nur Kern ohne Fenster: http://localhost:8080
-npm test                  # 67 Tests: Berechnungen, Bestandsbuchungen, Rechte, Druck (simulierte Drucker), PDF, Sicherung
+npm test                  # 70 Tests: Berechnungen, Bestandsbuchungen, Rechte, Druck (simulierte Drucker), PDF, Sicherung
 npm run build:win         # → dist-app/EK-Service-Setup-<Version>.exe (Installer, unter Windows bauen)
 npm run build:portable    # → dist-app/EK-Service-Programm-<Version>.zip (Programmordner, baubar unter Windows/Linux)
 node scripts/make-icon.js # Programmsymbol assets/icon.ico aus assets/icon.svg neu erzeugen (benötigt Playwright)

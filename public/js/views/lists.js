@@ -1,6 +1,8 @@
 // Einkaufslisten: Übersicht, Detail, Statusworkflow, Wareneingang, Druck & PDF, Historie.
 import { get, post, put, del } from '../api.js';
-import { orderText, esc, fmtQty, fmtEur, fmtDateTime, unitFor, parseNum, listBadge, LIST_STATUS, toast, modal, confirmDialog, debounce, matches, options, emptyState, download } from '../ui.js';
+import { orderText, esc, fmtQty, fmtEur, fmtDateTime, unitFor, parseNum, listBadge, LIST_STATUS, toast, modal, confirmDialog, promptDialog, debounce, matches, options, emptyState, download } from '../ui.js';
+import { pushScanHandler } from '../scanner.js';
+import { resolveCode } from './scanhelp.js';
 import { navigate } from '../app.js';
 import { newListWizard } from './newlist.js';
 import { printBonDialog, pdfOptionsDialog, printA4, emailDialog } from './share.js';
@@ -404,7 +406,39 @@ async function renderDetail(el, { can, setTitle, setActions }, id) {
       if (fresh.version !== list.version) { list = fresh; draw(); }
     } catch { /* ignorieren */ }
   }, 30000);
-  return { destroy() { clearInterval(timer); } };
+
+  // QR-/Barcode scannen: Artikel auf der Liste anzeigen bzw. mit Menge hinzufügen
+  const highlight = (itemId) => {
+    const tr = el.querySelector(`tr[data-item="${itemId}"]`);
+    if (!tr) return;
+    tr.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    tr.classList.remove('scan-hit'); void tr.offsetWidth; tr.classList.add('scan-hit');
+  };
+  const popScan = pushScanHandler(async (code) => {
+    if (document.querySelector('.modal-backdrop')) return;
+    const art = await resolveCode(code);
+    if (!art) return;
+    sound.tick?.(); haptic(15);
+    const on = list.items.find((i) => i.article_id === art.id);
+    if (on) { if (tab !== 'items') { tab = 'items'; draw(); } highlight(on.id); toast(`📷 ${art.name}: steht schon drauf (${fmtQty(on.qty)} ${unitFor(on.qty, on.unit_name, on.unit_plural)})`, 'info'); return; }
+    if (closedish() || !can('list.create') || !editable()) { toast(`„${art.name}“ steht nicht auf dieser Liste.`, 'info'); return; }
+    let a = null;
+    try { a = await get(`/api/articles/${art.id}`); } catch { /* Standardmenge */ }
+    const def = a ? (a.recommended || (Number(a.units_per_order) > 1 ? a.units_per_order : Math.max(a.order_step || 1, a.min_order_qty || 0))) : 1;
+    const unit = a ? (a.unit_plural || a.unit_name || 'Stück') : 'Stück';
+    const v = await promptDialog(`Wie viel ${art.name}? (in ${unit})`, { title: '📷 Auf die Einkaufsliste', value: fmtQty(def), ok: 'Hinzufügen', inputmode: 'decimal' });
+    if (v === null) return;
+    const qty = parseNum(v);
+    if (!(qty > 0)) return toast('Bitte eine Menge > 0 eingeben.', 'error');
+    try {
+      const r = await post(`/api/lists/${id}/items`, { article_id: art.id, qty });
+      list = r.list; tab = 'items'; draw();
+      const it = list.items.find((i) => i.article_id === art.id);
+      if (it) highlight(it.id);
+      toast(`✓ ${art.name} hinzugefügt.`, 'success');
+    } catch (err) { toast(err.message, 'error'); }
+  });
+  return { destroy() { clearInterval(timer); popScan(); } };
 }
 
 const DAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];

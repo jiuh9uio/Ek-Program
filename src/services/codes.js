@@ -97,8 +97,10 @@ function labelData(db, user, ids, { generate = true } = {}) {
   if (!list.length) throw unprocessable('Keine Artikel ausgewählt.');
   if (list.length > 500) throw unprocessable('Höchstens 500 Etiketten auf einmal.');
   return db.transaction(() => {
-    const rows = db.all(`SELECT a.id, a.name, a.article_no, a.pack_size, a.min_stock, a.max_stock, l.name AS location_name, s.name AS supplier_name, u.plural AS unit_plural
+    const rows = db.all(`SELECT a.id, a.name, a.article_no, a.pack_size, a.min_stock, a.max_stock, a.units_per_order, l.name AS location_name, s.name AS supplier_name,
+        u.name AS unit_name, u.plural AS unit_plural, ou.name AS order_unit_name
       FROM articles a LEFT JOIN locations l ON l.id = a.location_id LEFT JOIN suppliers s ON s.id = a.supplier_id LEFT JOIN units u ON u.id = a.unit_id
+      LEFT JOIN units ou ON ou.id = a.order_unit_id
       WHERE a.id IN (${list.map(() => '?').join(',')})`, ...list);
     const byId = new Map(rows.map((r) => [r.id, r]));
     let codes = codesFor(db, list);

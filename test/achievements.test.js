@@ -46,7 +46,8 @@ test('Neu: Level 1, keine Abzeichen; nach vollständiger Zählung: Erste Zählun
   assert.equal(a.stats.week_streak, 1);
   const earned = a.badges.filter((b) => b.earned).map((b) => b.key);
   assert.ok(earned.includes('first_count') && earned.includes('perfect'));
-  assert.equal(a.xp, 3 + 10 + 15 + 5 + 2 * 25);
+  const early = new Date().getHours() < 8 ? 1 : 0; // vor 8 Uhr kommt „Frühaufsteher“ dazu
+  assert.equal(a.xp, 3 + 10 + 15 + 5 + (2 + early) * 25);
   assert.equal(a.level, 2);
   assert.equal(a.badges.find((b) => b.key === 'counted_50').progress, 3);
 });

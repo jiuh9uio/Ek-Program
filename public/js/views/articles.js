@@ -1,5 +1,6 @@
 // Artikelverwaltung: anlegen, bearbeiten, duplizieren, archivieren, sortieren, CSV, Bilder.
 import { get, post, put, del } from '../api.js';
+import { ptouchDialog } from './ptouch.js';
 import { pushScanHandler } from '../scanner.js';
 import { assignCodeDialog } from './scanhelp.js';
 import { svg as barcodeSvg } from '../code128.js';
@@ -117,6 +118,7 @@ export async function render(el, { can, setActions }) {
         <label class="field"><span>Auffüllen bis (MAX)</span><input name="max_stock" inputmode="decimal" value="${fmtNum(a.max_stock)}" ${dis(roMM)}></label>
         <label class="field"><span>Lieferant</span><select name="supplier_id" ${dis(ro)}>${options(sups.filter((s) => s.active || s.id === a.supplier_id), a.supplier_id)}</select></label>
         <div class="hint span2" id="calc-hint"></div>
+        ${id ? '<div class="btn-row span2"><button type="button" class="btn btn-primary" id="lbl-pt">🏷️ Etikett mit QR-Code drucken (P-touch)</button></div>' : ''}
         ${id ? `<div class="field"><span>Aktueller Ist-Bestand</span><div class="static">${a.current_stock === null ? 'nicht kontrolliert' : fmtQty(a.current_stock) + ' ' + esc(a.unit_plural || '')} ${a.stock_checked_at ? `<small class="muted">(${fmtDateTime(a.stock_checked_at)})</small>` : ''}
           ${can('articles.manage') ? '<button type="button" class="btn btn-sm" id="corr">Korrigieren</button>' : ''}</div></div>`
         : `<label class="field"><span>Anfangsbestand (optional)</span><input name="current_stock" inputmode="decimal" placeholder="leer = nicht kontrolliert"></label>`}
@@ -277,6 +279,7 @@ export async function render(el, { can, setActions }) {
     m.body.querySelector('#code-in')?.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === 'Tab') { if (id) { e.preventDefault(); addCode(); } else if (e.key === 'Enter') e.preventDefault(); } });
     m.body.querySelector('#code-gen')?.addEventListener('click', async () => { try { await post(`/api/articles/${id}/codes/generate`); codes = await get(`/api/articles/${id}/codes`); drawCodes(); } catch (e) { toast(e.message, 'error'); } });
     m.body.querySelector('#lbl-a4')?.addEventListener('click', () => openA4Labels([id], {}));
+    m.body.querySelector('#lbl-pt')?.addEventListener('click', async () => { await ptouchDialog([id], { title: `Etikett: ${a.name}` }); codes = await get(`/api/articles/${id}/codes`).catch(() => codes); drawCodes?.(); });
     m.body.querySelector('#lbl-bon')?.addEventListener('click', () => printBonLabels([id], 1).then(async () => { codes = await get(`/api/articles/${id}/codes`); drawCodes(); }));
   }
 
@@ -361,7 +364,8 @@ function labelsDialog(visibleIds, withoutCodeIds) {
         <label class="check"><input type="radio" name="sel" value="all" checked> Alle in der aktuellen Ansicht (${visibleIds.length})</label>
         <label class="check"><input type="radio" name="sel" value="nocode" ${withoutCodeIds.length ? '' : 'disabled'}> Nur Artikel ohne Code (${withoutCodeIds.length})</label></div>
       <div class="field"><span>Format</span>
-        <label class="check"><input type="radio" name="fmt" value="3x8" checked> A4-Bogen 3 × 8 (63,5 × 33,9 mm, z. B. Avery Zweckform L7159)</label>
+        <label class="check"><input type="radio" name="fmt" value="ptouch" checked> <b>Brother P-touch – Band mit QR-Code</b> (z. B. PT-E560BT)</label>
+        <label class="check"><input type="radio" name="fmt" value="3x8"> A4-Bogen 3 × 8 (63,5 × 33,9 mm, z. B. Avery Zweckform L7159)</label>
         <label class="check"><input type="radio" name="fmt" value="2x7"> A4-Bogen 2 × 7 (99,1 × 38,1 mm, z. B. L7163)</label>
         <label class="check"><input type="radio" name="fmt" value="bon"> Bondrucker (ein Etikett je Abschnitt)</label></div>
       <div class="form-2col form-grid"><label class="field"><span>Exemplare je Artikel</span><input name="copies" inputmode="numeric" value="1"></label>
@@ -372,6 +376,7 @@ function labelsDialog(visibleIds, withoutCodeIds) {
       const f = m.body.querySelector('#lf');
       const ids = f.sel.value === 'nocode' ? withoutCodeIds : visibleIds;
       const copies = Math.max(1, Math.min(50, Number(f.copies.value) || 1));
+      if (f.fmt.value === 'ptouch') { setTimeout(() => ptouchDialog(ids), 0); return; }
       if (f.fmt.value === 'bon') await printBonLabels(ids, copies);
       else openA4Labels(ids, { layout: f.fmt.value, copies, skip: Number(f.skip.value) || 0, minmax: f.minmax.checked });
     } }],

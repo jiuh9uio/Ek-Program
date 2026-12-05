@@ -519,3 +519,6 @@ tfoot td { background: var(--surface-2); }
 .start-ok { margin-top: 14px; color: #15803d; font-weight: 600; }
 .art-simple-more { margin-top: 6px; }
 .art-simple-more > summary { cursor: pointer; font-weight: 600; color: var(--primary); padding: 8px 0; }
+/* Scan-Treffer in der Einkaufsliste kurz hervorheben */
+@keyframes scanHit { 0%, 60% { background: #fde68a; } 100% { background: transparent; } }
+tr.scan-hit > td { animation: scanHit 2.2s ease-out; }

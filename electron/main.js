@@ -239,6 +239,47 @@ function ensurePortableShortcuts() {
     .catch(() => {});
 }
 
+// Etikettendrucker (z. B. Brother P-touch): Windows-Drucker auflisten und Bandetiketten direkt drucken
+ipcMain.handle('ek:printers', async (e) => {
+  try {
+    const list = await e.sender.getPrintersAsync();
+    return list.map((p) => ({ name: p.name, label: p.displayName || p.name, isDefault: !!p.isDefault, status: p.status }));
+  } catch { return []; }
+});
+ipcMain.handle('ek:printTape', async (_e, opts = {}) => {
+  if (!core) return { ok: false, error: 'Programm ist nicht bereit.' };
+  const url = String(opts.url || '');
+  if (!url.startsWith('/labels.html#')) return { ok: false, error: 'Ungültiger Druckauftrag.' };
+  const tape = Number(opts.tape); const len = Number(opts.len);
+  if (!(tape >= 6 && tape <= 36 && len >= 20 && len <= 300)) return { ok: false, error: 'Ungültige Etikettengröße.' };
+  const w = new BrowserWindow({ show: false, width: 800, height: 600, webPreferences: { sandbox: true, contextIsolation: true } });
+  try {
+    await w.loadURL(`http://127.0.0.1:${core.port}${url}&auto=0`);
+    let ready = null;
+    for (let i = 0; i < 60 && !ready; i++) {
+      await new Promise((r) => setTimeout(r, 200));
+      const st = await w.webContents.executeJavaScript('({ ready: window.__labelsReady || null, error: window.__labelsError || null })');
+      if (st.error) return { ok: false, error: st.error };
+      ready = st.ready;
+    }
+    if (!ready) return { ok: false, error: 'Etiketten konnten nicht vorbereitet werden.' };
+    // Brother-Treiber: Papierbreite = Bandbreite, Papierlänge = Etikettenlänge, Text quer (Querformat)
+    const flip = !!opts.flip;
+    const pageSize = flip ? { width: len * 1000, height: tape * 1000 } : { width: tape * 1000, height: len * 1000 };
+    const result = await new Promise((resolve) => {
+      w.webContents.print({
+        silent: !opts.dialog, deviceName: opts.printer || undefined, printBackground: true, color: false,
+        margins: { marginType: 'none' }, pageSize, landscape: !flip, scaleFactor: 100,
+      }, (success, reason) => resolve({ ok: success, error: success ? null : (reason === 'cancelled' ? 'Abgebrochen.' : `Druck fehlgeschlagen (${reason}).`) }));
+    });
+    return { ...result, count: ready.count };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  } finally {
+    setTimeout(() => { if (!w.isDestroyed()) w.destroy(); }, 1500);
+  }
+});
+
 // Eingebauter Updater (holt die neueste Version selbst, kein Link nötig)
 ipcMain.handle('ek:updateCheck', async () => {
   try { return { ok: true, ...(await updater.check()) }; } catch (e) { return { ok: false, error: e.message }; }
