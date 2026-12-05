@@ -159,6 +159,8 @@ Unter **🏬 Lager** arbeitet EK-Service wie eine kleine Warenwirtschaft:
 
 Je öfter gezählt wird (jeder „Einkauf starten“ ist eine Zählung), desto genauer werden Verbrauch und Vorschläge.
 
+**Ausschalten:** *Einstellungen → System → 🏬 Lagerverwaltung*. „Lager-Menü anzeigen“ blendet den ganzen Menüpunkt aus (übrig bleibt der einfache Einkauf, Zählungen und Buchungen laufen im Hintergrund weiter und stehen beim Wiedereinschalten zur Verfügung). „MHD erfassen und warnen“ schaltet nur das MHD-Feld im Wareneingang und die Warnung auf der Startseite ab.
+
 ## Etiketten mit QR-Code (Brother P-touch, z. B. PT-E560BT)
 
 Feste Regal-Etiketten zum Abscannen: links der QR-Code, rechts der Artikelname und die Einheit, z. B. **„Coca-Cola 0,2 l – pro Flasche · Kasten à 24“**.
@@ -318,7 +320,7 @@ windows/               Update-Datei, Installer-Ergänzungen
 npm install
 npm start                 # Programmfenster öffnen (Electron)
 npm run server            # nur Kern ohne Fenster: http://localhost:8080
-npm test                  # 77 Tests: Berechnungen, Lager/MHD/Verbrauch, Bestandsbuchungen, Rechte, Druck (simulierte Drucker), PDF, Sicherung
+npm test                  # 78 Tests: Berechnungen, Lager/MHD/Verbrauch, Bestandsbuchungen, Rechte, Druck (simulierte Drucker), PDF, Sicherung
 npm run build:win         # → dist-app/EK-Service-Setup-<Version>.exe (Installer, unter Windows bauen)
 npm run build:portable    # → dist-app/EK-Service-Programm-<Version>.zip (Programmordner, baubar unter Windows/Linux)
 node scripts/make-icon.js # Programmsymbol assets/icon.ico aus assets/icon.svg neu erzeugen (benötigt Playwright)

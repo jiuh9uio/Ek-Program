@@ -58,6 +58,7 @@ module.exports = function register(router, { config = {} } = {}) {
     company_name: db.getSetting('company_name', ''),
     default_admin_password: !config.autoLogin && user.role === 'admin' && !!db.getSetting('default_admin_password', false),
     auto_login: !!config.autoLogin,
+    features: { warehouse: db.getSetting('module_warehouse', true) !== false, mhd: db.getSetting('module_mhd', true) !== false },
     permissions_catalog: A.PERMISSIONS,
   }));
 

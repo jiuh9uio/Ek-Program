@@ -2,6 +2,7 @@
 import { get, put, post, api } from '../api.js';
 import { esc, fmtDateTime, toast, confirmDialog, download, emptyState } from '../ui.js';
 import { updaterAvailable, checkNow, startUpdate } from '../update.js';
+import { refreshFeatures } from '../app.js';
 
 const MAIL_PRESETS = {
   Gmail: { host: 'smtp.gmail.com', port: 465, secure: 'ssl' },
@@ -21,11 +22,17 @@ export async function render(el) {
         <label class="field"><span>Betriebsname (Bon/PDF)</span><input name="company_name" value="${esc(s.company_name)}"></label>
         <label class="field"><span>Bestandskontrolle gilt als aktuell für (Tage)</span><input name="check_valid_days" inputmode="numeric" value="${s.check_valid_days}"></label>
         <label class="field"><span>Fertige Einkaufslisten auf dem Dashboard anzeigen (Tage)</span><input name="finished_list_days" inputmode="numeric" value="${s.finished_list_days}"></label>
-        <label class="field"><span>MHD-Warnung: so viele Tage vor Ablauf</span><input name="mhd_warn_days" inputmode="numeric" value="${s.mhd_warn_days}"></label>
-        <label class="field"><span>Einkaufsrhythmus in Tagen (für MIN/MAX-Vorschläge)</span><input name="purchase_interval_days" inputmode="numeric" value="${s.purchase_interval_days}"></label>
         <label class="field"><span>Automatische Abmeldung nach Inaktivität (Stunden)</span><input name="session_hours" inputmode="numeric" value="${s.session_hours}"></label>
         <label class="check"><input type="checkbox" name="auto_backup" ${s.auto_backup ? 'checked' : ''}> Tägliche automatische Datensicherung</label>
         <label class="field"><span>Anzahl aufbewahrter automatischer Sicherungen</span><input name="backup_keep" inputmode="numeric" value="${s.backup_keep}"></label>
+        <button class="btn btn-primary" type="submit">Speichern</button>
+      </form></section>
+    <section class="card"><h2>🏬 Lagerverwaltung</h2>
+      <form id="whf" class="form-grid">
+        <label class="check"><input type="checkbox" name="module_warehouse" ${s.module_warehouse ? 'checked' : ''}> <span><b>Lager-Menü anzeigen</b><br><small class="muted">Bestand mit Lagerwert, Journal, Auswertungen. Ausgeschaltet bleibt nur der einfache Einkauf – gezählt und gebucht wird trotzdem weiter.</small></span></label>
+        <label class="check"><input type="checkbox" name="module_mhd" ${s.module_mhd ? 'checked' : ''}> <span><b>MHD erfassen und warnen</b><br><small class="muted">MHD-Feld im Wareneingang und Warnung auf der Startseite.</small></span></label>
+        <label class="field"><span>MHD-Warnung: so viele Tage vor Ablauf</span><input name="mhd_warn_days" inputmode="numeric" value="${s.mhd_warn_days}"></label>
+        <label class="field"><span>Einkaufsrhythmus in Tagen (für MIN/MAX-Vorschläge)</span><input name="purchase_interval_days" inputmode="numeric" value="${s.purchase_interval_days}"></label>
         <button class="btn btn-primary" type="submit">Speichern</button>
       </form></section>
     <section class="card"><h2>Zugriff &amp; System</h2>
@@ -60,8 +67,19 @@ export async function render(el) {
     e.preventDefault();
     const f = e.target;
     try {
-      await put('/api/settings', { company_name: f.company_name.value, check_valid_days: f.check_valid_days.value, session_hours: f.session_hours.value, finished_list_days: f.finished_list_days.value, mhd_warn_days: f.mhd_warn_days.value, purchase_interval_days: f.purchase_interval_days.value, auto_backup: f.auto_backup.checked, backup_keep: f.backup_keep.value });
+      await put('/api/settings', { company_name: f.company_name.value, check_valid_days: f.check_valid_days.value, session_hours: f.session_hours.value, finished_list_days: f.finished_list_days.value, auto_backup: f.auto_backup.checked, backup_keep: f.backup_keep.value });
       toast('Einstellungen gespeichert.', 'success');
+    } catch (err) { toast(err.message, 'error'); }
+  });
+  const whf = el.querySelector('#whf');
+  const syncWh = () => { whf.module_mhd.disabled = !whf.module_warehouse.checked; };
+  whf.module_warehouse.addEventListener('change', syncWh); syncWh();
+  whf.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      await put('/api/settings', { module_warehouse: whf.module_warehouse.checked, module_mhd: whf.module_mhd.checked, mhd_warn_days: whf.mhd_warn_days.value, purchase_interval_days: whf.purchase_interval_days.value });
+      toast('Gespeichert.', 'success');
+      await refreshFeatures();
     } catch (err) { toast(err.message, 'error'); }
   });
   const mf = el.querySelector('#mailf');

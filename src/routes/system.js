@@ -110,6 +110,8 @@ module.exports = function register(router, { config, log }) {
     session_hours: db.getSetting('session_hours', 12),
     finished_list_days: db.getSetting('finished_list_days', 2),
     mhd_warn_days: db.getSetting('mhd_warn_days', 14),
+    module_warehouse: db.getSetting('module_warehouse', true) !== false,
+    module_mhd: db.getSetting('module_mhd', true) !== false,
     purchase_interval_days: db.getSetting('purchase_interval_days', 7),
     smtp_host: db.getSetting('smtp_host', ''),
     smtp_port: db.getSetting('smtp_port', 587),
@@ -136,6 +138,8 @@ module.exports = function register(router, { config, log }) {
       session_hours: v.num(body.session_hours, 'session_hours', { integer: true, min: 1, max: 720, label: 'Sitzungsdauer' }),
       finished_list_days: v.num(body.finished_list_days ?? 2, 'finished_list_days', { integer: true, min: 1, max: 60, label: 'Anzeigedauer fertiger Listen' }),
       mhd_warn_days: v.num(body.mhd_warn_days ?? db.getSetting('mhd_warn_days', 14), 'mhd_warn_days', { integer: true, min: 1, max: 365, label: 'MHD-Warnung' }),
+      module_warehouse: body.module_warehouse === undefined ? db.getSetting('module_warehouse', true) !== false : v.bool(body.module_warehouse),
+      module_mhd: body.module_mhd === undefined ? db.getSetting('module_mhd', true) !== false : v.bool(body.module_mhd),
       purchase_interval_days: v.num(body.purchase_interval_days ?? db.getSetting('purchase_interval_days', 7), 'purchase_interval_days', { integer: true, min: 1, max: 90, label: 'Einkaufsrhythmus' }),
     };
     for (const [k, val] of Object.entries(s)) db.setSetting(k, val);

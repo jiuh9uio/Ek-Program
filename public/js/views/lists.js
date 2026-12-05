@@ -3,7 +3,7 @@ import { get, post, put, del } from '../api.js';
 import { orderText, esc, fmtQty, fmtEur, fmtDateTime, unitFor, parseNum, listBadge, LIST_STATUS, toast, modal, confirmDialog, promptDialog, debounce, matches, options, emptyState, download } from '../ui.js';
 import { pushScanHandler } from '../scanner.js';
 import { resolveCode } from './scanhelp.js';
-import { navigate } from '../app.js';
+import { navigate, feature } from '../app.js';
 import { newListWizard } from './newlist.js';
 import { printBonDialog, pdfOptionsDialog, printA4, emailDialog } from './share.js';
 import { extraDialog, convertDialog } from './extras.js';
@@ -334,16 +334,17 @@ async function renderDetail(el, { can, setTitle, setActions }, id) {
 
   function receiveDialog() {
     const open = list.items;
+    const mhdOn = feature(['warehouse', 'mhd']);
     const m = modal({
       title: `Wareneingang ${list.number}`, wide: true,
-      body: `<p class="muted">Gelieferte Mengen erfassen. Sie werden dem Ist-Bestand zugebucht. Korrekturen sind mit negativen Werten möglich. Bei verderblicher Ware das MHD eintragen – das Programm warnt dann rechtzeitig.</p>
+      body: `<p class="muted">Gelieferte Mengen erfassen. Sie werden dem Ist-Bestand zugebucht. Korrekturen sind mit negativen Werten möglich. ${mhdOn ? 'Bei verderblicher Ware das MHD eintragen – das Programm warnt dann rechtzeitig.' : ''}</p>
         <div class="btn-row"><button class="btn btn-sm" id="all-open">Alle offenen Mengen übernehmen</button><button class="btn btn-sm" id="all-zero">Alle auf 0</button></div>
-        <div class="table-wrap"><table class="table"><thead><tr><th>Artikel</th><th class="num">Bestellt</th><th class="num">Bisher geliefert</th><th class="num">Jetzt geliefert</th><th class="num">EK netto tatsächlich</th><th title="Mindesthaltbarkeitsdatum – optional">MHD (optional)</th>${can('prices.manage') ? '<th>Preis übernehmen</th>' : ''}</tr></thead>
+        <div class="table-wrap"><table class="table"><thead><tr><th>Artikel</th><th class="num">Bestellt</th><th class="num">Bisher geliefert</th><th class="num">Jetzt geliefert</th><th class="num">EK netto tatsächlich</th>${mhdOn ? '<th title="Mindesthaltbarkeitsdatum – optional">MHD (optional)</th>' : ''}${can('prices.manage') ? '<th>Preis übernehmen</th>' : ''}</tr></thead>
         <tbody>${open.map((i) => `<tr data-item="${i.id}" data-open="${i.open_qty}"><td><strong>${esc(i.article_name)}</strong><br><small class="muted">${esc(i.supplier_name || '')}</small></td>
           <td class="num">${fmtQty(i.qty)} ${esc(unitFor(i.qty, i.unit_name, i.unit_plural))}</td><td class="num">${fmtQty(i.qty_received)}</td>
           <td class="num"><input class="input-sm num" data-r="qty" inputmode="decimal" value="${i.open_qty > 0 ? fmtQty(i.open_qty) : '0'}"></td>
           <td class="num"><input class="input-sm num" data-r="price" inputmode="decimal" value="${Number(i.unit_price_actual ?? i.unit_price_est).toFixed(2).replace('.', ',')}"></td>
-          <td>${i.article_id ? '<input class="input-sm mhd-in" data-r="mhd" type="date">' : ''}</td>
+          ${mhdOn ? `<td>${i.article_id ? '<input class="input-sm mhd-in" data-r="mhd" type="date">' : ''}</td>` : ''}
           ${can('prices.manage') ? '<td class="center"><input type="checkbox" data-r="upd"></td>' : ''}</tr>`).join('')}</tbody></table></div>
         <label class="field"><span>Bemerkung (z. B. Lieferschein-Nr.)</span><input id="rnote"></label>`,
       actions: [{ label: 'Abbrechen' }, {

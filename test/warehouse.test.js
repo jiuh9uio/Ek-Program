@@ -151,3 +151,20 @@ test('Wareneingang mit MHD legt Charge an', async () => {
   assert.equal(b.best_before, '2030-05-01');
   assert.equal(b.list_id, list.id);
 });
+
+test('Lager und MHD lassen sich ausschalten', async () => {
+  let me = await ok(call('GET', '/api/auth/me'));
+  assert.deepEqual(me.features, { warehouse: true, mhd: true });
+  await ok(call('PUT', '/api/settings', { module_mhd: false }));
+  me = await ok(call('GET', '/api/auth/me'));
+  assert.deepEqual(me.features, { warehouse: true, mhd: false });
+  const w = await ok(call('GET', '/api/warehouse/mhd-warnings'));
+  assert.equal(w.items.length, 0);
+  await ok(call('PUT', '/api/settings', { module_warehouse: false, module_mhd: true }));
+  me = await ok(call('GET', '/api/auth/me'));
+  assert.equal(me.features.warehouse, false);
+  // andere Einstellungen speichern lässt die Schalter unverändert
+  await ok(call('PUT', '/api/settings', { company_name: 'Hotel', check_valid_days: 7, auto_backup: true, backup_keep: 30, session_hours: 12 }));
+  assert.equal((await ok(call('GET', '/api/settings'))).module_warehouse, false);
+  await ok(call('PUT', '/api/settings', { module_warehouse: true }));
+});

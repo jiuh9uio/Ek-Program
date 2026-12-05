@@ -73,7 +73,7 @@ module.exports = function register(router) {
     warn_days: W.warnDays(db),
     batches: W.listBatches(db, { status: ['open', 'used', 'disposed', 'all'].includes(query.status) ? query.status : 'open', articleId: Number(query.article_id) || null }),
   }));
-  router.get('/api/warehouse/mhd-warnings', {}, ({ db, can }) => (can('stock.count') ? W.mhdWarnings(db) : { days: 0, expired: 0, soon: 0, items: [] }));
+  router.get('/api/warehouse/mhd-warnings', {}, ({ db, can }) => (can('stock.count') && db.getSetting('module_warehouse', true) !== false && db.getSetting('module_mhd', true) !== false ? W.mhdWarnings(db) : { days: 0, expired: 0, soon: 0, items: [] }));
   router.post('/api/warehouse/batches', { perm: 'goods.receive' }, ({ db, user, body }) => {
     const id = W.addBatch(db, user, { article_id: body.article_id, qty: body.qty, best_before: body.best_before, note: v.optStr(body.note, 'note', { max: 300 }) });
     W.syncBatches(db, [Number(body.article_id)]);

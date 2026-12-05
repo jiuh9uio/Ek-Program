@@ -1,5 +1,6 @@
 // Lager: Bestandsübersicht mit Lagerwert, Lagerjournal, MHD-Chargen, Verbrauchsauswertung mit MIN/MAX-Vorschlägen.
 import { get, post } from '../api.js';
+import { feature } from '../app.js';
 import { esc, fmtQty, fmtEur, fmtDate, fmtDateTime, statusBadge, STATUS, toast, modal, confirmDialog, debounce, matches, parseNum, emptyState, download, unitFor } from '../ui.js';
 
 const unitOf = (qty, r) => esc(unitFor(qty, r.unit_name, r.unit_plural));
@@ -20,6 +21,7 @@ const mhdText = (iso) => (iso ? iso.split('-').reverse().join('.') : '–');
 
 // ---------------------------------------------------------------- Bestand
 export async function renderStock(el, { can, setActions }) {
+  const mhdOn = feature('mhd');
   const [data, cats, locs] = await Promise.all([get('/api/warehouse/stock'), get('/api/categories'), get('/api/locations')]);
   const withValues = data.totals.value !== undefined;
   const f = { q: '', cat: '', loc: '', status: '', sort: 'name', dir: 1 };
@@ -33,7 +35,7 @@ export async function renderStock(el, { can, setActions }) {
       <div class="kpi kpi-neutral"><span>Artikel im Lager</span><strong>${data.totals.articles}</strong><small>${data.totals.unknown ? `${data.totals.unknown} noch nie gezählt` : 'alle gezählt'}</small></div>
       ${withValues ? `<div class="kpi kpi-blue"><span>Lagerwert (EK netto)</span><strong>${fmtEur(data.totals.value)}</strong><small>Ist-Bestand × Einkaufspreis</small></div>` : ''}
       <a class="kpi ${lowN ? 'kpi-red' : 'kpi-ok'}" href="#/stock" data-quick="low"><span>Knapp (≤ MIN)</span><strong>${lowN}</strong><small>Artikel nachkaufen</small></a>
-      <a class="kpi ${mhdN ? 'kpi-yellow' : 'kpi-ok'}" href="#/mhd"><span>MHD bald fällig</span><strong>${mhdN}</strong><small>innerhalb von 14 Tagen</small></a>
+      ${mhdOn ? `<a class="kpi ${mhdN ? 'kpi-yellow' : 'kpi-ok'}" href="#/mhd"><span>MHD bald fällig</span><strong>${mhdN}</strong><small>innerhalb von 14 Tagen</small></a>` : ''}
     </div>
     <div class="toolbar toolbar-wrap">
       <input type="search" class="search" id="q" placeholder="Artikel suchen …">
@@ -46,7 +48,7 @@ export async function renderStock(el, { can, setActions }) {
   el.querySelector('#q').addEventListener('input', debounce((e) => { f.q = e.target.value; draw(); }, 150));
   el.querySelector('[data-quick="low"]').addEventListener('click', (e) => { e.preventDefault(); f.status = 'low'; el.querySelector('#status').value = 'low'; draw(); });
 
-  const COLS = [['name', 'Artikel'], ['location_name', 'Lagerort'], ['current_stock', 'Ist', 'num'], ['min_stock', 'MIN', 'num'], ['max_stock', 'MAX', 'num'], ['status', 'Status'], ['next_mhd', 'MHD'],
+  const COLS = [['name', 'Artikel'], ['location_name', 'Lagerort'], ['current_stock', 'Ist', 'num'], ['min_stock', 'MIN', 'num'], ['max_stock', 'MAX', 'num'], ['status', 'Status'], ...(mhdOn ? [['next_mhd', 'MHD']] : []),
     ...(withValues ? [['price_net', 'EK', 'num'], ['value', 'Lagerwert', 'num']] : [])];
   function draw() {
     let rows = data.rows.filter((r) => (!f.q || matches(`${r.name} ${r.article_no} ${r.category_name || ''}`, f.q))
@@ -66,7 +68,7 @@ export async function renderStock(el, { can, setActions }) {
         <td class="num"><strong>${fmtQty(r.current_stock)}</strong> <small>${r.current_stock === null ? '' : unitOf(r.current_stock, r)}</small>${r.on_order ? `<br><small class="text-blue">+${fmtQty(r.on_order)} bestellt</small>` : ''}</td>
         <td class="num">${fmtQty(r.min_stock)}</td><td class="num">${fmtQty(r.max_stock)}</td>
         <td>${statusBadge(r.status)}</td>
-        <td>${r.next_mhd ? `${mhdText(r.next_mhd)} ${r.mhd_days <= 14 ? mhdBadge(r.mhd_days) : ''}` : '<span class="muted">–</span>'}</td>
+        ${mhdOn ? `<td>${r.next_mhd ? `${mhdText(r.next_mhd)} ${r.mhd_days <= 14 ? mhdBadge(r.mhd_days) : ''}` : '<span class="muted">–</span>'}</td>` : ''}
         ${withValues ? `<td class="num">${fmtEur(r.price_net)}</td><td class="num">${r.value === null ? '–' : fmtEur(r.value)}</td>` : ''}
       </tr>`).join('')}</tbody>
       ${withValues ? `<tfoot><tr class="total-row"><td colspan="${COLS.length - 1}">Summe (${rows.length} Artikel)</td><td class="num"><strong>${fmtEur(sum)}</strong></td></tr></tfoot>` : ''}

@@ -12,10 +12,10 @@ const VIEWS = {
   count: { label: 'Zählungen', group: 'shop', load: () => import('./views/count.js'), perm: ['stock.count'] },
   mode: { label: 'Schnellmodus', group: 'shop', load: () => import('./views/mode.js'), perm: ['stock.count', 'list.create'] },
   articles: { label: 'Artikel', icon: '📦', load: () => import('./views/articles.js') },
-  stock: { label: 'Bestand', group: 'store', load: () => import('./views/warehouse.js').then((m) => ({ render: m.renderStock })), perm: ['stock.count'] },
-  journal: { label: 'Journal', group: 'store', load: () => import('./views/warehouse.js').then((m) => ({ render: m.renderJournal })), perm: ['stock.count'] },
-  mhd: { label: 'MHD', group: 'store', load: () => import('./views/warehouse.js').then((m) => ({ render: m.renderMhd })), perm: ['stock.count'] },
-  report: { label: 'Auswertung', group: 'store', load: () => import('./views/warehouse.js').then((m) => ({ render: m.renderReport })), perm: ['stats.view'] },
+  stock: { label: 'Bestand', group: 'store', feature: 'warehouse', load: () => import('./views/warehouse.js').then((m) => ({ render: m.renderStock })), perm: ['stock.count'] },
+  journal: { label: 'Journal', group: 'store', feature: 'warehouse', load: () => import('./views/warehouse.js').then((m) => ({ render: m.renderJournal })), perm: ['stock.count'] },
+  mhd: { label: 'MHD', group: 'store', feature: ['warehouse', 'mhd'], load: () => import('./views/warehouse.js').then((m) => ({ render: m.renderMhd })), perm: ['stock.count'] },
+  report: { label: 'Auswertung', group: 'store', feature: 'warehouse', load: () => import('./views/warehouse.js').then((m) => ({ render: m.renderReport })), perm: ['stats.view'] },
   suppliers: { label: 'Lieferanten', group: 'setup', load: () => import('./views/suppliers.js') },
   master: { label: 'Kategorien & Lagerorte', group: 'setup', load: () => import('./views/master.js'), perm: ['articles.manage'] },
   printers: { label: 'Drucker', group: 'setup', load: () => import('./views/printers.js'), perm: ['printers.manage'] },
@@ -29,7 +29,8 @@ const NAV = ['dashboard', 'shop', 'articles', 'store', 'setup'];
 
 export const state = { user: null, company: '', catalog: {}, defaultAdminPassword: false, autoLogin: false };
 export const can = (p) => !!state.user && state.user.permissions.includes(p);
-const allowed = (v) => (!v.perm || v.perm.some(can)) && (!v.fun || rwPrefs().fun);
+export const feature = (f) => [].concat(f).every((x) => (state.features || {})[x] !== false);
+const allowed = (v) => (!v.perm || v.perm.some(can)) && (!v.fun || rwPrefs().fun) && (!v.feature || feature(v.feature));
 const members = (g) => Object.entries(VIEWS).filter(([, v]) => v.group === g && allowed(v));
 /** Hauptmenü: [Schlüssel für Markierung, Link, Symbol, Text] */
 function navItems() {
@@ -61,6 +62,7 @@ function applyMe(me) {
   state.catalog = me.permissions_catalog;
   state.defaultAdminPassword = me.default_admin_password;
   state.autoLogin = !!me.auto_login;
+  state.features = me.features || {};
   setUser(me.user.id);
   enableScanner(true);
   setTimeout(() => checkAchievements(), 1500); // nur aktiv, wenn Belohnungen eingeschaltet
@@ -121,6 +123,9 @@ async function renderLogin() {
 }
 
 // ---------------- Rahmen mit Navigation ----------------
+/** Nach Änderung der Module (Einstellungen) Menü neu aufbauen. */
+export async function refreshFeatures() { applyMe(await get('/api/auth/me')); renderShell(); }
+
 function renderShell() {
   const app = document.getElementById('app');
   const nav = navItems();

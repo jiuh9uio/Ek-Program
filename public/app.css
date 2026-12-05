@@ -50,7 +50,7 @@ input:disabled, select:disabled, textarea:disabled { background: var(--surface-2
 .field .static { min-height: 44px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .field .row { display: flex; gap: 8px; }
 .check { display: flex; align-items: center; gap: 10px; min-height: 40px; cursor: pointer; }
-.check input { width: 22px; height: 22px; min-height: 0; }
+.check input { width: 22px; height: 22px; min-height: 0; flex: none; }
 .form-grid { display: grid; gap: 14px; }
 .form-2col { grid-template-columns: 1fr 1fr; }
 .span2 { grid-column: 1 / -1; }
