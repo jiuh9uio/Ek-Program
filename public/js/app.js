@@ -132,7 +132,7 @@ function renderShell() {
   app.innerHTML = `
     <div class="shell">
       <aside class="sidebar" id="sidebar">
-        <div class="brand"><img src="/icon.svg" alt=""><div><strong>EK-Service</strong><small>${esc(state.company || 'Service')}</small></div></div>
+        <div class="brand"><img src="/icon.svg" alt=""><div><strong class="brand-name">EK-<b>Service</b></strong><small>${esc(state.company || 'Service')}</small></div></div>
         <nav>${nav.map(([k, href, icon, label]) => `<a href="${href}" data-view="${k}"><span class="nav-ico">${icon}</span>${esc(label)}</a>`).join('')}</nav>
         <div class="sidebar-foot">
           ${state.autoLogin ? '<button class="user-chip" id="user-menu" type="button"><span class="avatar">✨</span><span><strong>Anzeige &amp; Effekte</strong><small>Töne, Konfetti …</small></span></button>'

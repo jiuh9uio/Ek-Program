@@ -161,7 +161,7 @@ function createWindow() {
   const origin = `http://127.0.0.1:${core.port}`;
   win = new BrowserWindow({
     width: 1400, height: 900, minWidth: 900, minHeight: 600, show: false,
-    title: 'EK-Service', icon: ICON, backgroundColor: '#f3f5f8', autoHideMenuBar: true,
+    title: 'EK-Service', icon: ICON, backgroundColor: '#f4f2ee', autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, plugins: true, spellcheck: false },
   });
   Menu.setApplicationMenu(null);

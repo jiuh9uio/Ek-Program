@@ -73,7 +73,7 @@ export function confetti({ amount = 140, duration = 2600 } = {}) {
   c.width = innerWidth * devicePixelRatio; c.height = innerHeight * devicePixelRatio;
   document.body.appendChild(c);
   const g = c.getContext('2d'); g.scale(devicePixelRatio, devicePixelRatio);
-  const colors = ['#2563eb', '#16a34a', '#f59e0b', '#ef4444', '#a855f7', '#06b6d4'];
+  const colors = ['#b4560b', '#16a34a', '#f59e0b', '#ef4444', '#a855f7', '#06b6d4'];
   const parts = Array.from({ length: amount }, () => ({
     x: innerWidth / 2 + (Math.random() - 0.5) * innerWidth * 0.3, y: innerHeight * 0.35,
     vx: (Math.random() - 0.5) * 14, vy: -Math.random() * 13 - 4, s: 5 + Math.random() * 6,

@@ -1,10 +1,10 @@
 @page { size: A4 portrait; margin: 14mm 12mm 16mm; }
 * { box-sizing: border-box; }
 body { margin: 0; font: 10.5pt/1.35 "Segoe UI", Arial, sans-serif; color: #111; background: #e5e7eb; }
-.bar { position: sticky; top: 0; display: flex; gap: 10px; align-items: center; padding: 10px 16px; background: #16263a; color: #fff; }
+.bar { position: sticky; top: 0; display: flex; gap: 10px; align-items: center; padding: 10px 16px; background: #2b2f36; color: #fff; }
 .bar span { flex: 1; }
 .bar button { font: inherit; font-weight: 600; min-height: 44px; padding: 8px 18px; border-radius: 8px; border: 0; cursor: pointer; }
-#btn-print { background: #1d4ed8; color: #fff; }
+#btn-print { background: #b4560b; color: #fff; }
 #page { background: #fff; width: 210mm; min-height: 297mm; margin: 16px auto; padding: 14mm 12mm; box-shadow: 0 4px 20px rgba(0,0,0,.15); }
 .head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2.5pt solid #16263a; padding-bottom: 6pt; margin-bottom: 8pt; }
 .head h1 { margin: 0; font-size: 18pt; letter-spacing: .5pt; }

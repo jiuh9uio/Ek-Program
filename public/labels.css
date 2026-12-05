@@ -1,10 +1,10 @@
 @page { size: A4 portrait; margin: 0; }
 * { box-sizing: border-box; }
 body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; background: #e5e7eb; color: #111; }
-.bar { position: sticky; top: 0; z-index: 2; display: flex; gap: 10px; align-items: center; padding: 10px 16px; background: #16263a; color: #fff; }
+.bar { position: sticky; top: 0; z-index: 2; display: flex; gap: 10px; align-items: center; padding: 10px 16px; background: #2b2f36; color: #fff; }
 .bar span { flex: 1; }
 .bar button { font: inherit; font-weight: 600; min-height: 44px; padding: 8px 18px; border-radius: 8px; border: 0; cursor: pointer; }
-#btn-print { background: #1d4ed8; color: #fff; }
+#btn-print { background: #b4560b; color: #fff; }
 .hint { text-align: center; color: #555; font-size: 13px; }
 .sheet { position: relative; width: 210mm; height: 297mm; background: #fff; margin: 12px auto; box-shadow: 0 4px 20px rgba(0,0,0,.15); page-break-after: always; overflow: hidden; }
 .label { position: absolute; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 2mm 3mm; text-align: center; overflow: hidden; }
