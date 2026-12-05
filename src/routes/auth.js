@@ -53,14 +53,17 @@ module.exports = function register(router, { config = {} } = {}) {
     return { ok: true };
   });
 
-  router.get('/api/auth/me', {}, ({ db, user }) => ({
-    user: A.publicUser(user),
-    company_name: db.getSetting('company_name', ''),
-    default_admin_password: !config.autoLogin && user.role === 'admin' && !!db.getSetting('default_admin_password', false),
-    auto_login: !!config.autoLogin,
-    features: { warehouse: db.getSetting('module_warehouse', true) !== false, mhd: db.getSetting('module_mhd', true) !== false },
-    permissions_catalog: A.PERMISSIONS,
-  }));
+  router.get('/api/auth/me', {}, ({ db, user, req }) => {
+    const auto = !!config.autoLogin && LOOPBACK.has(req.socket.remoteAddress);
+    return {
+      user: A.publicUser(user),
+      company_name: db.getSetting('company_name', ''),
+      default_admin_password: !auto && user.role === 'admin' && !!db.getSetting('default_admin_password', false),
+      auto_login: auto,
+      features: { warehouse: db.getSetting('module_warehouse', true) !== false, mhd: db.getSetting('module_mhd', true) !== false },
+      permissions_catalog: A.PERMISSIONS,
+    };
+  });
 
   router.post('/api/auth/password', {}, ({ db, user, body }) => {
     const current = String(body.current ?? '');

@@ -42,7 +42,22 @@ function navItems() {
 
 let currentView = null;
 
-setUnauthorizedHandler(() => { if (state.user) { state.user = null; toast('Sitzung abgelaufen – bitte erneut anmelden.', 'error'); renderLogin(); } });
+/** Windows-Programm für ein Gerät: still neu anmelden statt Anmeldefenster. */
+async function tryAuto() {
+  try { await post('/api/auth/auto', {}, { quiet: true }); applyMe(await get('/api/auth/me', { quiet: true })); return true; } catch { return false; }
+}
+let reauth = null;
+setUnauthorizedHandler(async () => {
+  if (!state.user) return;
+  const wasAuto = state.autoLogin;
+  state.user = null;
+  if (wasAuto) {
+    reauth = reauth || tryAuto().finally(() => { setTimeout(() => { reauth = null; }, 2000); });
+    if (await reauth) { renderShell(); return; }
+  }
+  toast('Sitzung abgelaufen – bitte erneut anmelden.', 'error');
+  renderLogin();
+});
 
 async function boot() {
   initUpdater();
@@ -52,7 +67,7 @@ async function boot() {
     renderShell();
   } catch {
     // Windows-Programm nur für dieses Gerät: ohne Anmeldung direkt starten
-    try { await post('/api/auth/auto', {}, { quiet: true }); applyMe(await get('/api/auth/me', { quiet: true })); renderShell(); } catch { renderLogin(); }
+    if (await tryAuto()) renderShell(); else renderLogin({ noAuto: true });
   }
 }
 
@@ -80,7 +95,8 @@ setFallbackHandler(async (code) => {
   navigate('/articles');
 });
 
-async function renderLogin() {
+async function renderLogin({ noAuto = false } = {}) {
+  if (!noAuto && await tryAuto()) { renderShell(); return; }
   enableScanner(false);
   if (currentView && currentView.destroy) currentView.destroy();
   currentView = null;

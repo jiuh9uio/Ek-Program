@@ -134,8 +134,9 @@ async function startCore() {
   const lan = fileCfg.lanAccess === true;
   config.host = lan ? '0.0.0.0' : '127.0.0.1';
   config.port = lan ? (fileCfg.port || 8080) : 0;
-  // Nur dieses Gerät → ohne Anmeldung starten (abschaltbar mit "autoLogin": false)
-  config.autoLogin = !lan && fileCfg.autoLogin !== false;
+  // Ohne Anmeldung starten – gilt nur für das Programmfenster auf diesem Gerät (Loopback),
+  // Handys/Tablets im WLAN müssen sich weiter anmelden. Abschaltbar mit "autoLogin": false.
+  config.autoLogin = fileCfg.autoLogin !== false;
   const { createApp } = require(path.join(ROOT, 'src', 'app.js'));
   const { startScheduler } = require(path.join(ROOT, 'src', 'services', 'backup.js'));
   const { db, server } = createApp(config);

@@ -29,5 +29,12 @@ test('automatische Anmeldung nur mit Schalter', async () => {
   assert.equal(me.user.role, 'admin');
   assert.equal(me.auto_login, true);
   assert.equal(me.default_admin_password, false, 'kein Passwort-Hinweis ohne Anmeldung');
+  // Sitzung abgelaufen (z. B. über Nacht offen) → still erneut anmelden möglich
+  on.db.run("UPDATE sessions SET expires_at = '2000-01-01T00:00:00.000Z', last_seen_at = '2000-01-01T00:00:00.000Z'");
+  assert.equal((await fetch(on.base + '/api/auth/me', { headers: { ...H, Cookie: cookie } })).status, 401);
+  const again = await fetch(on.base + '/api/auth/auto', { method: 'POST', headers: H, body: '{}' });
+  assert.equal(again.status, 200);
+  const c2 = again.headers.get('set-cookie').split(';')[0];
+  assert.equal((await fetch(on.base + '/api/auth/me', { headers: { ...H, Cookie: c2 } })).status, 200);
   on.server.close(); on.db.close();
 });

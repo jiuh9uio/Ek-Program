@@ -20,7 +20,7 @@ Danach:
    - Windows SmartScreen meldet beim ersten Start eventuell „Unbekannter Herausgeber“, weil das Programm nicht signiert ist. Dann *Weitere Informationen → Trotzdem ausführen* wählen.
    - Die Firewall fragt **nicht** nach: EK-Service ist von außen nicht erreichbar.
 2. **Daten der bisherigen Version übernehmen:** Findet EK-Service beim ersten Start einen alten Ordner `ek-data` (z. B. neben der alten `EK-Service.exe` in `C:\EK-Service\`, auf dem Desktop oder in *Downloads*), fragt es: *„Übernehmen“*, *„Anderen Ordner wählen …“* oder *„Neu beginnen“*. Die alten Dateien bleiben dabei unverändert.
-3. **Keine Anmeldung nötig:** EK-Service startet direkt. (Nur wenn der Handy-Zugriff eingeschaltet ist oder in `config.json` `"autoLogin": false` steht, gibt es wieder eine Anmeldung: Benutzer `admin`, Passwort `admin`.)
+3. **Keine Anmeldung nötig:** EK-Service startet direkt – auch nach langer Pause oder über Nacht offen gibt es kein Anmeldefenster. (Nur Handys/Tablets über den WLAN-Zugriff melden sich an, oder wenn in `config.json` `"autoLogin": false` steht: Benutzer `admin`, Passwort `admin`.)
 4. Unter **Einstellungen → System** den Betriebsnamen eintragen. Zum Ausprobieren können dort Beispieldaten geladen werden.
 5. Unter **Drucker** den Bondrucker anlegen und einen Testdruck auslösen.
 
