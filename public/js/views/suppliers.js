@@ -15,8 +15,8 @@ export async function render(el, { can, setActions }) {
   function draw() {
     const rows = sups.filter((s) => !q || matches(`${s.name} ${s.customer_no || ''} ${s.contact_person || ''} ${s.email || ''}`, q));
     if (!rows.length) { tbl.innerHTML = emptyState('Keine Lieferanten vorhanden.'); return; }
-    tbl.innerHTML = `<div class="table-wrap"><table class="table table-click"><thead><tr><th>Firma</th><th>Kundennr.</th><th>Ansprechpartner</th><th>Kontakt</th><th>Bestelltage</th><th>Liefertage</th><th class="num">Mindestbestellwert</th><th class="num">Versand</th><th class="num">Artikel</th></tr></thead>
-      <tbody>${rows.map((s) => `<tr data-id="${s.id}" class="${s.active ? '' : 'row-muted'}"><td><strong>${esc(s.name)}</strong>${s.active ? '' : ' <small>(inaktiv)</small>'}</td><td>${esc(s.customer_no || '–')}</td>
+    tbl.innerHTML = `<div class="table-wrap"><table class="table table-click"><thead><tr><th>Firma</th><th>Bestellung per</th><th>Kundennr.</th><th>Ansprechpartner</th><th>Kontakt</th><th>Bestelltage</th><th>Liefertage</th><th class="num">Mindestbestellwert</th><th class="num">Versand</th><th class="num">Artikel</th></tr></thead>
+      <tbody>${rows.map((s) => `<tr data-id="${s.id}" class="${s.active ? '' : 'row-muted'}"><td><strong>${esc(s.name)}</strong>${s.active ? '' : ' <small>(inaktiv)</small>'}</td><td>${{ email: '✉️ E-Mail', print: '🧾 Bon', none: '⏸️ –' }[s.order_via] || '🧾 Bon'}</td><td>${esc(s.customer_no || '–')}</td>
         <td>${esc(s.contact_person || '–')}</td><td>${s.phone ? `<a href="tel:${esc(s.phone)}">${esc(s.phone)}</a>` : ''}${s.email ? `<br><a href="mailto:${esc(s.email)}">${esc(s.email)}</a>` : ''}</td>
         <td>${fmtDays(s.order_days)}</td><td>${fmtDays(s.delivery_days)}</td><td class="num">${s.min_order_value ? fmtEur(s.min_order_value) : '–'}</td>
         <td class="num">${s.shipping_cost ? fmtEur(s.shipping_cost) : '–'}</td><td class="num">${s.article_count}</td></tr>`).join('')}</tbody></table></div>`;
@@ -36,6 +36,10 @@ export async function render(el, { can, setActions }) {
         <label class="field"><span>Ansprechpartner</span><input name="contact_person" value="${esc(s.contact_person || '')}" ${dis}></label>
         <label class="field"><span>Telefon</span><input name="phone" type="tel" value="${esc(s.phone || '')}" ${dis}></label>
         <label class="field"><span>E-Mail</span><input name="email" type="email" value="${esc(s.email || '')}" ${dis}></label>
+        <label class="field"><span>📤 Bestellung geht raus per …</span><select name="order_via" ${dis}>
+          <option value="email" ${s.order_via === 'email' ? 'selected' : ''}>✉️ E-Mail an den Lieferanten</option>
+          <option value="print" ${!s.order_via || s.order_via === 'print' ? 'selected' : ''}>🧾 Bon drucken (selbst einkaufen / anrufen)</option>
+          <option value="none" ${s.order_via === 'none' ? 'selected' : ''}>⏸️ Gar nicht senden</option></select></label>
         <label class="check"><input type="checkbox" name="active" ${s.active ? 'checked' : ''} ${dis}> Aktiv</label>
         <div class="field"><span>Bestelltage</span>${dayBoxes('order_days', s.order_days)}</div>
         <div class="field"><span>Liefertage</span>${dayBoxes('delivery_days', s.delivery_days)}</div>
@@ -54,7 +58,7 @@ export async function render(el, { can, setActions }) {
         { label: 'Schließen' },
         ...(ro ? [] : [{ label: 'Speichern', cls: 'btn-primary', onClick: async (mm) => {
           const f = mm.body.querySelector('#sf');
-          const d = { name: f.name.value, customer_no: f.customer_no.value, contact_person: f.contact_person.value, phone: f.phone.value, email: f.email.value, notes: f.notes.value, active: f.active.checked };
+          const d = { name: f.name.value, customer_no: f.customer_no.value, contact_person: f.contact_person.value, phone: f.phone.value, email: f.email.value, order_via: f.order_via.value, notes: f.notes.value, active: f.active.checked };
           d.order_days = [...f.querySelectorAll('[data-group="order_days"]:checked')].map((x) => x.value).join(',');
           d.delivery_days = [...f.querySelectorAll('[data-group="delivery_days"]:checked')].map((x) => x.value).join(',');
           d.min_order_value = parseNum(f.min_order_value.value) ?? 0; d.shipping_cost = parseNum(f.shipping_cost.value) ?? 0;

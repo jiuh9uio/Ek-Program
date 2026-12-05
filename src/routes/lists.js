@@ -194,6 +194,12 @@ module.exports = function register(router) {
     return { ok: true, ...r };
   });
 
+  // ---------- Bestellen (je Lieferant per E-Mail oder Bon) ----------
+  router.get('/api/lists/:id/order-plan', { perm: 'print' }, ({ db, params }) => require('../services/ordering').plan(db, Number(params.id)));
+  router.post('/api/lists/:id/order', { perm: 'print' }, ({ db, user, body, params, can }) => require('../services/ordering').send(db, user, can, Number(params.id), {
+    keys: Array.isArray(body.keys) ? body.keys : null, note: v.optStr(body.note, 'note', { max: 1000 }) || '',
+  }));
+
   // ---------- Druck ----------
   const printOpts = (body) => ({
     printer_id: body.printer_id ? Number(body.printer_id) : null,

@@ -147,6 +147,19 @@ Bei jedem Update geschieht automatisch:
 
 Die Daten bleiben bei Updates unverändert; neue Programmversionen passen die Datenbank beim ersten Start automatisch an.
 
+## Bestellen mit einem Knopf (je Lieferant per E-Mail oder Bon)
+
+Beim **Lieferanten** einmal einstellen, wie die Bestellung rausgeht (*Einstellungen → Lieferanten → Lieferant antippen → „📤 Bestellung geht raus per …“*):
+- **✉️ E-Mail** – der Lieferant bekommt nur seine Artikel als Text und als PDF (E-Mail-Versand vorher unter *Einstellungen → System* einrichten),
+- **🧾 Bon drucken** – ein eigener Bon je Lieferant auf dem Bondrucker (auch per WLAN/Netzwerk), z. B. für den Großmarkt oder zum Telefonieren,
+- **⏸️ Gar nicht senden**.
+
+In der fertigen Einkaufsliste (oder auf der Startseite bei „Fertige Einkaufslisten“) auf **„📤 Bestellen“** tippen: Die Übersicht zeigt je Lieferant den Weg und mögliche Probleme (z. B. keine E-Mail-Adresse, kein Drucker, Mindestbestellwert). **„Jetzt bestellen“** schickt alles los. Sind alle Lieferanten erledigt, steht die Liste danach auf „Bestellt“; fehlgeschlagene lassen sich nach dem Beheben erneut schicken.
+
+## Feste Einkaufsrunden (z. B. „Service“, „Bar“)
+
+Was zu einem Einkauf gehört, einmal festlegen: *Einkauf starten → Weitere Optionen* → Lieferant, Lagerorte und Kategorien wählen → **„⭐ Diese Auswahl als feste Runde speichern“** und einen Namen vergeben. Die Runden erscheinen danach als Knöpfe **direkt auf der Startseite** unter „Einkauf starten“ – antippen, und es geht sofort mit dem Durchzählen bzw. Scannen los. Löschen über das ✕ an der Runde im „Einkauf starten“-Fenster.
+
 ## Lager (Bestand, Journal, MHD, Auswertung)
 
 Unter **🏬 Lager** arbeitet EK-Service wie eine kleine Warenwirtschaft:
@@ -320,7 +333,7 @@ windows/               Update-Datei, Installer-Ergänzungen
 npm install
 npm start                 # Programmfenster öffnen (Electron)
 npm run server            # nur Kern ohne Fenster: http://localhost:8080
-npm test                  # 78 Tests: Berechnungen, Lager/MHD/Verbrauch, Bestandsbuchungen, Rechte, Druck (simulierte Drucker), PDF, Sicherung
+npm test                  # 82 Tests: Bestellen je Lieferant, Runden, Berechnungen, Lager/MHD/Verbrauch, Bestandsbuchungen, Rechte, Druck (simulierte Drucker), PDF, Sicherung
 npm run build:win         # → dist-app/EK-Service-Setup-<Version>.exe (Installer, unter Windows bauen)
 npm run build:portable    # → dist-app/EK-Service-Programm-<Version>.zip (Programmordner, baubar unter Windows/Linux)
 node scripts/make-icon.js # Programmsymbol assets/icon.ico aus assets/icon.svg neu erzeugen (benötigt Playwright)

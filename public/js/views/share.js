@@ -11,6 +11,7 @@ export function shareButtons(listId, { big = true } = {}) {
   if (!can('print')) return '';
   const b = (k, icon, label, sub) => `<button type="button" class="share-btn ${big ? 'share-big' : ''}" data-share="${k}" data-list="${listId}"><span class="share-ico">${icon}</span><span><strong>${label}</strong>${sub && big ? `<small>${sub}</small>` : ''}</span></button>`;
   return `<div class="share-grid ${big ? '' : 'share-compact'}">
+    ${b('order', '📤', 'Bestellen', 'jeder Lieferant per E-Mail oder Bon')}
     ${b('pdf', '📄', 'PDF ansehen', 'öffnen, speichern, teilen')}
     ${b('a4', '🖨️', 'A4 drucken', 'Bürodrucker')}
     ${b('bon', '🧾', 'Bon drucken', 'Bondrucker 80 mm')}
@@ -22,7 +23,8 @@ export function bindShare(root, { onDone = noop } = {}) {
   root.querySelectorAll('[data-share]').forEach((btn) => btn.addEventListener('click', () => {
     const id = Number(btn.dataset.list);
     const k = btn.dataset.share;
-    if (k === 'pdf') openPdf(id);
+    if (k === 'order') orderDialog(id, { onDone });
+    else if (k === 'pdf') openPdf(id);
     else if (k === 'a4') printA4(id);
     else if (k === 'bon') printBonDialog(id, { onDone });
     else if (k === 'mail') emailDialog(id, { onDone });
@@ -152,4 +154,45 @@ export async function emailDialog(id, { onDone = noop } = {}) {
     if (!cur.includes(b.dataset.add)) cur.push(b.dataset.add);
     f.to.value = cur.join(', ');
   }));
+}
+
+/** „Bestellen“: jeder Lieferant auf seinem Weg (E-Mail oder Bon), ein Knopf für alles. */
+export async function orderDialog(id, { onDone = noop } = {}) {
+  let p;
+  try { p = await get(`/api/lists/${id}/order-plan`); } catch (e) { return toast(e.message, 'error'); }
+  const ICON = { email: '✉️', print: '🧾', none: '⏸️' };
+  const sendable = p.groups.filter((g) => g.via !== 'none');
+  const m = modal({
+    title: `📤 Bestellen – ${p.number}`, wide: true,
+    body: `<p class="muted">Jeder Lieferant bekommt nur seine Artikel. Den Weg (E-Mail oder Bon) stellst du beim Lieferanten ein.</p>
+      <div class="order-plan">${p.groups.map((g) => `<label class="order-row ${g.problem ? 'has-problem' : ''} ${g.via === 'none' ? 'is-off' : ''}">
+        <input type="checkbox" data-key="${g.key}" ${g.via !== 'none' && !g.problem ? 'checked' : ''} ${g.via === 'none' ? 'disabled' : ''}>
+        <span class="order-ico">${ICON[g.via]}</span>
+        <span class="order-main"><strong>${esc(g.supplier_name)}</strong> <small class="muted">${g.positions} Pos.</small><br>
+          <small>${g.via === 'email' ? `per E-Mail an ${esc(g.email || '–')}` : g.via === 'print' ? `Bon auf ${esc(p.printer || '– kein Drucker –')}` : 'wird nicht gesendet'}</small>
+          ${g.problem ? `<br><small class="text-red">⚠️ ${esc(g.problem)}</small>` : ''}
+          ${g.below_min_order ? `<br><small class="text-amber">Mindestbestellwert ${Number(g.min_order_value).toFixed(2).replace('.', ',')} € nicht erreicht</small>` : ''}
+          <details><summary class="small muted">Artikel anzeigen</summary><ul class="order-lines">${g.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul></details></span>
+      </label>`).join('')}</div>
+      ${sendable.some((g) => g.via === 'email') ? '<label class="field"><span>Zusatz für die E-Mails (optional)</span><input id="onote" placeholder="z. B. Lieferung bitte bis Freitag"></label>' : ''}`,
+    actions: [{ label: 'Abbrechen' }, {
+      label: '📤 Jetzt bestellen', cls: 'btn-primary btn-lg', onClick: async (mm) => {
+        const keys = [...mm.body.querySelectorAll('[data-key]:checked')].map((c) => Number(c.dataset.key));
+        if (!keys.length) throw new Error('Bitte mindestens einen Lieferanten anhaken.');
+        const r = await post(`/api/lists/${id}/order`, { keys, note: mm.body.querySelector('#onote')?.value || '' });
+        const ok = r.results.filter((x) => x.ok);
+        const bad = r.results.filter((x) => !x.ok);
+        if (!bad.length) { sound.success(); haptic(15); checkAchievements(); }
+        modal({
+          title: bad.length ? '⚠️ Teilweise verschickt' : '✅ Bestellt',
+          body: `<ul class="order-result">${r.results.map((x) => `<li class="${x.ok ? 'text-green' : 'text-red'}">${x.ok ? '✓' : '✗'} <b>${esc(x.supplier_name)}</b> – ${x.via === 'email' ? (x.ok ? `E-Mail an ${esc(x.to)}` : 'E-Mail') : (x.ok ? `Bon gedruckt (${esc(x.printer)})` : 'Bon')}${x.ok ? '' : `: ${esc(x.error || 'Fehler')}`}</li>`).join('')}</ul>
+            ${bad.length ? '<p class="muted">Die fehlgeschlagenen kannst du nach dem Beheben erneut über „Bestellen“ schicken.</p>' : r.status === 'ordered' ? '<p class="muted">Die Liste steht jetzt auf „Bestellt“.</p>' : !r.complete ? '<p class="muted">Nicht alle Lieferanten wurden angehakt – die übrigen später über „Bestellen“ schicken.</p>' : ''}`,
+          actions: [{ label: 'OK', cls: 'btn-primary' }],
+        });
+        toast(`${ok.length} von ${r.results.length} Bestellungen verschickt.`, bad.length ? 'error' : 'success');
+        onDone();
+      },
+    }],
+  });
+  return m;
 }

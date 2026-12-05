@@ -82,7 +82,7 @@ module.exports = function register(router) {
   });
 
   // ---------- Lieferanten ----------
-  const SUP_FIELDS = ['name', 'customer_no', 'contact_person', 'phone', 'email', 'order_days', 'delivery_days', 'min_order_value', 'shipping_cost', 'notes', 'active'];
+  const SUP_FIELDS = ['name', 'customer_no', 'contact_person', 'phone', 'email', 'order_days', 'delivery_days', 'min_order_value', 'shipping_cost', 'notes', 'active', 'order_via'];
   function supplierInput(body) {
     return {
       name: v.str(body.name, 'name', { required: true, max: 120, label: 'Firmenname' }),
@@ -96,6 +96,7 @@ module.exports = function register(router) {
       shipping_cost: v.num(body.shipping_cost, 'shipping_cost', { min: 0, max: 1e6, label: 'Versandkosten' }),
       notes: v.optStr(body.notes, 'notes', { max: 2000, label: 'Notizen' }),
       active: body.active === undefined ? 1 : (v.bool(body.active) ? 1 : 0),
+      order_via: ['email', 'print', 'none'].includes(body.order_via) ? body.order_via : (body.email ? 'email' : 'print'),
     };
   }
 
@@ -114,6 +115,7 @@ module.exports = function register(router) {
 
   router.post('/api/suppliers', { perm: 'suppliers.manage' }, ({ db, user, body }) => {
     const s = supplierInput(body);
+    if (s.order_via === 'email' && !s.email) throw unprocessable('Für „Bestellung per E-Mail“ bitte eine E-Mail-Adresse eintragen.');
     const t = new Date().toISOString();
     const id = Number(db.run(`INSERT INTO suppliers(${SUP_FIELDS.join(',')}, created_at, updated_at) VALUES(${SUP_FIELDS.map(() => '?').join(',')},?,?)`,
       ...SUP_FIELDS.map((f) => s[f]), t, t).lastInsertRowid);
@@ -125,6 +127,8 @@ module.exports = function register(router) {
     const before = db.get('SELECT * FROM suppliers WHERE id = ?', params.id);
     if (!before) throw notFound('Lieferant nicht gefunden.');
     const s = supplierInput(body);
+    if (body.order_via === undefined) s.order_via = before.order_via;
+    if (s.order_via === 'email' && !s.email) throw unprocessable('Für „Bestellung per E-Mail“ bitte eine E-Mail-Adresse eintragen.');
     db.run(`UPDATE suppliers SET ${SUP_FIELDS.map((f) => `${f} = ?`).join(', ')}, updated_at = ? WHERE id = ?`, ...SUP_FIELDS.map((f) => s[f]), new Date().toISOString(), before.id);
     audit(db, user, 'Lieferant geändert', 'supplier', before.id, diff(before, s, SUP_FIELDS));
     return db.get('SELECT * FROM suppliers WHERE id = ?', before.id);

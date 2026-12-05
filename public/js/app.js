@@ -195,7 +195,9 @@ function userMenu() {
   });
 }
 
+let routeSeq = 0;
 async function route() {
+  const seq = ++routeSeq;
   const hash = location.hash.replace(/^#\/?/, '') || 'dashboard';
   const [name, ...rest] = hash.split('/');
   const def = VIEWS[name] && allowed(VIEWS[name]) ? VIEWS[name] : VIEWS.dashboard;
@@ -214,6 +216,7 @@ async function route() {
   el.scrollTop = 0;
   try {
     const mod = await def.load();
+    if (seq !== routeSeq) return; // inzwischen weiter navigiert
     currentView = (await mod.render(el, { params: rest, state, can, setTitle, setActions })) || null;
   } catch (e) {
     console.error(e);

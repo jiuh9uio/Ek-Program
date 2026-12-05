@@ -15,6 +15,7 @@ function createApp(config, log = console) {
   require('./routes/counts')(router);
   require('./routes/codes')(router);
   require('./routes/warehouse')(router);
+  require('./routes/rounds')(router);
   require('./routes/system')(router, { config, log });
   const server = createServer({ db, router, isSea: config.isSea, log });
   return { db, router, server };

@@ -5,7 +5,7 @@ import { pushScanHandler } from '../scanner.js';
 import { resolveCode } from './scanhelp.js';
 import { navigate, feature } from '../app.js';
 import { newListWizard } from './newlist.js';
-import { printBonDialog, pdfOptionsDialog, printA4, emailDialog } from './share.js';
+import { printBonDialog, pdfOptionsDialog, printA4, emailDialog, orderDialog } from './share.js';
 import { extraDialog, convertDialog } from './extras.js';
 import { sound, haptic, confetti, celebrate, checkAchievements } from '../reward.js';
 
@@ -73,7 +73,8 @@ async function renderDetail(el, { can, setTitle, setActions }, id) {
     const s = list.status;
     const b = [];
     if (s === 'draft' && can('list.create')) b.push(['ready', '✓ Fertigstellen', 'btn-primary']);
-    if (['draft', 'ready'].includes(s) && can('orders.approve')) b.push(['ordered', 'Freigeben & bestellt', 'btn-primary']);
+    if (['draft', 'ready', 'ordered', 'partial'].includes(s) && can('print') && list.items.length) b.push(['order', '📤 Bestellen', 'btn-primary']);
+    if (['draft', 'ready'].includes(s) && can('orders.approve')) b.push(['ordered', 'Als bestellt markieren', '']);
     if (s === 'ready' && can('list.create')) b.push(['draft', 'Zurück zu Entwurf', '']);
     if (['ready', 'ordered', 'partial', 'delivered'].includes(s) && can('goods.receive')) b.push(['receive', 'Wareneingang', 'btn-primary']);
     if (['ready', 'ordered', 'partial', 'delivered'].includes(s) && can('orders.approve')) b.push(['closed', 'Abschließen', s === 'delivered' ? 'btn-primary' : '']);
@@ -90,6 +91,7 @@ async function renderDetail(el, { can, setTitle, setActions }, id) {
 
   async function onAction(a) {
     try {
+      if (a === 'order') return orderDialog(id, { onDone: () => reload() });
       if (a === 'print') return printBonDialog(id, { onDone: () => reload() });
       if (a === 'pdf') return pdfOptionsDialog(id);
       if (a === 'a4') return printA4(id);

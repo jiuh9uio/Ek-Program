@@ -334,4 +334,22 @@ module.exports = [
   CREATE INDEX idx_batches_open ON stock_batches(status, best_before);
   CREATE INDEX idx_batches_article ON stock_batches(article_id, status);
   `,
+  // ---------- Migration 7: Bestellweg je Lieferant, feste Einkaufsrunden ----------
+  `
+  ALTER TABLE suppliers ADD COLUMN order_via TEXT NOT NULL DEFAULT 'print' CHECK (order_via IN ('email','print','none'));
+  UPDATE suppliers SET order_via = 'email' WHERE email IS NOT NULL AND trim(email) <> '';
+  CREATE TABLE purchase_rounds (
+    id           INTEGER PRIMARY KEY,
+    department   TEXT NOT NULL DEFAULT 'service' REFERENCES departments(code),
+    name         TEXT NOT NULL,
+    supplier_ids TEXT NOT NULL DEFAULT '[]',
+    location_ids TEXT NOT NULL DEFAULT '[]',
+    category_ids TEXT NOT NULL DEFAULT '[]',
+    only_due     INTEGER NOT NULL DEFAULT 0,
+    only_minmax  INTEGER NOT NULL DEFAULT 1,
+    sort_order   INTEGER NOT NULL DEFAULT 0,
+    created_at   TEXT NOT NULL,
+    UNIQUE (department, name)
+  );
+  `,
 ];
