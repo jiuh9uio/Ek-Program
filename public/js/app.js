@@ -12,6 +12,10 @@ const VIEWS = {
   count: { label: 'Zählungen', group: 'shop', load: () => import('./views/count.js'), perm: ['stock.count'] },
   mode: { label: 'Schnellmodus', group: 'shop', load: () => import('./views/mode.js'), perm: ['stock.count', 'list.create'] },
   articles: { label: 'Artikel', icon: '📦', load: () => import('./views/articles.js') },
+  stock: { label: 'Bestand', group: 'store', load: () => import('./views/warehouse.js').then((m) => ({ render: m.renderStock })), perm: ['stock.count'] },
+  journal: { label: 'Journal', group: 'store', load: () => import('./views/warehouse.js').then((m) => ({ render: m.renderJournal })), perm: ['stock.count'] },
+  mhd: { label: 'MHD', group: 'store', load: () => import('./views/warehouse.js').then((m) => ({ render: m.renderMhd })), perm: ['stock.count'] },
+  report: { label: 'Auswertung', group: 'store', load: () => import('./views/warehouse.js').then((m) => ({ render: m.renderReport })), perm: ['stats.view'] },
   suppliers: { label: 'Lieferanten', group: 'setup', load: () => import('./views/suppliers.js') },
   master: { label: 'Kategorien & Lagerorte', group: 'setup', load: () => import('./views/master.js'), perm: ['articles.manage'] },
   printers: { label: 'Drucker', group: 'setup', load: () => import('./views/printers.js'), perm: ['printers.manage'] },
@@ -20,8 +24,8 @@ const VIEWS = {
   audit: { label: 'Protokoll', group: 'setup', load: () => import('./views/audit.js'), perm: ['system.manage'] },
   achievements: { label: 'Erfolge', group: 'setup', fun: true, load: () => import('./views/achievements.js') },
 };
-const GROUPS = { shop: { label: 'Einkaufen', icon: '🛒' }, setup: { label: 'Einstellungen', icon: '⚙️' } };
-const NAV = ['dashboard', 'shop', 'articles', 'setup'];
+const GROUPS = { shop: { label: 'Einkaufen', icon: '🛒' }, store: { label: 'Lager', icon: '🏬' }, setup: { label: 'Einstellungen', icon: '⚙️' } };
+const NAV = ['dashboard', 'shop', 'articles', 'store', 'setup'];
 
 export const state = { user: null, company: '', catalog: {}, defaultAdminPassword: false, autoLogin: false };
 export const can = (p) => !!state.user && state.user.permissions.includes(p);

@@ -109,6 +109,8 @@ module.exports = function register(router, { config, log }) {
     backup_keep: db.getSetting('backup_keep', 30),
     session_hours: db.getSetting('session_hours', 12),
     finished_list_days: db.getSetting('finished_list_days', 2),
+    mhd_warn_days: db.getSetting('mhd_warn_days', 14),
+    purchase_interval_days: db.getSetting('purchase_interval_days', 7),
     smtp_host: db.getSetting('smtp_host', ''),
     smtp_port: db.getSetting('smtp_port', 587),
     smtp_secure: db.getSetting('smtp_secure', 'starttls'),
@@ -133,6 +135,8 @@ module.exports = function register(router, { config, log }) {
       backup_keep: v.num(body.backup_keep, 'backup_keep', { integer: true, min: 3, max: 365, label: 'Anzahl Sicherungen' }),
       session_hours: v.num(body.session_hours, 'session_hours', { integer: true, min: 1, max: 720, label: 'Sitzungsdauer' }),
       finished_list_days: v.num(body.finished_list_days ?? 2, 'finished_list_days', { integer: true, min: 1, max: 60, label: 'Anzeigedauer fertiger Listen' }),
+      mhd_warn_days: v.num(body.mhd_warn_days ?? db.getSetting('mhd_warn_days', 14), 'mhd_warn_days', { integer: true, min: 1, max: 365, label: 'MHD-Warnung' }),
+      purchase_interval_days: v.num(body.purchase_interval_days ?? db.getSetting('purchase_interval_days', 7), 'purchase_interval_days', { integer: true, min: 1, max: 90, label: 'Einkaufsrhythmus' }),
     };
     for (const [k, val] of Object.entries(s)) db.setSetting(k, val);
     audit(db, user, 'Einstellungen geändert', 'settings', null, diff(before, s, Object.keys(s)));

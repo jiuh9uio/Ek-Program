@@ -316,4 +316,22 @@ module.exports = [
   CREATE INDEX idx_items_article ON purchase_items(article_id);
   CREATE INDEX idx_items_list ON purchase_items(list_id);
   `,
+  // ---------- Migration 6: Chargen mit Mindesthaltbarkeitsdatum (MHD) ----------
+  `
+  CREATE TABLE stock_batches (
+    id           INTEGER PRIMARY KEY,
+    article_id   INTEGER NOT NULL REFERENCES articles(id) ON DELETE CASCADE,
+    qty_received REAL NOT NULL CHECK (qty_received > 0),
+    qty          REAL NOT NULL CHECK (qty >= 0),          -- noch vorhandene Menge (FIFO nach MHD abgebaut)
+    best_before  TEXT NOT NULL,                           -- JJJJ-MM-TT
+    received_at  TEXT NOT NULL,
+    list_id      INTEGER REFERENCES purchase_lists(id) ON DELETE SET NULL,
+    note         TEXT,
+    status       TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','used','disposed')),
+    closed_at    TEXT,
+    created_by   INTEGER REFERENCES users(id)
+  );
+  CREATE INDEX idx_batches_open ON stock_batches(status, best_before);
+  CREATE INDEX idx_batches_article ON stock_batches(article_id, status);
+  `,
 ];

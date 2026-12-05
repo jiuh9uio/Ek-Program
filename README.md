@@ -147,6 +147,18 @@ Bei jedem Update geschieht automatisch:
 
 Die Daten bleiben bei Updates unverändert; neue Programmversionen passen die Datenbank beim ersten Start automatisch an.
 
+## Lager (Bestand, Journal, MHD, Auswertung)
+
+Unter **🏬 Lager** arbeitet EK-Service wie eine kleine Warenwirtschaft:
+
+- **Bestand:** alle Artikel mit Ist-Bestand, MIN/MAX, Ampel, nächstem MHD und **Lagerwert** (Ist × Einkaufspreis) samt Summe. Filter nach Lagerort, Kategorie und Status, CSV-Export. Ein Klick auf einen Artikel zeigt seine Bewegungen und offenen MHD-Chargen.
+- **Journal:** jede Bestandsänderung lückenlos – Zählungen, Wareneingänge (mit Liste, Lieferant, Lieferschein) und Korrekturen (Bruch, Entsorgung) mit vorher/nachher, Differenz, Wert und Benutzer. Filter nach Zeitraum, Art und Suchbegriff, CSV-Export, Drucken/PDF.
+- **MHD:** Beim **Wareneingang** kann je Position ein Mindesthaltbarkeitsdatum eingetragen werden (oder über „+ MHD erfassen“ für Ware, die schon im Lager ist). Auf der **Startseite** erscheint eine Warnung, sobald etwas abgelaufen ist oder innerhalb der Warnfrist (Standard **14 Tage**, *Einstellungen → System*) abläuft. Sinkt der gezählte Bestand, werden die Chargen automatisch nach dem Prinzip *was zuerst abläuft, zuerst* abgebaut. „Entsorgt“ bucht die Menge als Korrektur aus dem Bestand.
+- **Auswertung** (Recht *Statistiken*): **Verbrauch** je Artikel aus den Zählungen (Bestand vorher − nachher; Wareneingänge zählen nicht als Verbrauch), Ø je Woche, Reichweite in Tagen, **Renner**, **Ladenhüter** (kein Verbrauch, aber Bestand = gebundenes Geld), Summe Bruch/Schwund und **Lagerwert-Verlauf**. Zeitraum 7/30/90 Tage oder 1 Jahr, CSV-Export.
+- **📐 MIN/MAX aus Verbrauch vorschlagen:** rechnet mit dem echten Verbrauch und dem Einkaufsrhythmus (Standard alle **7 Tage**, *Einstellungen → System*): MIN = Verbrauch bis zum nächsten Einkauf + 20 % Puffer, MAX = MIN + ein Einkaufsrhythmus, aufgerundet auf ganze Bestelleinheiten. Werte prüfen, ggf. ändern, „Übernehmen“.
+
+Je öfter gezählt wird (jeder „Einkauf starten“ ist eine Zählung), desto genauer werden Verbrauch und Vorschläge.
+
 ## Etiketten mit QR-Code (Brother P-touch, z. B. PT-E560BT)
 
 Feste Regal-Etiketten zum Abscannen: links der QR-Code, rechts der Artikelname und die Einheit, z. B. **„Coca-Cola 0,2 l – pro Flasche · Kasten à 24“**.
@@ -214,7 +226,8 @@ Damit die Bedienung schlicht bleibt, sind Konfetti, Abzeichen, „Erfolge“ und
 | **Einkaufsmodus** | Touch-optimiert mit großer Checkbox, MIN/MAX, Ist-Bestand und Bestellmenge mit ± sowie automatischer Empfehlung, außerdem „Bestand ausreichend“, „Nicht verfügbar“ und Bemerkung. Zwei Arbeitsweisen: **Schnellauswahl** und **Bestandskontrolle**. Sortierung nach Lagerort, Kategorie oder Lieferant; Suche; Filter (Bedarf, nicht kontrolliert, auf der Liste). Jede Eingabe wird sofort gespeichert; bei Funkloch wird automatisch erneut gesendet. Mit *Enter* springt der Cursor zum nächsten Artikel. **Nicht kontrollierte Artikel werden nie als Bestand 0 behandelt** |
 | **Einkaufslisten** | Positionen hinzufügen und entfernen, Mengen ändern, als eingekauft abhaken. Speichern, abschließen, erneut öffnen, nach Lieferant/Kategorie/Lagerort gruppieren. Doppelte Artikel werden automatisch zusammengeführt (auch ganze Listen). Geschätzte Preise und Gesamtkosten inklusive Versand, Warnung bei Mindestbestellwert, PDF (A4 quer mit Abhak-Kästchen), Bondruck (auch ein Bon je Lieferant) |
 | **Status-Workflow** | Entwurf → Einkaufsbereit → Bestellt (Freigabe nur Admin) → Teilweise/Vollständig geliefert → Abgeschlossen; Storniert. Erneutes Öffnen ist möglich |
-| **Wareneingang** | Gelieferte Mengen und tatsächliche Preise erfassen. Die Mengen werden dem Bestand zugebucht, Korrekturen sind möglich, der neue Einkaufspreis kann optional übernommen werden |
+| **Wareneingang** | Gelieferte Mengen und tatsächliche Preise erfassen, optional mit MHD. Die Mengen werden dem Bestand zugebucht, Korrekturen sind möglich, der neue Einkaufspreis kann optional übernommen werden |
+| **Lager** | Bestandsübersicht mit Lagerwert, Lagerjournal aller Bewegungen, MHD-Chargen mit Warnung und FIFO-Abbau, Verbrauchsauswertung (Renner, Ladenhüter, Lagerwert-Verlauf), MIN/MAX-Vorschläge aus dem Verbrauch |
 | **Historie** | Eindeutige Nummer (EK-00001), Ersteller, Mengen, Lieferanten, geschätzte und tatsächliche Kosten, Status, vollständiger Änderungsverlauf, Druckhistorie mit Nachdruck |
 | **Lieferanten** | Alle geforderten Felder, Bestell- und Liefertage, Mindestbestellwert, Versandkosten, Artikelzuordnung |
 | **Start** | Artikel unter und am MIN, nicht kontrolliert, offene Listen und Bestellungen, ausstehende Lieferungen, geschätztes Einkaufsvolumen, letzte Bestandskontrolle. Dazu monatliche Kosten sowie Kosten nach Kategorie und Lieferant, Lagerwert und Überbestände (gebundenes Kapital) |
@@ -290,7 +303,7 @@ electron/              Programmfenster, Datenübernahme, Verknüpfungen, Selbstt
   db/                  Schema/Migrationen, Startdaten
   http/                Router, Server, Validierung
   services/            Fachlogik: stock (MIN/MAX), lists (Workflow, Wareneingang),
-                       printing, dashboard, backup, audit
+                       warehouse (Journal, Verbrauch, MHD), printing, dashboard, backup, audit
   print/               Bon-Layout + ESC/POS/ePOS, Transportwege, PDF-Generator
   routes/              REST-API
 public/                Oberfläche (SPA)
@@ -305,7 +318,7 @@ windows/               Update-Datei, Installer-Ergänzungen
 npm install
 npm start                 # Programmfenster öffnen (Electron)
 npm run server            # nur Kern ohne Fenster: http://localhost:8080
-npm test                  # 70 Tests: Berechnungen, Bestandsbuchungen, Rechte, Druck (simulierte Drucker), PDF, Sicherung
+npm test                  # 77 Tests: Berechnungen, Lager/MHD/Verbrauch, Bestandsbuchungen, Rechte, Druck (simulierte Drucker), PDF, Sicherung
 npm run build:win         # → dist-app/EK-Service-Setup-<Version>.exe (Installer, unter Windows bauen)
 npm run build:portable    # → dist-app/EK-Service-Programm-<Version>.zip (Programmordner, baubar unter Windows/Linux)
 node scripts/make-icon.js # Programmsymbol assets/icon.ico aus assets/icon.svg neu erzeugen (benötigt Playwright)

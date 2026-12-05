@@ -359,6 +359,9 @@ function receive(db, user, can, listId, entries, { note } = {}) {
         db.run(`INSERT INTO stock_movements(article_id, at, user_id, type, qty_before, qty_after, delta, unit_price, supplier_id, list_id, note)
           VALUES(?,?,?,?,?,?,?,?,?,?,?)`, article.id, t, user.id, 'receipt', before, after, delta,
         price ?? item.unit_price_actual ?? item.unit_price_est, item.supplier_id, listId, note || null);
+        if (delta > 0 && e.best_before) {
+          require('./warehouse').addBatch(db, user, { article_id: article.id, qty: delta, best_before: e.best_before, list_id: listId, received_at: t, note: note || null });
+        }
       }
       if (article && price !== null && e.update_price && can('prices.manage') && price !== article.price_net) {
         db.run('UPDATE articles SET price_net = ?, updated_at = ? WHERE id = ?', price, t, article.id);

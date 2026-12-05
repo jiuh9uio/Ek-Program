@@ -336,13 +336,14 @@ async function renderDetail(el, { can, setTitle, setActions }, id) {
     const open = list.items;
     const m = modal({
       title: `Wareneingang ${list.number}`, wide: true,
-      body: `<p class="muted">Gelieferte Mengen erfassen. Sie werden dem Ist-Bestand zugebucht. Korrekturen sind mit negativen Werten möglich.</p>
+      body: `<p class="muted">Gelieferte Mengen erfassen. Sie werden dem Ist-Bestand zugebucht. Korrekturen sind mit negativen Werten möglich. Bei verderblicher Ware das MHD eintragen – das Programm warnt dann rechtzeitig.</p>
         <div class="btn-row"><button class="btn btn-sm" id="all-open">Alle offenen Mengen übernehmen</button><button class="btn btn-sm" id="all-zero">Alle auf 0</button></div>
-        <div class="table-wrap"><table class="table"><thead><tr><th>Artikel</th><th class="num">Bestellt</th><th class="num">Bisher geliefert</th><th class="num">Jetzt geliefert</th><th class="num">EK netto tatsächlich</th>${can('prices.manage') ? '<th>Preis übernehmen</th>' : ''}</tr></thead>
+        <div class="table-wrap"><table class="table"><thead><tr><th>Artikel</th><th class="num">Bestellt</th><th class="num">Bisher geliefert</th><th class="num">Jetzt geliefert</th><th class="num">EK netto tatsächlich</th><th title="Mindesthaltbarkeitsdatum – optional">MHD (optional)</th>${can('prices.manage') ? '<th>Preis übernehmen</th>' : ''}</tr></thead>
         <tbody>${open.map((i) => `<tr data-item="${i.id}" data-open="${i.open_qty}"><td><strong>${esc(i.article_name)}</strong><br><small class="muted">${esc(i.supplier_name || '')}</small></td>
           <td class="num">${fmtQty(i.qty)} ${esc(unitFor(i.qty, i.unit_name, i.unit_plural))}</td><td class="num">${fmtQty(i.qty_received)}</td>
           <td class="num"><input class="input-sm num" data-r="qty" inputmode="decimal" value="${i.open_qty > 0 ? fmtQty(i.open_qty) : '0'}"></td>
           <td class="num"><input class="input-sm num" data-r="price" inputmode="decimal" value="${Number(i.unit_price_actual ?? i.unit_price_est).toFixed(2).replace('.', ',')}"></td>
+          <td>${i.article_id ? '<input class="input-sm mhd-in" data-r="mhd" type="date">' : ''}</td>
           ${can('prices.manage') ? '<td class="center"><input type="checkbox" data-r="upd"></td>' : ''}</tr>`).join('')}</tbody></table></div>
         <label class="field"><span>Bemerkung (z. B. Lieferschein-Nr.)</span><input id="rnote"></label>`,
       actions: [{ label: 'Abbrechen' }, {
@@ -354,7 +355,9 @@ async function renderDetail(el, { can, setTitle, setActions }, id) {
             if (Number.isNaN(qty) || Number.isNaN(price)) throw new Error('Bitte gültige Zahlen eingeben.');
             const item = list.items.find((i) => i.id === Number(tr.dataset.item));
             const priceChanged = price !== null && Math.abs(price - (item.unit_price_actual ?? item.unit_price_est)) > 0.0001;
-            if ((qty || 0) !== 0 || priceChanged) entries.push({ item_id: item.id, qty: qty || 0, unit_price_actual: price, update_price: !!tr.querySelector('[data-r="upd"]')?.checked });
+            const mhd = tr.querySelector('[data-r="mhd"]')?.value || null;
+            if (mhd && !(qty > 0)) throw new Error(`${item.article_name}: MHD nur zusammen mit einer gelieferten Menge.`);
+            if ((qty || 0) !== 0 || priceChanged) entries.push({ item_id: item.id, qty: qty || 0, unit_price_actual: price, update_price: !!tr.querySelector('[data-r="upd"]')?.checked, best_before: mhd });
           }
           if (!entries.length) throw new Error('Keine Mengen erfasst.');
           const r = await post(`/api/lists/${id}/receive`, { entries, note: mm.body.querySelector('#rnote').value });

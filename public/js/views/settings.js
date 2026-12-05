@@ -21,6 +21,8 @@ export async function render(el) {
         <label class="field"><span>Betriebsname (Bon/PDF)</span><input name="company_name" value="${esc(s.company_name)}"></label>
         <label class="field"><span>Bestandskontrolle gilt als aktuell für (Tage)</span><input name="check_valid_days" inputmode="numeric" value="${s.check_valid_days}"></label>
         <label class="field"><span>Fertige Einkaufslisten auf dem Dashboard anzeigen (Tage)</span><input name="finished_list_days" inputmode="numeric" value="${s.finished_list_days}"></label>
+        <label class="field"><span>MHD-Warnung: so viele Tage vor Ablauf</span><input name="mhd_warn_days" inputmode="numeric" value="${s.mhd_warn_days}"></label>
+        <label class="field"><span>Einkaufsrhythmus in Tagen (für MIN/MAX-Vorschläge)</span><input name="purchase_interval_days" inputmode="numeric" value="${s.purchase_interval_days}"></label>
         <label class="field"><span>Automatische Abmeldung nach Inaktivität (Stunden)</span><input name="session_hours" inputmode="numeric" value="${s.session_hours}"></label>
         <label class="check"><input type="checkbox" name="auto_backup" ${s.auto_backup ? 'checked' : ''}> Tägliche automatische Datensicherung</label>
         <label class="field"><span>Anzahl aufbewahrter automatischer Sicherungen</span><input name="backup_keep" inputmode="numeric" value="${s.backup_keep}"></label>
@@ -58,7 +60,7 @@ export async function render(el) {
     e.preventDefault();
     const f = e.target;
     try {
-      await put('/api/settings', { company_name: f.company_name.value, check_valid_days: f.check_valid_days.value, session_hours: f.session_hours.value, finished_list_days: f.finished_list_days.value, auto_backup: f.auto_backup.checked, backup_keep: f.backup_keep.value });
+      await put('/api/settings', { company_name: f.company_name.value, check_valid_days: f.check_valid_days.value, session_hours: f.session_hours.value, finished_list_days: f.finished_list_days.value, mhd_warn_days: f.mhd_warn_days.value, purchase_interval_days: f.purchase_interval_days.value, auto_backup: f.auto_backup.checked, backup_keep: f.backup_keep.value });
       toast('Einstellungen gespeichert.', 'success');
     } catch (err) { toast(err.message, 'error'); }
   });
