@@ -176,7 +176,18 @@ Je öfter gezählt wird (jeder „Einkauf starten“ ist eine Zählung), desto g
 
 ## Etiketten mit QR-Code (Brother P-touch, z. B. PT-E560BT)
 
-Feste Regal-Etiketten zum Abscannen: links der QR-Code, rechts der Artikelname und die Einheit, z. B. **„Coca-Cola 0,2 l – pro Flasche · Kasten à 24“**.
+Feste Regal-Etiketten zum Abscannen. Aufbau:
+
+```
+[QR]  Coca-Cola 0,2 l   [MIN 6 · MAX 24]
+      Bar · pro Flasche · Kasten à 24
+```
+
+- **vorne der QR-Code**, dahinter der **Artikel** und **MIN / MAX** – so weiß man auch beim Ausfüllen von Hand, wie viel ungefähr da sein soll (MIN/MAX ist auf etwa **eine Woche** ausgelegt, siehe *Lager → MIN/MAX-Vorschlag*, Einkaufsrhythmus 7 Tage),
+- **darunter der Bereich** (Lagerort, z. B. *Bar*, *Kühlhaus*, *Servicestation*) und die Einheit.
+- MIN/MAX und Bereich lassen sich im Druckdialog unter *„Auf dem Etikett“* abschalten. Artikel ohne MAX bekommen kein MIN/MAX aufgedruckt.
+
+**Lager einrichten:** *Einstellungen → Kategorien & Lagerorte* – die Lagerorte sind die Bereiche (Reihenfolge = Laufweg). Hinter jedem Bereich druckt **🏷️** die Etiketten aller Artikel dieses Bereichs auf einmal, also Bereich für Bereich beschriften.
 
 **Einmal einrichten:** Den P-touch per **USB-Kabel** an den Dell anschließen und den **Windows-Druckertreiber von Brother** installieren (support.brother.com → Modell eingeben → Downloads → „Druckertreiber“). Danach erscheint er in EK-Service automatisch als Drucker. Die Bluetooth-Verbindung des Geräts ist meist nur für die Handy-App gedacht.
 

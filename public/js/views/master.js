@@ -1,6 +1,7 @@
 // Stammdaten: Kategorien, Lagerorte, Mengeneinheiten (frei konfigurierbar, sortierbar).
 import { get, post, put, del } from '../api.js';
 import { esc, toast, confirmDialog, promptDialog, modal } from '../ui.js';
+import { ptouchDialog } from './ptouch.js';
 
 export async function render(el) {
   el.innerHTML = `<div class="grid-3">
@@ -8,7 +9,7 @@ export async function render(el) {
     <section class="card" id="loc"></section>
     <section class="card" id="unit"></section></div>`;
 
-  const sortable = (box, title, path, hint) => {
+  const sortable = (box, title, path, hint, { labels = false } = {}) => {
     const load = async () => {
       const rows = await get(`/api/${path}`);
       box.innerHTML = `<div class="card-head"><h2>${title}</h2><button class="btn btn-sm btn-primary" data-new>+ Neu</button></div>
@@ -17,6 +18,7 @@ export async function render(el) {
           <span class="grow">${esc(r.name)} <small class="muted">(${r.article_count} Artikel)${r.active ? '' : ' · inaktiv'}</small></span>
           <button class="btn-icon" data-up ${i === 0 ? 'disabled' : ''} aria-label="nach oben">▲</button>
           <button class="btn-icon" data-down ${i === rows.length - 1 ? 'disabled' : ''} aria-label="nach unten">▼</button>
+          ${labels ? `<button class="btn-icon" data-labels title="Etiketten für alle Artikel in „${esc(r.name)}“ drucken" ${r.article_count ? '' : 'disabled'}>🏷️</button>` : ''}
           <button class="btn-icon" data-edit aria-label="umbenennen">✎</button>
           <button class="btn-icon" data-toggle title="${r.active ? 'deaktivieren' : 'aktivieren'}">${r.active ? '⏸' : '▶'}</button>
           <button class="btn-icon danger" data-del aria-label="löschen">🗑</button></li>`).join('')}</ul>`;
@@ -33,6 +35,10 @@ export async function render(el) {
             const ids = rows.map((x) => x.id); const i = ids.indexOf(id); const j = i + (e.target.closest('[data-up]') ? -1 : 1);
             [ids[i], ids[j]] = [ids[j], ids[i]];
             await post(`/api/${path}/reorder`, { ids }); load();
+          } else if (e.target.closest('[data-labels]')) {
+            const arts = (await get('/api/articles')).filter((a) => a.location_id === id && a.active);
+            if (!arts.length) return toast('Keine aktiven Artikel in diesem Bereich.', 'info');
+            ptouchDialog(arts.map((a) => a.id), { title: `Etiketten für „${r.name}“` });
           } else if (e.target.closest('[data-edit]')) {
             const name = await promptDialog('Neuer Name:', { title: 'Umbenennen', value: r.name });
             if (name) { await put(`/api/${path}/${id}`, { name }); load(); }
@@ -76,7 +82,7 @@ export async function render(el) {
 
   await Promise.all([
     sortable(el.querySelector('#cat'), 'Kategorien', 'categories', 'Reihenfolge bestimmt die Gruppierung auf Bon und im Einkaufsmodus.'),
-    sortable(el.querySelector('#loc'), 'Lagerorte', 'locations', 'Reihenfolge = Laufweg durchs Lager im Einkaufsmodus.'),
+    sortable(el.querySelector('#loc'), 'Lagerorte', 'locations', 'Lagerorte sind die Bereiche (z. B. Bar, Kühlhaus). Reihenfolge = Laufweg durchs Lager im Einkaufsmodus. 🏷️ druckt die Etiketten aller Artikel dieses Bereichs – zum Einrichten des Lagers.', { labels: true }),
     units(),
   ]);
 }

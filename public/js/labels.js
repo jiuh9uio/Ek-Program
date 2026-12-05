@@ -51,7 +51,8 @@ document.getElementById('btn-close').addEventListener('click', () => window.clos
 /** Brother P-touch: ein Etikett je Seite, Seitengröße = Länge × Bandbreite. */
 function renderTape(root, data) {
   const tape = TAPES[Number(params.get('tape'))] ? Number(params.get('tape')) : DEFAULT_TAPE;
-  const len = Number(params.get('len')) || autoLength(data, tape);
+  const opts = { showMinMax: params.get('mm') !== '0', showArea: params.get('area') !== '0' };
+  const len = Number(params.get('len')) || autoLength(data, tape, opts);
   const labels = data.flatMap((d) => Array(copies).fill(d));
   const st = document.createElement('style');
   st.textContent = `${TAPE_CSS}
@@ -61,7 +62,7 @@ function renderTape(root, data) {
   document.head.appendChild(st);
   document.querySelector('.hint').textContent = `Brother P-touch: Band ${tape} mm, Etikettenlänge ${len} mm. Im Druckdialog den P-touch-Drucker wählen und „Ränder: Keine“.`;
   document.getElementById('info').textContent = `${data.length} Artikel · ${labels.length} Bandetikett${labels.length === 1 ? '' : 'en'} (${tape} mm × ${len} mm)`;
-  root.innerHTML = labels.map((l) => tapeLabelHtml(l, { tape, len })).join('');
+  root.innerHTML = labels.map((l) => tapeLabelHtml(l, { tape, len, ...opts })).join('');
   window.__labelsReady = { count: labels.length, tape, len };
   if (params.get('auto') !== '0') setTimeout(() => window.print(), 500);
 }

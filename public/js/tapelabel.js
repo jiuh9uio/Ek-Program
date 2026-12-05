@@ -1,4 +1,5 @@
-// Bandetiketten für Brother P-touch (TZe-Band): QR-Code links, rechts Artikelname und Einheit („pro Flasche“).
+// Bandetiketten für Brother P-touch (TZe-Band): QR-Code vorne, daneben „Artikel  MIN 3 · MAX 10“,
+// darunter der Bereich (Lagerort) und die Einheit („Bar · pro Flasche“).
 import { esc } from './ui.js';
 import { qrSvg } from './qrcode.js';
 
@@ -16,9 +17,20 @@ export function unitText(l) {
   return parts.join(' · ');
 }
 
+/** „MIN 3 · MAX 10“ – leer, wenn kein MAX gepflegt ist. */
+export function minMaxText(l) {
+  if (!(Number(l.max_stock) > 0)) return '';
+  return `MIN ${fmtN(l.min_stock || 0)} · MAX ${fmtN(l.max_stock)}`;
+}
+
+/** Zweite Zeile: Bereich (Lagerort) und Einheit. */
+export function subText(l, { showArea = true } = {}) {
+  return [showArea ? l.location_name : '', unitText(l)].filter(Boolean).join(' · ');
+}
+
 const sizes = (tape) => {
   const ph = TAPES[tape] || TAPES[DEFAULT_TAPE];
-  return { ph, name: ph * 0.3, sub: ph * 0.19, pad: 2 };
+  return { ph, name: ph * 0.3, mm: ph * 0.22, sub: ph * 0.19, pad: 2 };
 };
 
 /** Textbreite in mm (echte Schrift per Canvas gemessen; Schätzung als Rückfall). */
@@ -33,7 +45,7 @@ function textMm(text, fontMm, weight) {
 }
 
 /** Länge, die für alle gewählten Etiketten reicht (auf 5 mm gerundet, 30–100 mm). */
-export function autoLength(labels, tape) {
+export function autoLength(labels, tape, { showMinMax = true, showArea = true } = {}) {
   const z = sizes(tape);
   let text = 0;
   for (const l of labels) {
@@ -44,23 +56,26 @@ export function autoLength(labels, tape) {
       const cut = [...name].map((c, i) => (c === ' ' ? i : -1)).filter((i) => i > 0).sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid))[0];
       if (cut) nameW = Math.max(textMm(name.slice(0, cut), z.name, 800), textMm(name.slice(cut + 1), z.name, 800));
     }
-    text = Math.max(text, nameW, textMm(unitText(l), z.sub, 400));
+    const mm = showMinMax ? minMaxText(l) : '';
+    if (mm) nameW += 2 + textMm(mm, z.mm, 800);
+    text = Math.max(text, nameW, textMm(subText(l, { showArea }), z.sub, 400));
   }
   const len = z.pad + z.ph + 2.5 + text * 1.04 + z.pad + 1;
   return Math.min(100, Math.max(30, Math.ceil(len / 5) * 5));
 }
 
 /** Ein Etikett als HTML (Breite = Länge auf dem Band, Höhe = Bandbreite). */
-export function tapeLabelHtml(l, { tape = DEFAULT_TAPE, len = 50 } = {}) {
+export function tapeLabelHtml(l, { tape = DEFAULT_TAPE, len = 50, showMinMax = true, showArea = true } = {}) {
   const z = sizes(tape);
   let qr = '';
   try { qr = qrSvg(l.code, { size: `${z.ph}mm`, quiet: 1 }); } catch { qr = ''; }
-  const sub = unitText(l);
+  const sub = subText(l, { showArea });
+  const mm = showMinMax ? minMaxText(l) : '';
   return `<div class="tape" style="width:${len}mm;height:${tape}mm">
     <div class="tape-in" style="height:${z.ph}mm;padding:0 ${z.pad}mm">
       <div class="tape-qr" style="width:${z.ph}mm;height:${z.ph}mm">${qr}</div>
       <div class="tape-txt">
-        <div class="tape-name" style="font-size:${z.name.toFixed(2)}mm">${esc(l.name)}</div>
+        <div class="tape-row"><div class="tape-name" style="font-size:${z.name.toFixed(2)}mm">${esc(l.name)}</div>${mm ? `<div class="tape-mm" style="font-size:${z.mm.toFixed(2)}mm">${esc(mm)}</div>` : ''}</div>
         ${sub ? `<div class="tape-sub" style="font-size:${z.sub.toFixed(2)}mm">${esc(sub)}</div>` : ''}
       </div>
     </div></div>`;
@@ -73,5 +88,8 @@ export const TAPE_CSS = `
 .tape-qr { flex: none; } .tape-qr svg { display: block; }
 .tape-txt { min-width: 0; flex: 1; display: flex; flex-direction: column; justify-content: center; }
 .tape-name { font-weight: 800; line-height: 1.08; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
+.tape-row { display: flex; align-items: baseline; gap: 2mm; min-width: 0; }
+.tape-row .tape-name { min-width: 0; }
+.tape-mm { flex: none; font-weight: 800; white-space: nowrap; border: .25mm solid #000; border-radius: .8mm; padding: 0 .8mm; line-height: 1.15; }
 .tape-sub { line-height: 1.15; margin-top: .4mm; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 `;
