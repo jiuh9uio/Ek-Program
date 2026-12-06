@@ -139,19 +139,21 @@ async function startCore() {
   config.autoLogin = fileCfg.autoLogin !== false;
   const { createApp } = require(path.join(ROOT, 'src', 'app.js'));
   const { startScheduler } = require(path.join(ROOT, 'src', 'services', 'backup.js'));
-  const { db, server } = createApp(config);
+  const { db, server, mobile } = createApp(config);
   const port = await new Promise((resolve, reject) => {
     server.once('error', reject);
     server.listen(config.port, config.host, () => resolve(server.address().port));
   });
   config.port = port;
   startScheduler(db, config.backupDir);
+  mobile.apply().catch((e) => console.error('Handy-Zugang:', e.message));
   console.log(`EK-Service ${app.getVersion()} (Programm) bereit auf ${config.host}:${port}, Daten: ${dir}`);
-  core = { db, server, port, dir };
+  core = { db, server, port, dir, mobile };
 }
 
 function stopCore() {
   if (!core) return;
+  try { core.mobile && core.mobile.stop(); } catch { /* egal */ }
   try { core.server.close(); } catch { /* egal */ }
   try { core.db.close(); } catch { /* egal */ }
   core = null;

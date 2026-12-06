@@ -352,4 +352,8 @@ module.exports = [
     UNIQUE (department, name)
   );
   `,
+  // ---------- Migration 8: Sitzungsart (Handy-Zugang per QR-Code) ----------
+  `
+  ALTER TABLE sessions ADD COLUMN kind TEXT NOT NULL DEFAULT 'app';
+  `,
 ];

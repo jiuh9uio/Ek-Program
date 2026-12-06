@@ -1,6 +1,7 @@
 // Artikelverwaltung: anlegen, bearbeiten, duplizieren, archivieren, sortieren, CSV, Bilder.
 import { get, post, put, del } from '../api.js';
 import { ptouchDialog } from './ptouch.js';
+import { icon } from '../icons.js';
 import { pushScanHandler } from '../scanner.js';
 import { assignCodeDialog } from './scanhelp.js';
 import { svg as barcodeSvg } from '../code128.js';
@@ -14,7 +15,7 @@ export async function render(el, { can, setActions }) {
   const f = JSON.parse(sessionStorage.getItem('ek.art.filter') || '{"q":"","cat":"","sup":"","loc":"","status":"","view":"active","sort":"name","dir":1}');
   const saveF = () => sessionStorage.setItem('ek.art.filter', JSON.stringify(f));
 
-  const acts = setActions(`${can('articles.manage') ? '<button class="btn" id="csv-exp">CSV-Export</button><button class="btn" id="csv-imp">CSV-Import</button><button class="btn" id="paste-imp">📋 Tabelle einfügen (MIN/MAX)</button><button class="btn" id="labels">🏷️ Etiketten</button><button class="btn btn-primary" id="new-art">+ Neuer Artikel</button>' : ''}`);
+  const acts = setActions(`${can('articles.manage') ? `<button class="btn" id="csv-exp">CSV-Export</button><button class="btn" id="csv-imp">CSV-Import</button><button class="btn" id="paste-imp">Tabelle einfügen (MIN/MAX)</button><button class="btn" id="labels">Etiketten</button><button class="btn btn-primary" id="new-art">${icon('plus')} Neuer Artikel</button>` : ''}`);
   acts.querySelector('#new-art')?.addEventListener('click', () => editDialog(null));
   acts.querySelector('#csv-exp')?.addEventListener('click', () => download('/api/articles/export.csv'));
   acts.querySelector('#csv-imp')?.addEventListener('click', importDialog);
@@ -60,17 +61,17 @@ export async function render(el, { can, setActions }) {
     lastRows = rows;
     if (!rows.length) { tbl.innerHTML = emptyState(arts.length ? 'Kein Artikel entspricht dem Filter.' : 'Noch keine Artikel vorhanden.'); return; }
     const manual = f.sort === 'sort_order' && can('articles.manage') && !f.q && !f.cat && !f.sup && !f.loc && !f.status;
-    tbl.innerHTML = `<div class="muted small">${rows.length} Artikel${manual ? ' · Reihenfolge mit ▲▼ ändern (wirkt im Einkaufsmodus)' : ' · Spaltenkopf antippen zum Sortieren'}</div>
+    tbl.innerHTML = `<div class="muted small">${rows.length} Artikel${manual ? ' · Reihenfolge mit den Pfeilen ändern (wirkt im Einkaufsmodus)' : ' · Spaltenkopf antippen zum Sortieren'}</div>
       <div class="table-wrap"><table class="table table-click"><thead><tr>${COLS.map(([k, l]) => `<th data-sort="${k}" class="${['min_stock', 'max_stock', 'current_stock', 'recommended', 'price_net'].includes(k) ? 'num' : ''} sortable">${l}${f.sort === k ? (f.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}<th></th></tr></thead>
       <tbody>${rows.map((a) => `<tr data-id="${a.id}" class="${a.active ? '' : 'row-muted'}">
-        <td>${manual ? `<button class="btn-icon" data-mv="-1">▲</button><button class="btn-icon" data-mv="1">▼</button>` : `<small class="muted">${a.sort_order}</small>`}</td>
-        <td><strong>${esc(a.name)}</strong><br><small class="muted">${esc([a.article_no, a.pack_size, a.manufacturer].filter(Boolean).join(' · '))}</small>${a.codes.length ? ` <span class="pill" title="${esc(a.codes.join(', '))}">🏷️ ${a.codes.length}</span>` : ''}${a.unavailable_since ? '<br><span class="pill pill-dark">nicht verfügbar</span>' : ''}</td>
+        <td>${manual ? `<button class="btn-icon" data-mv="-1" title="nach oben" aria-label="nach oben">${icon('chevron-up')}</button><button class="btn-icon" data-mv="1" title="nach unten" aria-label="nach unten">${icon('chevron-down')}</button>` : `<small class="muted">${a.sort_order}</small>`}</td>
+        <td><strong>${esc(a.name)}</strong><br><small class="muted">${esc([a.article_no, a.pack_size, a.manufacturer].filter(Boolean).join(' · '))}</small>${a.codes.length ? ` <span class="pill" title="${esc(a.codes.join(', '))}">${icon('tag', { size: 13 })} ${a.codes.length}</span>` : ''}${a.unavailable_since ? '<br><span class="pill pill-dark">nicht verfügbar</span>' : ''}</td>
         <td>${esc(a.category_name || '–')}</td><td>${esc(a.supplier_name || '–')}</td><td>${esc(a.location_name || '–')}</td>
         <td class="num">${fmtQty(a.min_stock)}</td><td class="num">${fmtQty(a.max_stock)}</td>
         <td class="num">${a.current_stock === null ? '<span class="muted">?</span>' : fmtQty(a.current_stock)} <small>${esc(a.unit_plural || '')}</small></td>
         <td class="num">${a.recommended ? `<strong>${fmtQty(a.recommended)}</strong>` : '–'}</td>
         <td class="num">${fmtEur(a.price_net)}</td><td>${statusBadge(a.status)}${a.on_order ? `<br><small>bestellt ${fmtQty(a.on_order)}</small>` : ''}</td>
-        <td class="row-actions">${can('articles.manage') ? `<button class="btn-icon" data-dup title="Duplizieren">⧉</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
+        <td class="row-actions">${can('articles.manage') ? `<button class="btn-icon" data-dup title="Duplizieren" aria-label="Duplizieren">${icon('copy')}</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
     tbl.querySelectorAll('[data-sort]').forEach((th) => th.addEventListener('click', () => {
       if (f.sort === th.dataset.sort) f.dir = -f.dir; else { f.sort = th.dataset.sort; f.dir = 1; }
       saveF(); draw();
@@ -113,12 +114,12 @@ export async function render(el, { can, setActions }) {
         <div class="field cat-wrap"><span>Artikelname * ${ro ? '' : '<small class="muted">– tippen für Vorschläge aus dem Produktkatalog</small>'}</span><input name="name" value="${esc(a.name || '')}" required autocomplete="off" ${dis(ro)}>
           <div class="cat-sug" id="cat-sug" hidden></div></div>
         <label class="field"><span>Einheit (gezählt wird in …)</span><select name="unit_id" ${dis(ro)}>${options(units, a.unit_id)}</select></label>
-        ${ro ? '' : '<div class="field span2 order-how"><span>📦 Wie wird bestellt?</span><div class="chips" id="order-chips"></div></div>'}
+        ${ro ? '' : '<div class="field span2 order-how"><span>Wie wird bestellt?</span><div class="chips" id="order-chips"></div></div>'}
         <label class="field"><span>Mindestens da (MIN)</span><input name="min_stock" inputmode="decimal" value="${fmtNum(a.min_stock)}" ${dis(roMM)}></label>
         <label class="field"><span>Auffüllen bis (MAX)</span><input name="max_stock" inputmode="decimal" value="${fmtNum(a.max_stock)}" ${dis(roMM)}></label>
         <label class="field"><span>Lieferant</span><select name="supplier_id" ${dis(ro)}>${options(sups.filter((s) => s.active || s.id === a.supplier_id), a.supplier_id)}</select></label>
         <div class="hint span2" id="calc-hint"></div>
-        ${id ? '<div class="btn-row span2"><button type="button" class="btn btn-primary" id="lbl-pt">🏷️ Etikett mit QR-Code drucken (P-touch)</button></div>' : ''}
+        ${id ? `<div class="btn-row span2"><button type="button" class="btn btn-primary" id="lbl-pt">${icon('tag')} Etikett mit QR-Code drucken (P-touch)</button></div>` : ''}
         ${id ? `<div class="field"><span>Aktueller Ist-Bestand</span><div class="static">${a.current_stock === null ? 'nicht kontrolliert' : fmtQty(a.current_stock) + ' ' + esc(a.unit_plural || '')} ${a.stock_checked_at ? `<small class="muted">(${fmtDateTime(a.stock_checked_at)})</small>` : ''}
           ${can('articles.manage') ? '<button type="button" class="btn btn-sm" id="corr">Korrigieren</button>' : ''}</div></div>`
         : `<label class="field"><span>Anfangsbestand (optional)</span><input name="current_stock" inputmode="decimal" placeholder="leer = nicht kontrolliert"></label>`}
@@ -139,11 +140,11 @@ export async function render(el, { can, setActions }) {
         <div class="field span2"><span>Artikelbild (optional)</span>
           <div class="img-edit"><img id="img-prev" alt="" ${image ? `src="${image}"` : 'hidden'}>
           ${ro ? '' : '<label class="btn btn-sm">Bild wählen / Foto<input type="file" accept="image/*" capture="environment" id="img-in" hidden></label><button type="button" class="btn btn-sm" id="img-del">Bild entfernen</button>'}</div></div>
-        <div class="field span2 codes-box"><span>🏷️ Barcodes / QR-Codes / Etiketten-Code</span>
+        <div class="field span2 codes-box"><span>Barcodes / QR-Codes / Etiketten-Code</span>
           <div id="code-list"></div>
           ${ro ? '' : `<div class="row"><input id="code-in" data-scan-accept placeholder="Code scannen oder eintippen, dann Enter" autocomplete="off" value="${esc(presetCode)}">
             <button type="button" class="btn btn-sm" id="code-add">Hinzufügen</button>${id ? '<button type="button" class="btn btn-sm" id="code-gen">Eigenen Code erzeugen</button>' : ''}</div>`}
-          ${id ? '<div class="btn-row mt"><button type="button" class="btn btn-sm" id="lbl-a4">🖨️ Etikett A4</button><button type="button" class="btn btn-sm" id="lbl-bon">🧾 Etikett Bondrucker</button></div>' : ''}
+          ${id ? '<div class="btn-row mt"><button type="button" class="btn btn-sm" id="lbl-a4">Etikett A4</button><button type="button" class="btn btn-sm" id="lbl-bon">Etikett Bondrucker</button></div>' : ''}
         </div>
         </div></details>
       </form>
@@ -244,7 +245,7 @@ export async function render(el, { can, setActions }) {
         const hits = searchCatalog(q, 8);
         const dup = arts.find((x) => x.id !== id && x.name.toLowerCase() === q.trim().toLowerCase());
         if (!hits.length && !dup) { sug.hidden = true; return; }
-        sug.innerHTML = (dup ? `<div class="cat-dup">⚠ „${esc(dup.name)}“ gibt es schon als Artikel (${esc(dup.article_no)}).</div>` : '')
+        sug.innerHTML = (dup ? `<div class="cat-dup">${icon('alert', { size: 16 })} „${esc(dup.name)}“ gibt es schon als Artikel (${esc(dup.article_no)}).</div>` : '')
           + hits.map((e, i) => `<button type="button" class="cat-item" data-cat="${i}"><strong>${esc(e.name)}</strong><small>${esc([e.maker, e.category].filter(Boolean).join(' · '))}</small><span class="cat-units">${esc(describeCat(e))}</span></button>`).join('');
         sug.hidden = false;
         sug.querySelectorAll('[data-cat]').forEach((b) => b.addEventListener('click', () => applyCat(hits[Number(b.dataset.cat)])));
@@ -263,7 +264,7 @@ export async function render(el, { can, setActions }) {
       const box = m.body.querySelector('#code-list');
       box.innerHTML = codes.length ? `<ul class="code-list">${codes.map((c) => `<li><span class="code-svg">${(() => { try { return barcodeSvg(c.code, { height: 28, module: 1.2, quiet: 4, fontSize: 9 }); } catch { return ''; } })()}</span>
         <span class="grow"><code>${esc(c.code)}</code> <small class="muted">${KIND[c.kind]}${c.ean_valid === false ? ' · <span class="text-red">Prüfziffer ungültig</span>' : ''}</small></span>
-        ${ro ? '' : `<button type="button" class="btn-icon danger" data-del-code="${c.id}" title="Code entfernen">🗑</button>`}</li>`).join('')}</ul>`
+        ${ro ? '' : `<button type="button" class="btn-icon danger" data-del-code="${c.id}" title="Code entfernen" aria-label="Code entfernen">${icon('trash')}</button>`}</li>`).join('')}</ul>`
         : `<p class="muted small">${id ? 'Noch kein Code. Ware scannen, eintippen oder eigenen Code erzeugen (für Regaletiketten).' : 'Optional: Code jetzt scannen – er wird beim Speichern zugeordnet.'}</p>`;
       box.querySelectorAll('[data-del-code]').forEach((b) => b.addEventListener('click', async () => {
         try { await del(`/api/articles/${id}/codes/${b.dataset.delCode}`); codes = await get(`/api/articles/${id}/codes`); drawCodes(); } catch (e) { toast(e.message, 'error'); }
@@ -372,7 +373,7 @@ function labelsDialog(visibleIds, withoutCodeIds) {
         <label class="field"><span>Bereits benutzte Etiketten auf dem Bogen überspringen</span><input name="skip" inputmode="numeric" value="0"></label></div>
       <label class="check"><input type="checkbox" name="minmax"> MIN/MAX auf dem Etikett anzeigen</label>
       <p class="muted small">Artikel ohne Code erhalten automatisch einen eigenen Code (EK…), der sofort scannbar ist. Der Barcode (Code 128) wird von Barcode- und QR-Scannern gelesen.</p></form>`,
-    actions: [{ label: 'Abbrechen' }, { label: '🏷️ Drucken', cls: 'btn-primary', onClick: async (m) => {
+    actions: [{ label: 'Abbrechen' }, { label: 'Drucken', icon: 'printer', cls: 'btn-primary', onClick: async (m) => {
       const f = m.body.querySelector('#lf');
       const ids = f.sel.value === 'nocode' ? withoutCodeIds : visibleIds;
       const copies = Math.max(1, Math.min(50, Number(f.copies.value) || 1));
@@ -416,7 +417,7 @@ function pasteDialog(sups, reload) {
     title: 'Tabelle einfügen – MIN/MAX z. B. von Claude', wide: true,
     body: `<div class="steps"><span>1. Anfrage kopieren</span><span>2. In Claude einfügen &amp; Betrieb beschreiben</span><span>3. Antwort-Tabelle hier einfügen</span><span>4. Vorschau prüfen → Übernehmen</span></div>
       <div class="btn-row"><select id="tpl-sup"><option value="">Alle Artikel</option>${sups.map((s) => `<option value="${s.id}">nur ${esc(s.name)}</option>`).join('')}</select>
-        <button class="btn" id="tpl">📋 Anfrage für Claude kopieren</button></div>
+        <button class="btn" id="tpl">${icon('clipboard')} Anfrage für Claude kopieren</button></div>
       <textarea id="tpl-text" class="paste-area mt" readonly hidden></textarea>
       <label class="field mt"><span>Tabelle hier einfügen (Markdown von Claude, aus Excel kopiert oder CSV)</span>
         <textarea id="paste" class="paste-area" placeholder="| Artikelname | MIN | MAX |&#10;|---|---|---|&#10;| Aperol | 3 | 12 |"></textarea></label>

@@ -5,6 +5,7 @@ import { pushScanHandler } from '../scanner.js';
 import { resolveCode } from './scanhelp.js';
 import { orderText, esc, fmtQty, fmtAgo, unitFor, parseNum, statusBadge, toast, debounce, matches, promptDialog, emptyState } from '../ui.js';
 import { navigate } from '../app.js';
+import { icon } from '../icons.js';
 
 const LS_KEY = 'ek.mode.prefs';
 const loadPrefs = () => { try { return { mode: 'count', group: 'location', filter: 'all', autoAdd: true, ...JSON.parse(localStorage.getItem(LS_KEY) || '{}') }; } catch { return { mode: 'count', group: 'location', filter: 'all', autoAdd: true }; } };
@@ -50,7 +51,7 @@ export async function render(el, { can, setActions }) {
   const setSave = (s) => {
     if (!saveState) return;
     saveState.className = `save-state ${s}`;
-    saveState.textContent = s === 'saving' ? '… speichert' : s === 'offline' ? '⚠ nicht gespeichert – erneuter Versuch' : '✓ gespeichert';
+    saveState.textContent = s === 'saving' ? '… speichert' : s === 'offline' ? 'nicht gespeichert – erneuter Versuch' : '✓ gespeichert';
   };
 
   const renderDraftBar = () => {
@@ -121,7 +122,7 @@ export async function render(el, { can, setActions }) {
         <div class="mcard-actions">
           ${can('stock.count') ? `<button class="btn btn-ok" data-act="ok">✓ Bestand ausreichend</button>
           <button class="btn ${a.unavailable_since ? 'btn-dark' : ''}" data-act="unavail">${a.unavailable_since ? '↺ Wieder verfügbar' : '⊘ Nicht verfügbar'}</button>` : ''}
-          <button class="btn btn-ghost" data-act="note">✎ ${note ? 'Bemerkung ändern' : 'Bemerkung'}</button>
+          <button class="btn btn-ghost" data-act="note">${icon('edit')} ${note ? 'Bemerkung ändern' : 'Bemerkung'}</button>
           ${note ? `<span class="note-text">„${esc(note)}“</span>` : ''}
         </div>
       </div>

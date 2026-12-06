@@ -4,14 +4,15 @@ import { esc, toast, modal } from './ui.js';
 import { enableScanner, setFallbackHandler } from './scanner.js';
 import { initUpdater, renderUpdateBanner } from './update.js';
 import { setUser, prefs as rwPrefs, setPrefs as rwSetPrefs, checkAchievements, sound } from './reward.js';
+import { icon } from './icons.js';
 
 // Vier Hauptpunkte: Start · Einkaufen · Artikel · Einstellungen. Unterpunkte erscheinen als Reiter.
 const VIEWS = {
-  dashboard: { label: 'Start', icon: '🏠', load: () => import('./views/dashboard.js') },
+  dashboard: { label: 'Start', icon: 'home', load: () => import('./views/dashboard.js') },
   lists: { label: 'Einkaufslisten', group: 'shop', load: () => import('./views/lists.js') },
   count: { label: 'Zählungen', group: 'shop', load: () => import('./views/count.js'), perm: ['stock.count'] },
   mode: { label: 'Schnellmodus', group: 'shop', load: () => import('./views/mode.js'), perm: ['stock.count', 'list.create'] },
-  articles: { label: 'Artikel', icon: '📦', load: () => import('./views/articles.js') },
+  articles: { label: 'Artikel', icon: 'package', load: () => import('./views/articles.js') },
   stock: { label: 'Bestand', group: 'store', feature: 'warehouse', load: () => import('./views/warehouse.js').then((m) => ({ render: m.renderStock })), perm: ['stock.count'] },
   journal: { label: 'Journal', group: 'store', feature: 'warehouse', load: () => import('./views/warehouse.js').then((m) => ({ render: m.renderJournal })), perm: ['stock.count'] },
   mhd: { label: 'MHD', group: 'store', feature: ['warehouse', 'mhd'], load: () => import('./views/warehouse.js').then((m) => ({ render: m.renderMhd })), perm: ['stock.count'] },
@@ -20,11 +21,12 @@ const VIEWS = {
   master: { label: 'Kategorien & Lagerorte', group: 'setup', load: () => import('./views/master.js'), perm: ['articles.manage'] },
   printers: { label: 'Drucker', group: 'setup', load: () => import('./views/printers.js'), perm: ['printers.manage'] },
   settings: { label: 'System', group: 'setup', load: () => import('./views/settings.js'), perm: ['system.manage'] },
+  mobile: { label: 'Handy-Zugang', group: 'setup', load: () => import('./views/mobile.js'), perm: ['users.manage'] },
   users: { label: 'Benutzer', group: 'setup', load: () => import('./views/users.js'), perm: ['users.manage'] },
   audit: { label: 'Protokoll', group: 'setup', load: () => import('./views/audit.js'), perm: ['system.manage'] },
   achievements: { label: 'Erfolge', group: 'setup', fun: true, load: () => import('./views/achievements.js') },
 };
-const GROUPS = { shop: { label: 'Einkaufen', icon: '🛒' }, store: { label: 'Lager', icon: '🏬' }, setup: { label: 'Einstellungen', icon: '⚙️' } };
+const GROUPS = { shop: { label: 'Einkaufen', icon: 'cart' }, store: { label: 'Lager', icon: 'warehouse' }, setup: { label: 'Einstellungen', icon: 'settings' } };
 const NAV = ['dashboard', 'shop', 'articles', 'store', 'setup'];
 
 export const state = { user: null, company: '', catalog: {}, defaultAdminPassword: false, autoLogin: false };
@@ -90,7 +92,7 @@ setFallbackHandler(async (code) => {
   const { resolveCode } = await import('./views/scanhelp.js');
   const art = await resolveCode(code);
   if (!art) return;
-  toast(`📷 ${art.name}`, 'info');
+  toast(`Gescannt: ${art.name}`, 'info');
   sessionStorage.setItem('ek.openArticle', String(art.id));
   navigate('/articles');
 });
@@ -111,7 +113,7 @@ async function renderLogin({ noAuto = false } = {}) {
         <form id="login-form" autocomplete="off">
           <label class="field"><span>Benutzername</span><input name="username" autocapitalize="none" required></label>
           <label class="field"><span>PIN / Passwort</span><input name="password" type="password" required></label>
-          <div class="pinpad" aria-label="Ziffernblock">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '⌫', 0, '↵'].map((k) => `<button type="button" class="pin-key" data-key="${k}">${k}</button>`).join('')}</div>
+          <div class="pinpad" aria-label="Ziffernblock">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 'back', 0, '↵'].map((k) => `<button type="button" class="pin-key" data-key="${k}"${k === 'back' ? ' aria-label="Löschen"' : ''}>${k === 'back' ? icon('backspace', { size: 22 }) : k}</button>`).join('')}</div>
           <button class="btn btn-primary btn-block btn-lg" type="submit">Anmelden</button>
         </form>
       </div>
@@ -124,7 +126,7 @@ async function renderLogin({ noAuto = false } = {}) {
   }));
   app.querySelectorAll('.pin-key').forEach((b) => b.addEventListener('click', () => {
     const k = b.dataset.key;
-    if (k === '⌫') pw.value = pw.value.slice(0, -1);
+    if (k === 'back') pw.value = pw.value.slice(0, -1);
     else if (k === '↵') form.requestSubmit();
     else pw.value += k;
   }));
@@ -149,15 +151,15 @@ function renderShell() {
     <div class="shell">
       <aside class="sidebar" id="sidebar">
         <div class="brand"><img src="/icon.svg" alt=""><div><strong class="brand-name">EK-<b>Service</b></strong><small>${esc(state.company || 'Service')}</small></div></div>
-        <nav>${nav.map(([k, href, icon, label]) => `<a href="${href}" data-view="${k}"><span class="nav-ico">${icon}</span>${esc(label)}</a>`).join('')}</nav>
+        <nav>${nav.map(([k, href, ic, label]) => `<a href="${href}" data-view="${k}"><span class="nav-ico">${icon(ic, { size: 20 })}</span>${esc(label)}</a>`).join('')}</nav>
         <div class="sidebar-foot">
-          ${state.autoLogin ? '<button class="user-chip" id="user-menu" type="button"><span class="avatar">✨</span><span><strong>Anzeige &amp; Effekte</strong><small>Töne, Konfetti …</small></span></button>'
+          ${state.autoLogin ? `<button class="user-chip" id="user-menu" type="button"><span class="avatar">${icon('sparkles', { size: 18 })}</span><span><strong>Anzeige &amp; Effekte</strong><small>Töne, Konfetti …</small></span></button>`
             : `<button class="user-chip" id="user-menu" type="button"><span class="avatar">${esc(state.user.display_name.slice(0, 1).toUpperCase())}</span><span><strong>${esc(state.user.display_name)}</strong><small>${state.user.role === 'admin' ? 'Administrator' : 'Servicemitarbeiter'}</small></span></button>`}
         </div>
       </aside>
       <div class="main-wrap">
         <header class="topbar">
-          <button class="btn-icon menu-btn" id="menu-btn" aria-label="Menü">☰</button>
+          <button class="btn-icon menu-btn" id="menu-btn" aria-label="Menü">${icon('menu', { size: 22 })}</button>
           <h1 id="view-title"></h1>
           <div class="topbar-actions" id="topbar-actions"></div>
         </header>
@@ -166,7 +168,7 @@ function renderShell() {
         <nav class="subnav" id="subnav" hidden></nav>
         <main id="view" class="view"></main>
       </div>
-      <nav class="bottom-nav">${nav.map(([k, href, icon, label]) => `<a href="${href}" data-view="${k}"><span>${icon}</span><small>${esc(label)}</small></a>`).join('')}</nav>
+      <nav class="bottom-nav">${nav.map(([k, href, ic, label]) => `<a href="${href}" data-view="${k}"><span>${icon(ic, { size: 22 })}</span><small>${esc(label)}</small></a>`).join('')}</nav>
     </div>`;
   const sidebar = app.querySelector('#sidebar');
   app.querySelector('#menu-btn').addEventListener('click', () => sidebar.classList.toggle('open'));
@@ -188,8 +190,8 @@ function userMenu() {
     body: `${state.autoLogin ? '' : `<p class="muted">Angemeldet als <strong>${esc(state.user.username)}</strong> (${state.user.role === 'admin' ? 'Administrator' : 'Servicemitarbeiter'})</p>`}
       ${pw}
       <div class="form-grid" id="rw-prefs">
-        <label class="check"><input type="checkbox" data-rw="fun" ${rwPrefs().fun ? 'checked' : ''}> 🎉 Belohnungen &amp; Effekte (Konfetti, Abzeichen, „Erfolge“)</label>
-        <label class="check"><input type="checkbox" data-rw="sound" ${rwPrefs().sound ? 'checked' : ''}> 🔊 Töne beim Zählen</label>
+        <label class="check"><input type="checkbox" data-rw="fun" ${rwPrefs().fun ? 'checked' : ''}> Belohnungen &amp; Effekte (Konfetti, Abzeichen, „Erfolge“)</label>
+        <label class="check"><input type="checkbox" data-rw="sound" ${rwPrefs().sound ? 'checked' : ''}> Töne beim Zählen</label>
       </div>`,
     actions: state.autoLogin ? [{ label: 'Schließen' }] : [{ label: 'Abmelden', cls: 'btn-danger', onClick: async () => { await post('/api/auth/logout'); state.user = null; renderLogin(); } }, { label: 'Schließen' }],
   });

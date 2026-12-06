@@ -31,7 +31,7 @@ document.getElementById('btn-close').addEventListener('click', () => window.clos
     ${sorted.map(([name, items]) => {
       const g = group === 'supplier' ? sup(name) : null;
       return `<h2>${esc(name)}</h2>
-      ${g && g.below_min_order ? `<div class="warn">⚠ Mindestbestellwert ${fmtEur(g.min_order_value)} nicht erreicht (es fehlen ${fmtEur(g.missing_to_min)})</div>` : ''}
+      ${g && g.below_min_order ? `<div class="warn">Achtung: Mindestbestellwert ${fmtEur(g.min_order_value)} nicht erreicht (es fehlen ${fmtEur(g.missing_to_min)})</div>` : ''}
       <table><thead><tr><th style="width:20pt"></th><th>Artikel</th><th class="num">Menge</th><th>${group === 'location' ? 'Lieferant' : 'Lagerort'}</th><th class="num">EK netto</th><th class="num">Summe</th></tr></thead><tbody>
       ${items.sort((a, b) => a.article_name.localeCompare(b.article_name, 'de')).map((i) => {
         const ot = orderText(i.qty, i);

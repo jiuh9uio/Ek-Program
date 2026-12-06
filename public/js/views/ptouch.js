@@ -53,7 +53,7 @@ export async function ptouchDialog(ids, { title = 'Etiketten drucken – Brother
     </form>`,
     actions: [{ label: 'Abbrechen' },
       { label: 'Probedruck (1 Etikett)', onClick: () => run(true).then(() => false) },
-      { label: `🏷️ ${data.length === 1 ? 'Etikett' : `${data.length} Etiketten`} drucken`, cls: 'btn-primary', onClick: () => run(false) }],
+      { label: `${data.length === 1 ? 'Etikett' : `${data.length} Etiketten`} drucken`, icon: 'printer', cls: 'btn-primary', onClick: () => run(false) }],
   });
   const f = m.body.querySelector('#pt');
   let tape = TAPES[p.tape] ? p.tape : DEFAULT_TAPE;

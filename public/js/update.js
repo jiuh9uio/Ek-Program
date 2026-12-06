@@ -15,7 +15,7 @@ export function renderUpdateBanner() {
   const slot = document.getElementById('update-slot');
   if (!slot) return;
   if (!pending || dismissed === pending.latest) { slot.innerHTML = ''; return; }
-  slot.innerHTML = `<div class="banner banner-update"><span>⬆️ Neue Version <strong>${esc(pending.latest)}</strong> ist da (du hast ${esc(pending.current)}).</span>
+  slot.innerHTML = `<div class="banner banner-update"><span>Neue Version <strong>${esc(pending.latest)}</strong> ist da (du hast ${esc(pending.current)}).</span>
     <span class="btn-row"><button class="btn btn-primary btn-sm" id="upd-now">Jetzt aktualisieren</button><button class="btn btn-sm" id="upd-later">Später</button></span></div>`;
   slot.querySelector('#upd-now').addEventListener('click', () => startUpdate(pending));
   slot.querySelector('#upd-later').addEventListener('click', () => { dismissed = pending.latest; renderUpdateBanner(); });
@@ -37,7 +37,7 @@ export async function startUpdate(info) {
   const size = info.asset && info.asset.size ? ` (${mb(info.asset.size)} MB)` : '';
   const ok = await confirmDialog(`Version ${info.latest} jetzt installieren${size}? EK-Service wird dafür kurz beendet und startet danach von selbst neu. Datenbank und alte Version werden vorher gesichert – deine Daten bleiben erhalten.`, { ok: 'Jetzt aktualisieren', html: notes });
   if (!ok) return;
-  showOverlay(`<h2>⬆️ Update auf ${esc(info.latest)}</h2><p id="upd-txt">Verbinde …</p><div class="upd-bar"><div id="upd-fill"></div></div><p class="muted small">Bitte warten – das Fenster nicht schließen.</p>`);
+  showOverlay(`<h2>Update auf ${esc(info.latest)}</h2><p id="upd-txt">Verbinde …</p><div class="upd-bar"><div id="upd-fill"></div></div><p class="muted small">Bitte warten – das Fenster nicht schließen.</p>`);
   const r = await desk.installUpdate();
   if (!r || !r.ok) { hideOverlay(); toast(`Update fehlgeschlagen: ${(r && r.error) || 'unbekannter Fehler'}`, 'error', 10000); }
 }
@@ -50,7 +50,7 @@ function onMessage(msg) {
     if (fill) fill.style.width = `${pct ?? 50}%`;
     if (txt) txt.textContent = pct != null ? `Lade herunter … ${pct} % (${mb(msg.received)} von ${mb(msg.total)} MB)` : `Lade herunter … ${mb(msg.received)} MB`;
   } else if (msg.type === 'installing') {
-    showOverlay(`<h2>✅ Download fertig</h2><p>Version ${esc(msg.latest)} wird jetzt installiert.<br>EK-Service schließt sich und startet gleich von selbst neu.</p><div class="upd-bar"><div style="width:100%"></div></div>`);
+    showOverlay(`<h2>Download fertig</h2><p>Version ${esc(msg.latest)} wird jetzt installiert.<br>EK-Service schließt sich und startet gleich von selbst neu.</p><div class="upd-bar"><div style="width:100%"></div></div>`);
   }
 }
 

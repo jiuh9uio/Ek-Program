@@ -7,6 +7,7 @@ const { createServer } = require('./http/server');
 function createApp(config, log = console) {
   const db = new Db(config.dbFile);
   const router = new Router();
+  const runtime = {};
   require('./routes/auth')(router, { config });
   require('./routes/master')(router);
   require('./routes/articles')(router);
@@ -16,9 +17,12 @@ function createApp(config, log = console) {
   require('./routes/codes')(router);
   require('./routes/warehouse')(router);
   require('./routes/rounds')(router);
+  require('./routes/mobile')(router, { runtime });
   require('./routes/system')(router, { config, log });
   const server = createServer({ db, router, isSea: config.isSea, log });
-  return { db, router, server };
+  // Handy-Zugang (WLAN): wird vom Programm nach dem Start mit mobile.apply() geöffnet
+  runtime.mobile = require('./services/mobile').createControl({ db, server, config, log });
+  return { db, router, server, mobile: runtime.mobile };
 }
 
 module.exports = { createApp };

@@ -8,6 +8,7 @@ import { newListWizard } from './newlist.js';
 import { printBonDialog, pdfOptionsDialog, printA4, emailDialog, orderDialog } from './share.js';
 import { extraDialog, convertDialog } from './extras.js';
 import { sound, haptic, confetti, celebrate, checkAchievements } from '../reward.js';
+import { icon } from '../icons.js';
 
 export async function render(el, ctx) {
   if (ctx.params[0]) return renderDetail(el, ctx, Number(ctx.params[0]));
@@ -23,7 +24,7 @@ const FILTERS = [
 async function renderOverview(el, { can, setActions }) {
   let filter = sessionStorage.getItem('ek.lists.filter') || 'open';
   let q = '';
-  const actions = setActions(can('list.create') ? '<button class="btn btn-primary" id="new-list">🛒 Einkauf starten</button>' : '');
+  const actions = setActions(can('list.create') ? `<button class="btn btn-primary" id="new-list">${icon('cart')} Einkauf starten</button>` : '');
   actions.querySelector('#new-list')?.addEventListener('click', () => newListWizard());
 
   el.innerHTML = `
@@ -72,15 +73,15 @@ async function renderDetail(el, { can, setTitle, setActions }, id) {
   function renderActions() {
     const s = list.status;
     const b = [];
-    if (s === 'draft' && can('list.create')) b.push(['ready', '✓ Fertigstellen', 'btn-primary']);
-    if (['draft', 'ready', 'ordered', 'partial'].includes(s) && can('print') && list.items.length) b.push(['order', '📤 Bestellen', 'btn-primary']);
+    if (s === 'draft' && can('list.create')) b.push(['ready', `${icon('check')} Fertigstellen`, 'btn-primary']);
+    if (['draft', 'ready', 'ordered', 'partial'].includes(s) && can('print') && list.items.length) b.push(['order', `${icon('send')} Bestellen`, 'btn-primary']);
     if (['draft', 'ready'].includes(s) && can('orders.approve')) b.push(['ordered', 'Als bestellt markieren', '']);
     if (s === 'ready' && can('list.create')) b.push(['draft', 'Zurück zu Entwurf', '']);
     if (['ready', 'ordered', 'partial', 'delivered'].includes(s) && can('goods.receive')) b.push(['receive', 'Wareneingang', 'btn-primary']);
     if (['ready', 'ordered', 'partial', 'delivered'].includes(s) && can('orders.approve')) b.push(['closed', 'Abschließen', s === 'delivered' ? 'btn-primary' : '']);
     if (s === 'closed' && can('orders.approve')) b.push(['reopen', 'Erneut öffnen', '']);
     if (s === 'cancelled' && can('orders.approve')) b.push(['draft', 'Wiederherstellen', '']);
-    if (can('print') && list.items.length) { b.push(['pdf', '📄 PDF', '']); b.push(['a4', '🖨️ A4', '']); b.push(['print', '🧾 Bon', '']); b.push(['mail', '✉️ E-Mail', '']); }
+    if (can('print') && list.items.length) { b.push(['pdf', 'PDF', '']); b.push(['a4', 'A4', '']); b.push(['print', 'Bon', '']); b.push(['mail', 'E-Mail', '']); }
     if (['draft', 'ready'].includes(s) && can('list.create')) b.push(['cancelled', 'Stornieren', 'btn-danger-ghost']);
     else if (['ordered', 'partial'].includes(s) && can('orders.approve')) b.push(['cancelled', 'Stornieren', 'btn-danger-ghost']);
     const a = setActions(b.map(([k, l, c]) => `<button class="btn ${c}" data-a="${k}">${l}</button>`).join(''));
@@ -104,8 +105,8 @@ async function renderDetail(el, { can, setTitle, setActions }, id) {
       r.warnings.forEach((w) => toast(w, 'warn', 7000));
       toast(`Status: ${LIST_STATUS[r.status].label}`, 'success');
       if (['ready', 'ordered', 'closed'].includes(r.status)) { sound.success(); haptic(15); }
-      if (r.status === 'ready') { confetti({ amount: 80, duration: 1800 }); celebrate({ icon: '✅', title: `Einkaufsliste ${r.list.number} ist fertig!`, text: 'Jetzt drucken oder per E-Mail versenden.' }); checkAchievements(); }
-      if (r.status === 'closed') celebrate({ icon: '📁', title: 'Erledigt & abgelegt', text: `${r.list.number} ist abgeschlossen.`, ms: 2200 });
+      if (r.status === 'ready') { confetti({ amount: 80, duration: 1800 }); celebrate({ icon: 'check-circle', title: `Einkaufsliste ${r.list.number} ist fertig!`, text: 'Jetzt drucken oder per E-Mail versenden.' }); checkAchievements(); }
+      if (r.status === 'closed') celebrate({ icon: 'folder', title: 'Erledigt & abgelegt', text: `${r.list.number} ist abgeschlossen.`, ms: 2200 });
       reload(r.list);
     } catch (e) { toast(e.message, 'error'); }
   }
@@ -116,7 +117,7 @@ async function renderDetail(el, { can, setTitle, setActions }, id) {
       return `<div class="sup-card ${g.below_min_order ? 'warn' : ''}">
         <div class="sup-card-head"><strong>${esc(g.supplier_name)}</strong><span>${g.items} Pos.</span></div>
         <div class="sup-card-val">${fmtEur(g.est_total)}</div>
-        ${g.min_order_value > 0 ? `<div class="small ${g.below_min_order ? 'text-red' : 'muted'}">${g.below_min_order ? `⚠ Mindestbestellwert ${fmtEur(g.min_order_value)} nicht erreicht – es fehlen ${fmtEur(g.missing_to_min)}` : `Mindestbestellwert ${fmtEur(g.min_order_value)} erreicht`}</div>` : ''}
+        ${g.min_order_value > 0 ? `<div class="small ${g.below_min_order ? 'text-red' : 'muted'}">${g.below_min_order ? `${icon('alert', { size: 16 })} Mindestbestellwert ${fmtEur(g.min_order_value)} nicht erreicht – es fehlen ${fmtEur(g.missing_to_min)}` : `Mindestbestellwert ${fmtEur(g.min_order_value)} erreicht`}</div>` : ''}
         ${g.shipping_cost > 0 ? `<div class="small muted">Versand: ${fmtEur(g.shipping_cost)}</div>` : ''}
         ${s && (s.order_days || s.delivery_days) ? `<div class="small muted">Bestelltage: ${dayNames(s.order_days)} · Liefertage: ${dayNames(s.delivery_days)}</div>` : ''}
       </div>`;
@@ -136,7 +137,7 @@ async function renderDetail(el, { can, setTitle, setActions }, id) {
         <tbody><tr class="group-row"><td colspan="${showRecv ? 9 : 8}">${esc(k)} <small>(${items.length})</small></td></tr>
         ${items.map((i) => `<tr data-item="${i.id}" class="${i.purchased ? 'is-purchased' : ''}">
           <td><button class="tick ${i.purchased ? 'on' : ''}" data-i="purchased" ${closedish() || !(can('list.create') || can('print')) ? 'disabled' : ''} aria-label="eingekauft">${i.purchased ? '✓' : ''}</button></td>
-          <td><strong>${esc(i.article_name)}</strong>${i.is_free ? ' <span class="pill pill-extra">✍️ Sonderwunsch</span>' : ''}<br><small class="muted">${esc([i.article_no, i.pack_size].filter(Boolean).join(' · '))}</small>
+          <td><strong>${esc(i.article_name)}</strong>${i.is_free ? ' <span class="pill pill-extra">Sonderwunsch</span>' : ''}<br><small class="muted">${esc([i.article_no, i.pack_size].filter(Boolean).join(' · '))}</small>
             ${i.note ? `<div class="note-text">„${esc(i.note)}“</div>` : ''}${!i.is_free && !i.article_active ? '<div class="text-red small">Artikel inaktiv</div>' : ''}</td>
           <td class="num">${ed ? `<div class="stepper stepper-sm"><button data-i="qty-">−</button><input data-i="qty" inputmode="decimal" value="${fmtQty(i.qty)}"><button data-i="qty+">+</button></div>` : `<strong>${fmtQty(i.qty)}</strong>`}
             <small>${esc(unitFor(i.qty, i.unit_name, i.unit_plural))}</small>${orderText(i.qty, i).base ? `<div class="small text-blue"><b>${esc(orderText(i.qty, i).main)}</b></div>` : ''}</td>
@@ -145,7 +146,7 @@ async function renderDetail(el, { can, setTitle, setActions }, id) {
           <td class="num">${ed && can('prices.manage') ? `<input class="input-sm num" data-i="price" inputmode="decimal" value="${Number(i.unit_price_est).toFixed(2).replace('.', ',')}">` : fmtEur(i.unit_price_est)}</td>
           <td class="num">${fmtEur(i.est_total)}</td>
           ${showRecv ? `<td class="num ${i.qty_received >= i.qty ? 'text-green' : i.qty_received > 0 ? 'text-amber' : ''}">${fmtQty(i.qty_received)} / ${fmtQty(i.qty)}${i.unit_price_actual !== null ? `<br><small>${fmtEur(i.unit_price_actual)}</small>` : ''}</td>` : ''}
-          <td class="row-actions">${i.is_free && !closedish() && can('articles.manage') ? '<button class="btn btn-sm" data-i="convert" title="Fest ins Sortiment übernehmen">→ Artikel</button>' : ''}${!closedish() && can('list.create') ? `<button class="btn-icon" data-i="note" title="Bemerkung">✎</button>` : ''}${ed && i.qty_received === 0 ? `<button class="btn-icon danger" data-i="remove" title="Entfernen">🗑</button>` : ''}</td>
+          <td class="row-actions">${i.is_free && !closedish() && can('articles.manage') ? '<button class="btn btn-sm" data-i="convert" title="Fest ins Sortiment übernehmen">→ Artikel</button>' : ''}${!closedish() && can('list.create') ? `<button class="btn-icon" data-i="note" title="Bemerkung" aria-label="Bemerkung">${icon('edit')}</button>` : ''}${ed && i.qty_received === 0 ? `<button class="btn-icon danger" data-i="remove" title="Entfernen" aria-label="Entfernen">${icon('trash')}</button>` : ''}</td>
         </tr>`).join('')}</tbody>`).join('')}
       <tfoot>
         <tr><td colspan="6" class="num">Warenwert netto (geschätzt)</td><td class="num">${fmtEur(list.totals.est_goods)}</td><td colspan="${showRecv ? 2 : 1}"></td></tr>
@@ -162,7 +163,7 @@ async function renderDetail(el, { can, setTitle, setActions }, id) {
   }
 
   function printsHtml() {
-    if (!list.prints.length) return emptyState('Diese Liste wurde noch nicht gedruckt.', '⎙');
+    if (!list.prints.length) return emptyState('Diese Liste wurde noch nicht gedruckt.', 'printer');
     return `<div class="table-wrap"><table class="table"><thead><tr><th>Zeit</th><th>Bon</th><th>Drucker</th><th>Benutzer</th><th>Status</th><th></th></tr></thead>
       <tbody>${list.prints.map((p) => `<tr><td>${fmtDateTime(p.at)}</td><td>${esc(p.title)}</td><td>${esc(p.printer_name || '')}</td><td>${esc(p.user_name || '')}</td>
         <td>${p.status === 'ok' ? '<span class="badge st-green">gedruckt</span>' : `<span class="badge st-red">Fehler</span><div class="small text-red">${esc(p.error)}</div>`}</td>
@@ -177,7 +178,7 @@ async function renderDetail(el, { can, setTitle, setActions }, id) {
       <a href="#/lists" class="back">← Alle Einkaufslisten</a>
       <div class="list-head card">
         <div class="list-head-main">
-          <div class="list-head-title">${listBadge(list.status)} ${list.count ? `<a class="pill" href="#/count/${list.count.id}">📋 Zählung ${esc(list.count.number)}${list.count.status === 'open' ? ' – weiterzählen' : ''}</a>` : ''} <span class="muted">erstellt ${fmtDateTime(list.created_at)} von ${esc(list.created_by_name || '–')}${list.ordered_at ? ` · bestellt ${fmtDateTime(list.ordered_at)}${list.approved_by_name ? ' (' + esc(list.approved_by_name) + ')' : ''}` : ''}${list.closed_at ? ` · abgeschlossen ${fmtDateTime(list.closed_at)}` : ''}</span></div>
+          <div class="list-head-title">${listBadge(list.status)} ${list.count ? `<a class="pill" href="#/count/${list.count.id}">${icon('clipboard', { size: 14 })} Zählung ${esc(list.count.number)}${list.count.status === 'open' ? ' – weiterzählen' : ''}</a>` : ''} <span class="muted">erstellt ${fmtDateTime(list.created_at)} von ${esc(list.created_by_name || '–')}${list.ordered_at ? ` · bestellt ${fmtDateTime(list.ordered_at)}${list.approved_by_name ? ' (' + esc(list.approved_by_name) + ')' : ''}` : ''}${list.closed_at ? ` · abgeschlossen ${fmtDateTime(list.closed_at)}` : ''}</span></div>
           <form id="head-form" class="head-form">
             <label class="field"><span>Bezeichnung</span><input name="title" value="${esc(list.title || '')}" ${ed ? '' : 'disabled'}></label>
             <label class="field"><span>Hinweis</span><input name="note" value="${esc(list.note || '')}" ${ed ? '' : 'disabled'}></label>
@@ -197,7 +198,7 @@ async function renderDetail(el, { can, setTitle, setActions }, id) {
         ${tab === 'items' ? `<label class="sel-inline">Gruppieren <select id="grp"><option value="supplier">nach Lieferant</option><option value="category">nach Kategorie</option><option value="location">nach Lagerort</option></select></label>` : ''}
         ${tab === 'items' && editable() && can('list.create') ? `<div class="btn-row">
           <button class="btn" id="add-art">+ Artikel hinzufügen</button>
-          <button class="btn" id="add-extra">✍️ + Sonderwunsch</button>
+          <button class="btn" id="add-extra">${icon('plus')} Sonderwunsch</button>
           ${list.status === 'draft' ? '<button class="btn" id="add-rec">Empfehlungen übernehmen</button><button class="btn" id="merge">Listen zusammenführen</button><button class="btn" id="to-mode">Im Einkaufsmodus bearbeiten</button>' : ''}
         </div>` : ''}
       </div>
@@ -253,7 +254,7 @@ async function renderDetail(el, { can, setTitle, setActions }, id) {
           const step = item.units_per_order > 1 && item.order_unit_name ? item.units_per_order : (item.order_step > 0 ? item.order_step : 1);
           const cur = parseNum(inp.value) || 0;
           const next = Math.round((cur + (b.dataset.i === 'qty+' ? step : -step)) * 1000) / 1000;
-          if (next <= 0) { toast('Menge muss größer 0 sein – zum Entfernen 🗑 verwenden.', 'warn'); return; }
+          if (next <= 0) { toast('Menge muss größer 0 sein – zum Entfernen den Papierkorb verwenden.', 'warn'); return; }
           inp.value = fmtQty(next);
           saveQty(itemId, next);
         }
@@ -366,7 +367,7 @@ async function renderDetail(el, { can, setTitle, setActions }, id) {
           const r = await post(`/api/lists/${id}/receive`, { entries, note: mm.body.querySelector('#rnote').value });
           toast(`Wareneingang gebucht (${r.booked} Pos.). Status: ${LIST_STATUS[r.status].label}`, 'success');
           sound.success(); haptic(15);
-          if (r.status === 'delivered') { confetti({ amount: 90 }); celebrate({ icon: '📥', title: 'Alles geliefert!', text: 'Der Bestand ist aufgefüllt.' }); }
+          if (r.status === 'delivered') { confetti({ amount: 90 }); celebrate({ icon: 'inbox', title: 'Alles geliefert!', text: 'Der Bestand ist aufgefüllt.' }); }
           checkAchievements();
           reload(r.list);
         },
@@ -380,7 +381,7 @@ async function renderDetail(el, { can, setTitle, setActions }, id) {
     const openPos = list.items.filter((i) => i.open_qty > 0).length;
     modal({
       title: `Liste ${list.number} abschließen`,
-      body: `${openPos ? `<p class="text-amber">⚠ ${openPos} Position(en) sind noch nicht vollständig geliefert. Nach dem Abschluss gelten diese Mengen nicht mehr als bestellt.</p>` : '<p>Alle Positionen wurden geliefert.</p>'}
+      body: `${openPos ? `<p class="text-amber">${icon('alert', { size: 16 })} ${openPos} Position(en) sind noch nicht vollständig geliefert. Nach dem Abschluss gelten diese Mengen nicht mehr als bestellt.</p>` : '<p>Alle Positionen wurden geliefert.</p>'}
         <label class="field"><span>Tatsächliche Gesamtkosten laut Rechnung (optional, netto)</span><input id="ac" inputmode="decimal" placeholder="${(list.totals.actual_goods ?? list.totals.est_total).toFixed(2).replace('.', ',')}"></label>`,
       actions: [{ label: 'Abbrechen' }, {
         label: 'Abschließen', cls: 'btn-primary', onClick: async (m) => {
@@ -426,13 +427,13 @@ async function renderDetail(el, { can, setTitle, setActions }, id) {
     if (!art) return;
     sound.tick?.(); haptic(15);
     const on = list.items.find((i) => i.article_id === art.id);
-    if (on) { if (tab !== 'items') { tab = 'items'; draw(); } highlight(on.id); toast(`📷 ${art.name}: steht schon drauf (${fmtQty(on.qty)} ${unitFor(on.qty, on.unit_name, on.unit_plural)})`, 'info'); return; }
+    if (on) { if (tab !== 'items') { tab = 'items'; draw(); } highlight(on.id); toast(`${art.name}: steht schon drauf (${fmtQty(on.qty)} ${unitFor(on.qty, on.unit_name, on.unit_plural)})`, 'info'); return; }
     if (closedish() || !can('list.create') || !editable()) { toast(`„${art.name}“ steht nicht auf dieser Liste.`, 'info'); return; }
     let a = null;
     try { a = await get(`/api/articles/${art.id}`); } catch { /* Standardmenge */ }
     const def = a ? (a.recommended || (Number(a.units_per_order) > 1 ? a.units_per_order : Math.max(a.order_step || 1, a.min_order_qty || 0))) : 1;
     const unit = a ? (a.unit_plural || a.unit_name || 'Stück') : 'Stück';
-    const v = await promptDialog(`Wie viel ${art.name}? (in ${unit})`, { title: '📷 Auf die Einkaufsliste', value: fmtQty(def), ok: 'Hinzufügen', inputmode: 'decimal' });
+    const v = await promptDialog(`Wie viel ${art.name}? (in ${unit})`, { title: 'Auf die Einkaufsliste', value: fmtQty(def), ok: 'Hinzufügen', inputmode: 'decimal' });
     if (v === null) return;
     const qty = parseNum(v);
     if (!(qty > 0)) return toast('Bitte eine Menge > 0 eingeben.', 'error');
@@ -441,7 +442,7 @@ async function renderDetail(el, { can, setTitle, setActions }, id) {
       list = r.list; tab = 'items'; draw();
       const it = list.items.find((i) => i.article_id === art.id);
       if (it) highlight(it.id);
-      toast(`✓ ${art.name} hinzugefügt.`, 'success');
+      toast(`${art.name} hinzugefügt.`, 'success');
     } catch (err) { toast(err.message, 'error'); }
   });
   return { destroy() { clearInterval(timer); popScan(); } };

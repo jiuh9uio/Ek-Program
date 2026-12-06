@@ -1,0 +1,412 @@
+// Handy-Einkauf für Mitarbeiter: Konto wählen → Artikel per QR-Code scannen → Menge → Warenkorb → Bestätigen.
+const $app = document.getElementById('app');
+const $sheet = document.getElementById('sheet-root');
+const $toast = document.getElementById('toast');
+const $photo = document.getElementById('photo');
+
+// ---------------------------------------------------------------- Hilfen
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = (n) => String(Math.round(Number(n) * 1000) / 1000).replace('.', ',');
+const num = (s) => Number(String(s).replace(',', '.'));
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(`ekm.${k}`); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(`ekm.${k}`, JSON.stringify(v)); } catch { /* privat-Modus */ } },
+  del(k) { try { localStorage.removeItem(`ekm.${k}`); } catch { /* egal */ } },
+};
+
+const P = {
+  scan: '<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="4" height="4" rx=".5"/><rect x="13" y="13" width="4" height="4" rx=".5"/><path d="M13 7h4v2M7 15v2h2"/>',
+  back: '<path d="M15 18l-6-6 6-6"/>',
+  x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  cart: '<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.6 12.2a2 2 0 0 0 2 1.6h8.2a2 2 0 0 0 2-1.5L22 8H6"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  printer: '<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  alert: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
+  trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',
+  logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
+  camera: '<path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="4"/>',
+};
+const icon = (n, cls = '') => `<svg class="ico ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
+
+let toastT = 0;
+function toast(msg, err = false) {
+  $toast.textContent = msg;
+  $toast.className = `show${err ? ' err' : ''}`;
+  clearTimeout(toastT);
+  toastT = setTimeout(() => { $toast.className = ''; }, err ? 4500 : 2200);
+}
+function buzz(ms = 40) { try { navigator.vibrate && navigator.vibrate(ms); } catch { /* egal */ } }
+
+class ApiError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
+async function api(method, url, body) {
+  let r;
+  try {
+    r = await fetch(url, { method, credentials: 'same-origin', headers: { 'X-EK-Client': '1', ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  } catch { throw new ApiError(0, 'Keine Verbindung zum Programm. Ist das Handy im selben WLAN und das Programm am PC geöffnet?'); }
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new ApiError(r.status, data.error || `Fehler ${r.status}`);
+  return data;
+}
+
+// ---------------------------------------------------------------- Zustand
+const S = { key: null, me: null, company: '', canPrint: false };
+const cartKey = () => `cart.${S.me ? S.me.id : 0}`;
+const cart = {
+  all: () => store.get(cartKey(), []),
+  save: (items) => store.set(cartKey(), items),
+  count: () => cart.all().length,
+  put(a, qty) {
+    const items = cart.all().filter((x) => x.id !== a.id);
+    items.unshift({ id: a.id, name: a.name, qty, unit: a.unit, unit_plural: a.unit_plural, order_unit: a.order_unit, order_unit_plural: a.order_unit_plural, upo: a.units_per_order, location: a.location, max: a.max });
+    cart.save(items);
+  },
+  remove(id) { cart.save(cart.all().filter((x) => x.id !== id)); },
+  qtyOf(id) { const x = cart.all().find((i) => i.id === id); return x ? x.qty : 0; },
+};
+/** Menge in der Anzeigeeinheit (Kasten, falls vorhanden) – intern immer Grundeinheit. */
+const shown = (a, base) => (a.order_unit ? base / (a.upo || a.units_per_order || 1) : base);
+const unitWord = (a, n) => (a.order_unit ? (n === 1 ? a.order_unit : a.order_unit_plural || a.order_unit) : (n === 1 ? a.unit : a.unit_plural || a.unit)) || '';
+const qtyText = (a, base) => { const n = shown(a, base); return `${fmt(n)} ${unitWord(a, n)}`.trim(); };
+
+// ---------------------------------------------------------------- Start
+async function boot() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.get('k')) { store.set('key', h.get('k')); history.replaceState(null, '', location.pathname); }
+  S.key = store.get('key', null);
+  try {
+    const me = await api('GET', '/api/mobile/me');
+    S.me = me.user; S.company = me.company; S.canPrint = me.can_print;
+    return home();
+  } catch (e) {
+    if (e.status && e.status !== 401 && e.status !== 403) return fatal(e.message);
+    if (!e.status) return fatal(e.message);
+  }
+  pick();
+}
+
+function fatal(msg, retry = true) {
+  $app.innerHTML = `<div class="wrap" style="padding-top:48px">
+    <div class="card"><div class="hint">${icon('alert')}<div>${esc(msg)}</div></div>
+    ${retry ? '<button class="btn btn-primary" id="retry">Erneut versuchen</button>' : ''}</div></div>`;
+  const b = document.getElementById('retry');
+  if (b) b.onclick = boot;
+}
+
+// ---------------------------------------------------------------- Konto wählen
+async function pick() {
+  if (!S.key) return fatal('Bitte den QR-Code für den Handy-Einkauf scannen (hängt im Lager bzw. steht im Programm unter Einstellungen → Handy-Zugang).', false);
+  let info;
+  try { info = await api('GET', `/api/mobile/info?k=${encodeURIComponent(S.key)}`); } catch (e) {
+    if (e.status === 403) store.del('key');
+    return fatal(e.message, e.status !== 403);
+  }
+  S.company = info.company;
+  const last = store.get('lastUser', null);
+  $app.innerHTML = `<header class="top"><h1>${esc(info.company || 'EK-Service')}<span class="sub">Einkauf per Handy</span></h1></header>
+    <div class="wrap">
+      <div><h2>Wer bist du?</h2><p class="lead">Konto antippen – kein Passwort nötig.</p></div>
+      ${info.users.length ? `<div class="people">${info.users.map((u) => `<button class="person ${u.id === last ? 'last' : ''}" data-id="${u.id}">
+        <span class="av">${esc(initials(u.display_name))}</span>${esc(u.display_name)}</button>`).join('')}</div>`
+    : '<div class="card muted">Noch keine Konten freigegeben. Im Programm unter Einstellungen → Handy-Zugang die Mitarbeiter auswählen.</div>'}
+    </div>`;
+  $app.querySelectorAll('[data-id]').forEach((b) => b.addEventListener('click', async () => {
+    b.disabled = true;
+    try {
+      const r = await api('POST', '/api/mobile/login', { k: S.key, user_id: Number(b.dataset.id) });
+      store.set('lastUser', r.user.id);
+      const me = await api('GET', '/api/mobile/me');
+      S.me = me.user; S.canPrint = me.can_print;
+      home();
+    } catch (e) { b.disabled = false; toast(e.message, true); }
+  }));
+}
+const initials = (n) => String(n).split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
+
+async function logout() {
+  try { await api('POST', '/api/mobile/logout'); } catch { /* egal */ }
+  S.me = null;
+  pick();
+}
+
+/** Sitzung abgelaufen o. ä. → zurück zur Kontoauswahl, Warenkorb bleibt erhalten. */
+function handle(e) {
+  if (e.status === 401) { toast('Bitte Konto neu wählen.'); S.me = null; pick(); return; }
+  toast(e.message, true);
+}
+
+// ---------------------------------------------------------------- Startseite
+async function home() {
+  const n = cart.count();
+  $app.innerHTML = `<header class="top"><h1>Hallo ${esc(S.me.display_name)}<span class="sub">${esc(S.company || 'EK-Service')}</span></h1>
+      <button class="icon-btn" id="out" aria-label="Konto wechseln">${icon('logout')}</button></header>
+    <div class="wrap">
+      <button class="scan-cta" id="go">${icon('cart')}${n ? 'Einkauf fortsetzen' : 'Einkauf starten'}<small>${n ? `${n} Artikel im Warenkorb` : 'Artikel scannen, Menge eingeben, abschicken'}</small></button>
+      <div id="recent"></div>
+    </div>`;
+  document.getElementById('go').onclick = shop;
+  document.getElementById('out').onclick = logout;
+  try {
+    const rows = await api('GET', '/api/mobile/recent');
+    if (rows.length) {
+      document.getElementById('recent').innerHTML = `<div class="section-h">Zuletzt abgeschickt</div><div class="lines" style="margin-top:10px">${rows.map((r) => `<div class="line"><div class="txt">
+        <div class="name">${esc(r.number)}</div><div class="meta">${new Date(r.created_at).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })} · ${r.positions} Artikel</div></div>
+        <span class="chip">${esc(r.status_label)}</span></div>`).join('')}</div>`;
+    }
+  } catch (e) { if (e.status === 401) handle(e); }
+}
+
+// ---------------------------------------------------------------- Warenkorb
+function shop() {
+  const items = cart.all();
+  $app.innerHTML = `<header class="top"><button class="icon-btn" id="back" aria-label="Zurück">${icon('back')}</button>
+      <h1>Einkauf<span class="sub">${esc(S.me.display_name)}</span></h1></header>
+    <div class="wrap">
+      <button class="scan-cta" id="scan">${icon('scan')}Artikel scannen<small>QR-Code am Regal fotografieren</small></button>
+      <label class="search">${icon('search')}<input id="q" type="search" placeholder="Oder Artikel suchen …" autocomplete="off" enterkeyhint="search"></label>
+      <div class="results" id="res"></div>
+      <div class="section-h"><span>Warenkorb</span><span>${items.length} Artikel</span></div>
+      <div class="lines">${items.length ? items.map((a) => `<div class="line" data-id="${a.id}">
+          <button class="txt" data-edit><div class="name">${esc(a.name)}</div><div class="meta">${esc(a.location || '')}</div></button>
+          <span class="qty">${esc(qtyText(a, a.qty))}</span>
+          <button class="icon-btn" data-del aria-label="Entfernen">${icon('x')}</button></div>`).join('')
+    : '<div class="empty">Noch leer. Ersten Artikel scannen.</div>'}</div>
+    </div>
+    <div class="bar"><button class="btn btn-primary btn-big" id="confirm" ${items.length ? '' : 'disabled'}>${icon('check')}Bestätigen${items.length ? ` · ${items.length} Artikel` : ''}</button></div>`;
+  document.getElementById('back').onclick = home;
+  document.getElementById('scan').onclick = scan;
+  document.getElementById('confirm').onclick = confirmView;
+  $app.querySelectorAll('.line[data-id]').forEach((row) => {
+    const id = Number(row.dataset.id);
+    row.querySelector('[data-del]').onclick = () => { cart.remove(id); buzz(); shop(); };
+    row.querySelector('[data-edit]').onclick = async () => {
+      try { qtySheet(await api('GET', `/api/mobile/article/${id}`)); } catch (e) { handle(e); }
+    };
+  });
+  const q = document.getElementById('q');
+  let t = 0;
+  q.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => search(q.value), 250); });
+  // Handscanner / Eingabe eines Codes: Enter → erst als Code versuchen
+  q.addEventListener('keydown', async (e) => {
+    if (e.key !== 'Enter' || !q.value.trim()) return;
+    e.preventDefault();
+    const v = q.value.trim();
+    try { const a = await api('GET', `/api/mobile/lookup?code=${encodeURIComponent(v)}`); q.value = ''; document.getElementById('res').innerHTML = ''; qtySheet(a); } catch { search(v); }
+  });
+}
+
+async function search(q) {
+  const box = document.getElementById('res');
+  if (!box) return;
+  if (q.trim().length < 2) { box.innerHTML = ''; return; }
+  try {
+    const rows = await api('GET', `/api/mobile/search?q=${encodeURIComponent(q.trim())}`);
+    box.innerHTML = rows.length ? rows.map((a, i) => `<button class="result" data-i="${i}"><span><b>${esc(a.name)}</b><span class="muted small">${esc([a.location, a.order_unit ? `${a.order_unit} à ${fmt(a.units_per_order)} ${a.unit}` : a.unit].filter(Boolean).join(' · '))}</span></span>${icon('back', 'flip')}</button>`).join('')
+      : '<div class="muted small" style="padding:4px 2px">Nichts gefunden.</div>';
+    box.querySelectorAll('[data-i]').forEach((b) => { b.onclick = () => qtySheet(rows[Number(b.dataset.i)]); });
+    box.querySelectorAll('.flip').forEach((s) => { s.style.transform = 'rotate(180deg)'; });
+  } catch (e) { handle(e); }
+}
+
+// ---------------------------------------------------------------- Menge
+function closeSheet() { $sheet.innerHTML = ''; }
+function qtySheet(a) {
+  $toast.className = '';
+  const inCart = cart.qtyOf(a.id);
+  const step = 1;
+  const startBase = inCart || a.suggested || (a.order_unit ? a.units_per_order : 1);
+  const facts = [
+    ['MIN', a.min === null ? '–' : qtyText(a, a.min)],
+    ['MAX', a.max === null ? '–' : qtyText(a, a.max)],
+    ['Bestand', a.stock === null || a.stock === undefined ? 'nicht gezählt' : qtyText(a, a.stock)],
+  ];
+  $sheet.innerHTML = `<div class="sheet-bg" id="bg"><div class="sheet" role="dialog" aria-modal="true">
+    <div class="grip"></div>
+    <h3>${esc(a.name)}</h3>
+    <div class="muted small">${esc([a.location, a.order_unit ? `${a.order_unit} à ${fmt(a.units_per_order)} ${a.unit_plural || a.unit}` : ''].filter(Boolean).join(' · '))}</div>
+    <div class="facts">${facts.map(([k, v]) => `<div class="fact"><span>${k}</span><b>${esc(v)}</b></div>`).join('')}</div>
+    ${a.on_order > 0 ? `<div class="hint">${icon('alert')}<div>Schon bestellt bzw. auf einer offenen Liste: ${esc(qtyText(a, a.on_order))}</div></div>` : ''}
+    ${inCart ? `<div class="hint ok">${icon('check')}<div>Steht schon im Warenkorb – hier die neue Menge eingeben.</div></div>` : ''}
+    <div class="stepper"><button type="button" id="minus" aria-label="weniger">−</button>
+      <input id="qty" inputmode="decimal" value="${fmt(shown(a, startBase))}" aria-label="Menge">
+      <button type="button" id="plus" aria-label="mehr">+</button></div>
+    <div class="unit-label" id="ul">${esc(unitWord(a, shown(a, startBase)))}</div>
+    <div id="warn"></div>
+    ${a.suggested > 0 && a.suggested !== startBase ? `<button class="btn btn-ghost" id="sug">Vorschlag bis MAX: ${esc(qtyText(a, a.suggested))}</button>` : ''}
+    <div class="row2" style="margin-top:8px">
+      <button class="btn" id="cancel">Abbrechen</button>
+      <button class="btn btn-primary" id="ok">${inCart ? 'Ändern' : 'In den Warenkorb'}</button>
+    </div>
+    ${inCart ? `<button class="btn btn-ghost" id="rm" style="color:var(--danger);margin-top:6px">${icon('trash')}Aus dem Warenkorb</button>` : ''}
+  </div></div>`;
+  const inp = document.getElementById('qty');
+  const toBase = (n) => (a.order_unit ? n * a.units_per_order : n);
+  const check = () => {
+    const n = num(inp.value);
+    document.getElementById('ul').textContent = unitWord(a, n);
+    const w = document.getElementById('warn');
+    const base = toBase(n);
+    const over = a.max !== null && a.stock !== null && a.stock !== undefined && base + a.stock + (a.on_order || 0) > a.max;
+    w.innerHTML = over ? `<div class="hint">${icon('alert')}<div>Damit wäre mehr als MAX (${esc(qtyText(a, a.max))}) da. Trotzdem möglich.</div></div>` : '';
+  };
+  const set = (n) => { inp.value = fmt(Math.max(0, Math.round(n * 1000) / 1000)); check(); buzz(15); };
+  document.getElementById('minus').onclick = () => set(num(inp.value) - step);
+  document.getElementById('plus').onclick = () => set(num(inp.value) + step);
+  inp.addEventListener('input', check);
+  inp.addEventListener('focus', () => inp.select());
+  const sug = document.getElementById('sug');
+  if (sug) sug.onclick = () => set(shown(a, a.suggested));
+  document.getElementById('cancel').onclick = closeSheet;
+  document.getElementById('bg').addEventListener('click', (e) => { if (e.target.id === 'bg') closeSheet(); });
+  const rm = document.getElementById('rm');
+  if (rm) rm.onclick = () => { cart.remove(a.id); closeSheet(); shop(); };
+  document.getElementById('ok').onclick = () => {
+    const n = num(inp.value);
+    if (!(n > 0)) { toast('Bitte eine Menge größer als 0 eingeben.', true); inp.focus(); return; }
+    cart.put(a, Math.round(toBase(n) * 1000) / 1000);
+    buzz(60);
+    closeSheet();
+    toast(`${a.name}: ${qtyText(a, toBase(n))} im Warenkorb`);
+    shop();
+  };
+  check();
+}
+
+// ---------------------------------------------------------------- Scannen
+async function found(code) {
+  try {
+    const a = await api('GET', `/api/mobile/lookup?code=${encodeURIComponent(code)}`);
+    buzz(80);
+    qtySheet(a);
+  } catch (e) {
+    if (e.status === 401) return handle(e);
+    toast(e.status === 404 ? `Code „${code}“ ist keinem Artikel zugeordnet.` : e.message, true);
+  }
+}
+
+function scan() {
+  // Live-Kamera nur in „sicheren“ Verbindungen (https/localhost) – im WLAN per http wird ein Foto gemacht
+  if (window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) return liveScan();
+  $photo.value = '';
+  $photo.click();
+}
+
+$photo.addEventListener('change', async () => {
+  const f = $photo.files && $photo.files[0];
+  if (!f) return;
+  toast('QR-Code wird gelesen …');
+  try {
+    const code = await decodeFile(f);
+    if (code) found(code);
+    else toast('Kein QR-Code erkannt. Etwas näher ran und scharf stellen, dann nochmal.', true);
+  } catch { toast('Das Foto konnte nicht gelesen werden.', true); }
+});
+
+function loadImage(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+    img.onerror = (e) => { URL.revokeObjectURL(url); reject(e); };
+    img.src = url;
+  });
+}
+
+function decodeCanvas(src, w, h, maxSide, crop = 1) {
+  const sw = w * crop; const sh = h * crop;
+  const scale = Math.min(1, maxSide / Math.max(sw, sh));
+  const c = document.createElement('canvas');
+  c.width = Math.round(sw * scale); c.height = Math.round(sh * scale);
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(src, (w - sw) / 2, (h - sh) / 2, sw, sh, 0, 0, c.width, c.height);
+  const d = ctx.getImageData(0, 0, c.width, c.height);
+  const r = window.jsQR(d.data, c.width, c.height, { inversionAttempts: 'attemptBoth' });
+  return r && r.data ? r.data.trim() : null;
+}
+
+async function decodeFile(file) {
+  const img = await loadImage(file);
+  const w = img.naturalWidth; const h = img.naturalHeight;
+  // mehrere Versuche: Mitte vergrößert (kleines Band-Etikett), dann ganzes Bild
+  for (const [side, crop] of [[1000, 0.6], [1200, 1], [1600, 0.4], [800, 1], [2000, 1]]) {
+    const code = decodeCanvas(img, w, h, side, crop);
+    if (code) return code;
+  }
+  return null;
+}
+
+async function liveScan() {
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } }, audio: false }); } catch {
+    $photo.value = ''; $photo.click(); return;
+  }
+  const box = document.createElement('div');
+  box.className = 'cam';
+  box.innerHTML = `<video playsinline muted autoplay></video><div class="frame"></div>
+    <div class="cam-bar"><div>QR-Code in den Rahmen halten</div><button class="btn" id="camx">Abbrechen</button></div>`;
+  document.body.appendChild(box);
+  const video = box.querySelector('video');
+  video.srcObject = stream;
+  let done = false;
+  const stop = () => { done = true; stream.getTracks().forEach((t) => t.stop()); box.remove(); };
+  box.querySelector('#camx').onclick = stop;
+  const det = 'BarcodeDetector' in window ? new window.BarcodeDetector({ formats: ['qr_code', 'ean_13', 'ean_8', 'code_128'] }) : null;
+  const tick = async () => {
+    if (done) return;
+    if (video.readyState >= 2) {
+      let code = null;
+      try {
+        if (det) { const r = await det.detect(video); code = r[0] && r[0].rawValue; } else code = decodeCanvas(video, video.videoWidth, video.videoHeight, 720, 0.7);
+      } catch { code = null; }
+      if (code) { stop(); found(code.trim()); return; }
+    }
+    setTimeout(tick, 120);
+  };
+  tick();
+}
+
+// ---------------------------------------------------------------- Bestätigen
+function confirmView() {
+  const items = cart.all();
+  if (!items.length) return shop();
+  $app.innerHTML = `<header class="top"><button class="icon-btn" id="back" aria-label="Zurück">${icon('back')}</button><h1>Bestätigen<span class="sub">${items.length} Artikel</span></h1></header>
+    <div class="wrap">
+      <div class="lines">${items.map((a) => `<div class="line"><div class="txt"><div class="name">${esc(a.name)}</div><div class="meta">${esc(a.location || '')}</div></div><span class="qty">${esc(qtyText(a, a.qty))}</span></div>`).join('')}</div>
+      <label><div class="section-h" style="margin-bottom:8px">Hinweis (optional)</div><textarea id="note" maxlength="1000" placeholder="z. B. dringend bis Freitag"></textarea></label>
+    </div>
+    <div class="bar"><button class="btn btn-primary btn-big" id="send">${icon('check')}Jetzt abschicken</button></div>`;
+  document.getElementById('back').onclick = shop;
+  document.getElementById('send').onclick = async (e) => {
+    const b = e.currentTarget;
+    b.disabled = true;
+    try {
+      const r = await api('POST', '/api/mobile/submit', { items: items.map((a) => ({ article_id: a.id, qty: a.qty })), note: document.getElementById('note').value.trim() || null });
+      cart.save([]);
+      buzz([60, 60, 120]);
+      doneView(r);
+    } catch (err) { b.disabled = false; handle(err); }
+  };
+}
+
+function doneView(r) {
+  $app.innerHTML = `<header class="top"><h1>Fertig<span class="sub">${esc(S.me.display_name)}</span></h1></header>
+    <div class="wrap">
+      <div class="card done"><span class="check">${icon('check')}</span>
+        <h2>Einkauf abgeschickt</h2>
+        <p class="lead">Liste <b>${esc(r.number)}</b> mit ${r.positions} Artikel${r.positions === 1 ? '' : 'n'} ist im Programm angekommen.</p></div>
+      ${S.canPrint ? `<button class="btn" id="print">${icon('printer')}Als Bon drucken</button>` : ''}
+      <button class="btn btn-primary btn-big" id="again">${icon('cart')}Neuer Einkauf</button>
+      <button class="btn btn-ghost" id="home">Zur Startseite</button>
+    </div>`;
+  document.getElementById('again').onclick = shop;
+  document.getElementById('home').onclick = home;
+  const p = document.getElementById('print');
+  if (p) p.onclick = async () => {
+    p.disabled = true;
+    try { await api('POST', `/api/mobile/print/${r.id}`); toast('Bon wird gedruckt.'); } catch (e) { handle(e); } finally { p.disabled = false; }
+  };
+}
+
+window.addEventListener('hashchange', () => { if (location.hash.includes('k=')) boot(); });
+boot();

@@ -1,4 +1,5 @@
 // Gemeinsame UI-Helfer: Formatierung, Toasts, Dialoge, Status-Badges.
+import { icon as svgIcon } from './icons.js';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -65,7 +66,7 @@ export function modal({ title, body, actions = [], wide = false, onOpen, onClose
   const wrap = document.createElement('div');
   wrap.className = 'modal-backdrop';
   wrap.innerHTML = `<div class="modal ${wide ? 'modal-wide' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
-    <div class="modal-head"><h2>${esc(title)}</h2><button class="btn-icon" data-close aria-label="Schließen">✕</button></div>
+    <div class="modal-head"><h2>${esc(title)}</h2><button class="btn-icon" data-close aria-label="Schließen">${svgIcon('x', { size: 20 })}</button></div>
     <div class="modal-body"></div>
     <div class="modal-foot"></div></div>`;
   const bodyEl = wrap.querySelector('.modal-body');
@@ -81,7 +82,7 @@ export function modal({ title, body, actions = [], wide = false, onOpen, onClose
   for (const a of actions) {
     const b = document.createElement('button');
     b.className = `btn ${a.cls || ''}`;
-    b.textContent = a.label;
+    if (a.icon) b.innerHTML = `${svgIcon(a.icon)} ${esc(a.label)}`; else b.textContent = a.label;
     b.type = 'button';
     b.addEventListener('click', async () => {
       if (!a.onClick) return close(a.value);
@@ -168,7 +169,8 @@ export function download(url) {
   document.body.appendChild(a); a.click(); a.remove();
 }
 
-export function emptyState(text, icon = '📭') { return `<div class="empty"><div class="empty-icon">${icon}</div><p>${esc(text)}</p></div>`; }
+/** Leerer Zustand; `icon` ist ein Symbolname aus icons.js (z. B. 'inbox'). */
+export function emptyState(text, icon = 'inbox') { return `<div class="empty"><div class="empty-icon">${svgIcon(icon, { size: 36 })}</div><p>${esc(text)}</p></div>`; }
 
 /** Bestellmenge in Bestelleinheit: { n, main: '2 Kartons', base: '= 12 Flaschen' | '' , upo } */
 export function orderText(qty, a) {

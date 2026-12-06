@@ -62,18 +62,18 @@ function safeJson(s, fallback) { try { return JSON.parse(s); } catch { return fa
 const MAX_FAILED = 5;
 const LOCK_MINUTES = 5;
 
-function createSession(db, userId, userAgent) {
+function createSession(db, userId, userAgent, kind = 'app') {
   const token = crypto.randomBytes(32).toString('base64url');
   const hours = Number(db.getSetting('session_hours', 12)) || 12;
   const now = new Date();
-  db.run('INSERT INTO sessions(token, user_id, created_at, expires_at, last_seen_at, user_agent) VALUES(?,?,?,?,?,?)',
-    token, userId, now.toISOString(), new Date(now.getTime() + hours * 3600e3).toISOString(), now.toISOString(), String(userAgent || '').slice(0, 200));
+  db.run('INSERT INTO sessions(token, user_id, created_at, expires_at, last_seen_at, user_agent, kind) VALUES(?,?,?,?,?,?,?)',
+    token, userId, now.toISOString(), new Date(now.getTime() + hours * 3600e3).toISOString(), now.toISOString(), String(userAgent || '').slice(0, 200), kind);
   return token;
 }
 
 function resolveSession(db, token) {
   if (!token) return null;
-  const row = db.get(`SELECT s.token, s.expires_at, u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?`, token);
+  const row = db.get(`SELECT s.token, s.expires_at, s.kind AS session_kind, u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?`, token);
   if (!row) return null;
   if (!row.active || row.expires_at < new Date().toISOString()) {
     db.run('DELETE FROM sessions WHERE token = ?', token);

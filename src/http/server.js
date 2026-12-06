@@ -110,6 +110,10 @@ function createServer({ db, router, isSea, log = console }) {
         const cookies = parseCookies(req.headers.cookie);
         const sessionUser = resolveSession(db, cookies.ek_session);
         if (route.opts.auth && !sessionUser) throw new HttpError(401, 'Bitte anmelden.');
+        // Handy-Sitzungen (QR-Zugang) dürfen nur die Handy-Schnittstelle nutzen
+        if (sessionUser && sessionUser.session_kind === 'mobile' && !pathname.startsWith('/api/mobile/') && pathname !== '/api/auth/logout') {
+          throw new HttpError(403, 'Mit dem Handy-Zugang nicht erlaubt.');
+        }
         const perms = effectivePermissions(sessionUser);
         if (route.opts.perm) {
           const need = Array.isArray(route.opts.perm) ? route.opts.perm : [route.opts.perm];
@@ -164,7 +168,9 @@ function createServer({ db, router, isSea, log = console }) {
 
     // ---------- Statische Dateien / SPA ----------
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed');
+    if (pathname === '/m') { res.writeHead(302, { Location: '/m/' }); res.end(); return; }
     let rel = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
+    if (rel.endsWith('/')) rel += 'index.html';
     if (rel.includes('..')) return send(res, 400, 'Bad request');
     let buf = asset(rel);
     if (!buf && !path.extname(rel)) { rel = 'index.html'; buf = asset(rel); } // SPA-Fallback

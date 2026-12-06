@@ -2,6 +2,7 @@
 import { get, post, put, del } from '../api.js';
 import { esc, toast, confirmDialog, promptDialog, modal } from '../ui.js';
 import { ptouchDialog } from './ptouch.js';
+import { icon } from '../icons.js';
 
 export async function render(el) {
   el.innerHTML = `<div class="grid-3">
@@ -16,12 +17,12 @@ export async function render(el) {
         <p class="muted small">${hint}</p>
         <ul class="sort-list">${rows.map((r, i) => `<li data-id="${r.id}" class="${r.active ? '' : 'muted'}">
           <span class="grow">${esc(r.name)} <small class="muted">(${r.article_count} Artikel)${r.active ? '' : ' · inaktiv'}</small></span>
-          <button class="btn-icon" data-up ${i === 0 ? 'disabled' : ''} aria-label="nach oben">▲</button>
-          <button class="btn-icon" data-down ${i === rows.length - 1 ? 'disabled' : ''} aria-label="nach unten">▼</button>
-          ${labels ? `<button class="btn-icon" data-labels title="Etiketten für alle Artikel in „${esc(r.name)}“ drucken" ${r.article_count ? '' : 'disabled'}>🏷️</button>` : ''}
-          <button class="btn-icon" data-edit aria-label="umbenennen">✎</button>
-          <button class="btn-icon" data-toggle title="${r.active ? 'deaktivieren' : 'aktivieren'}">${r.active ? '⏸' : '▶'}</button>
-          <button class="btn-icon danger" data-del aria-label="löschen">🗑</button></li>`).join('')}</ul>`;
+          <button class="btn-icon" data-up ${i === 0 ? 'disabled' : ''} aria-label="nach oben" title="nach oben">${icon('chevron-up')}</button>
+          <button class="btn-icon" data-down ${i === rows.length - 1 ? 'disabled' : ''} aria-label="nach unten" title="nach unten">${icon('chevron-down')}</button>
+          ${labels ? `<button class="btn-icon" data-labels title="Etiketten für alle Artikel in „${esc(r.name)}“ drucken" aria-label="Etiketten drucken" ${r.article_count ? '' : 'disabled'}>${icon('tag')}</button>` : ''}
+          <button class="btn-icon" data-edit aria-label="umbenennen" title="umbenennen">${icon('edit')}</button>
+          <button class="btn-icon" data-toggle title="${r.active ? 'deaktivieren' : 'aktivieren'}" aria-label="${r.active ? 'deaktivieren' : 'aktivieren'}">${icon(r.active ? 'pause' : 'play')}</button>
+          <button class="btn-icon danger" data-del aria-label="löschen" title="löschen">${icon('trash')}</button></li>`).join('')}</ul>`;
       box.querySelector('[data-new]').addEventListener('click', async () => {
         const name = await promptDialog('Name:', { title: `${title}: neu` });
         if (!name) return;
@@ -59,7 +60,7 @@ export async function render(el) {
     box.innerHTML = `<div class="card-head"><h2>Mengeneinheiten</h2><button class="btn btn-sm btn-primary" data-new>+ Neu</button></div>
       <p class="muted small">Einzahl/Mehrzahl werden auf Bon und Liste automatisch verwendet (1 Flasche, 3 Flaschen).</p>
       <ul class="sort-list">${rows.map((u) => `<li data-id="${u.id}"><span class="grow">${esc(u.name)} / ${esc(u.plural)} <small class="muted">(${u.article_count})</small></span>
-        <button class="btn-icon" data-edit>✎</button><button class="btn-icon danger" data-del>🗑</button></li>`).join('')}</ul>`;
+        <button class="btn-icon" data-edit aria-label="bearbeiten" title="bearbeiten">${icon('edit')}</button><button class="btn-icon danger" data-del aria-label="löschen" title="löschen">${icon('trash')}</button></li>`).join('')}</ul>`;
     const dlg = (u) => modal({
       title: u ? 'Einheit bearbeiten' : 'Neue Einheit',
       body: `<form class="form-grid" id="uf"><label class="field"><span>Einzahl</span><input name="name" value="${esc(u?.name || '')}"></label><label class="field"><span>Mehrzahl</span><input name="plural" value="${esc(u?.plural || '')}"></label></form>`,
@@ -82,7 +83,7 @@ export async function render(el) {
 
   await Promise.all([
     sortable(el.querySelector('#cat'), 'Kategorien', 'categories', 'Reihenfolge bestimmt die Gruppierung auf Bon und im Einkaufsmodus.'),
-    sortable(el.querySelector('#loc'), 'Lagerorte', 'locations', 'Lagerorte sind die Bereiche (z. B. Bar, Kühlhaus). Reihenfolge = Laufweg durchs Lager im Einkaufsmodus. 🏷️ druckt die Etiketten aller Artikel dieses Bereichs – zum Einrichten des Lagers.', { labels: true }),
+    sortable(el.querySelector('#loc'), 'Lagerorte', 'locations', 'Lagerorte sind die Bereiche (z. B. Bar, Kühlhaus). Reihenfolge = Laufweg durchs Lager im Einkaufsmodus. Das Etikett-Symbol druckt die Etiketten aller Artikel dieses Bereichs – zum Einrichten des Lagers.', { labels: true }),
     units(),
   ]);
 }

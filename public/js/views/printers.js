@@ -1,6 +1,7 @@
 // Druckerverwaltung: ESC/POS-Netzwerk, Epson ePOS (TM-m30II), Windows-Drucker; Testdruck, Status, Druckhistorie.
 import { get, post, put, del } from '../api.js';
 import { esc, fmtDateTime, toast, modal, confirmDialog, emptyState } from '../ui.js';
+import { icon } from '../icons.js';
 
 const PROTO = {
   escpos_tcp: 'ESC/POS über Netzwerk (RAW, Port 9100)',
@@ -33,7 +34,7 @@ export async function render(el, { setActions }) {
       <dt>Letzter Status</dt><dd>${p.last_status_at ? fmtDateTime(p.last_status_at) : '–'}</dd></dl>
       <div class="btn-row"><button class="btn" data-a="status">Status prüfen</button><button class="btn btn-primary" data-a="test">Testdruck</button><button class="btn" data-a="edit">Bearbeiten</button>
       ${p.is_default ? '' : '<button class="btn" data-a="default">Als Standard</button>'}</div></div>`).join('')}</div>`
-      : emptyState('Noch kein Bondrucker eingerichtet.', '⎙');
+      : emptyState('Noch kein Bondrucker eingerichtet.', 'printer');
     box.querySelectorAll('.printer-card').forEach((card) => card.addEventListener('click', async (e) => {
       const b = e.target.closest('[data-a]'); if (!b) return;
       const p = ps.find((x) => x.id === Number(card.dataset.id));
@@ -42,7 +43,7 @@ export async function render(el, { setActions }) {
         if (b.dataset.a === 'status') {
           const st = card.querySelector('.pstatus'); st.textContent = 'Prüfe …';
           const s = await get(`/api/printers/${p.id}/status`);
-          st.innerHTML = `${s.online ? '🟢' : '🔴'} ${esc(s.message)}`;
+          st.innerHTML = `${icon('dot', { size: 12, cls: s.online ? 'text-green' : 'text-red' })} ${esc(s.message)}`;
         } else if (b.dataset.a === 'test') {
           const r = await post(`/api/printers/${p.id}/test`);
           if (r.status === 'ok') toast('Testdruck gesendet.', 'success'); else toast(`Testdruck fehlgeschlagen: ${r.error}`, 'error', 9000);

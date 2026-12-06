@@ -2,6 +2,7 @@
 import { get, put, post, api } from '../api.js';
 import { esc, fmtDateTime, toast, confirmDialog, download, emptyState } from '../ui.js';
 import { updaterAvailable, checkNow, startUpdate } from '../update.js';
+import { icon } from '../icons.js';
 import { refreshFeatures } from '../app.js';
 
 const MAIL_PRESETS = {
@@ -27,7 +28,7 @@ export async function render(el) {
         <label class="field"><span>Anzahl aufbewahrter automatischer Sicherungen</span><input name="backup_keep" inputmode="numeric" value="${s.backup_keep}"></label>
         <button class="btn btn-primary" type="submit">Speichern</button>
       </form></section>
-    <section class="card"><h2>🏬 Lagerverwaltung</h2>
+    <section class="card"><h2>Lagerverwaltung</h2>
       <form id="whf" class="form-grid">
         <label class="check"><input type="checkbox" name="module_warehouse" ${s.module_warehouse ? 'checked' : ''}> <span><b>Lager-Menü anzeigen</b><br><small class="muted">Bestand mit Lagerwert, Journal, Auswertungen. Ausgeschaltet bleibt nur der einfache Einkauf – gezählt und gebucht wird trotzdem weiter.</small></span></label>
         <label class="check"><input type="checkbox" name="module_mhd" ${s.module_mhd ? 'checked' : ''}> <span><b>MHD erfassen und warnen</b><br><small class="muted">MHD-Feld im Wareneingang und Warnung auf der Startseite.</small></span></label>
@@ -39,10 +40,10 @@ export async function render(el) {
       <dl class="dl"><dt>Version</dt><dd>${esc(s.version)}</dd><dt>Datenordner</dt><dd class="break">${esc(s.data_dir)}</dd><dt>Datenbank</dt><dd class="break">${esc(s.db_file)}</dd>
       <dt>Im WLAN erreichbar</dt><dd>${s.lan_urls.length ? s.lan_urls.map((u) => `<code>${esc(u)}</code>`).join('<br>') : 'nein – nur dieses Gerät'}</dd></dl>
       <p class="muted small">${s.lan_urls.length ? 'Smartphones und Tablets im selben Netzwerk öffnen eine dieser Adressen im Browser. Beim ersten Start fragt die Windows-Firewall nach einer Freigabe – „Private Netzwerke“ erlauben.' : 'EK-Service läuft nur in diesem Programmfenster und ist von außen nicht erreichbar. Zugriff vom Handy lässt sich bei Bedarf freischalten (siehe Anleitung: <code>lanAccess</code>).'}</p>
-      ${window.ekDesktop ? '<div class="btn-row"><button class="btn" id="dd">📂 Datenordner öffnen</button></div>' : ''}
+      ${window.ekDesktop ? '<div class="btn-row"><button class="btn" id="dd">Datenordner öffnen</button></div>' : ''}
       <button class="btn" id="demo">Beispieldaten laden (nur bei leerer Artikelliste)</button>
     </section>
-    <section class="card span2"><div class="card-head"><h2>✉️ E-Mail-Versand</h2><span class="badge ${s.smtp_host && s.smtp_from ? 'st-green' : 'st-grey'}">${s.smtp_host && s.smtp_from ? 'eingerichtet' : 'nicht eingerichtet'}</span></div>
+    <section class="card span2"><div class="card-head"><h2>E-Mail-Versand</h2><span class="badge ${s.smtp_host && s.smtp_from ? 'st-green' : 'st-grey'}">${s.smtp_host && s.smtp_from ? 'eingerichtet' : 'nicht eingerichtet'}</span></div>
       <p class="muted small">Einkaufslisten werden als PDF-Anhang über Ihr eigenes E-Mail-Konto versendet. Bei Gmail und Outlook/Microsoft 365 ist meist ein <b>App-Passwort</b> nötig (in den Kontosicherheits-Einstellungen erstellen).</p>
       <div class="chips mb">${Object.keys(MAIL_PRESETS).map((k) => `<button type="button" class="chip" data-preset="${k}">${k}</button>`).join('')}</div>
       <form id="mailf" class="form-grid form-2col">
@@ -56,7 +57,7 @@ export async function render(el) {
         <label class="field span2"><span>Standard-Empfänger (z. B. Küchenchef, Einkauf – mehrere mit Komma)</span><input name="mail_default_to" value="${esc(s.mail_default_to)}" autocapitalize="none"></label>
         <div class="btn-row span2"><button class="btn btn-primary" type="submit">Speichern</button><button class="btn" type="button" id="mailtest">Test-E-Mail senden</button></div>
       </form></section>
-    ${updaterAvailable() ? `<section class="card span2"><div class="card-head"><h2>Programm-Update</h2><div class="btn-row"><button class="btn btn-primary" id="upd-check">🔄 Nach Updates suchen</button><button class="btn" id="upd">Update-Datei öffnen (manuell)</button></div></div>
+    ${updaterAvailable() ? `<section class="card span2"><div class="card-head"><h2>Programm-Update</h2><div class="btn-row"><button class="btn btn-primary" id="upd-check">${icon('refresh')} Nach Updates suchen</button><button class="btn" id="upd">Update-Datei öffnen (manuell)</button></div></div>
       <p class="muted small">EK-Service sucht beim Start und alle 6 Stunden selbst nach einer neuen Version und zeigt oben einen Hinweis. Ein Link ist nicht nötig – die neueste Version wird automatisch geholt, Datenbank und alte Version werden vorher gesichert.</p>
       <div id="upd-result" class="upd-result"></div></section>` : ''}
     <section class="card span2"><div class="card-head"><h2>Datensicherung</h2><div class="btn-row"><button class="btn btn-primary" id="bk">Jetzt sichern</button><label class="btn">Sicherung aus Datei wiederherstellen<input type="file" id="up" accept=".db" hidden></label></div></div>
@@ -112,12 +113,12 @@ export async function render(el) {
     btn.disabled = true; box.innerHTML = '<p class="muted">Suche nach Updates …</p>';
     try {
       const r = await checkNow();
-      if (!r.ok) box.innerHTML = `<p class="banner-warn" style="padding:8px;border-radius:8px">⚠️ ${esc(r.error)}</p>`;
+      if (!r.ok) box.innerHTML = `<p class="banner-warn" style="padding:8px;border-radius:8px">${icon('alert', { size: 16 })} ${esc(r.error)}</p>`;
       else if (r.available) {
-        box.innerHTML = `<p><strong>Neue Version ${esc(r.latest)}</strong> verfügbar (installiert: ${esc(r.current)}).</p><button class="btn btn-primary" id="upd-go">⬆️ Jetzt aktualisieren</button>`;
+        box.innerHTML = `<p><strong>Neue Version ${esc(r.latest)}</strong> verfügbar (installiert: ${esc(r.current)}).</p><button class="btn btn-primary" id="upd-go">${icon('download')} Jetzt aktualisieren</button>`;
         box.querySelector('#upd-go').addEventListener('click', () => startUpdate(r));
       } else if (r.reason === 'keine-datei') box.innerHTML = `<p>Version ${esc(r.latest)} ist veröffentlicht, enthält aber noch keine passende Datei. Bitte später erneut versuchen.</p>`;
-      else box.innerHTML = `<p>✅ EK-Service ist aktuell (Version ${esc(r.current)}).</p>`;
+      else box.innerHTML = `<p>${icon('check-circle', { size: 16, cls: 'text-green' })} EK-Service ist aktuell (Version ${esc(r.current)}).</p>`;
     } finally { btn.disabled = false; }
   });
   el.querySelector('#upd')?.addEventListener('click', async () => {

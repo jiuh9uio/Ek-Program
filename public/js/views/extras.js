@@ -16,7 +16,7 @@ async function refs() {
 }
 
 /** Dialog „Sonderwunsch hinzufügen“. Resolves true, wenn etwas hinzugefügt wurde. */
-export async function extraDialog(listId, { supplierId = null, title = '✍️ Sonderwunsch hinzufügen' } = {}) {
+export async function extraDialog(listId, { supplierId = null, title = 'Sonderwunsch hinzufügen' } = {}) {
   const { arts, sups, units } = await refs();
   let added = 0;
   return new Promise((resolve) => {

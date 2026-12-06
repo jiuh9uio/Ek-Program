@@ -156,6 +156,19 @@ Beim **Lieferanten** einmal einstellen, wie die Bestellung rausgeht (*Einstellun
 
 In der fertigen Einkaufsliste (oder auf der Startseite bei „Fertige Einkaufslisten“) auf **„📤 Bestellen“** tippen: Die Übersicht zeigt je Lieferant den Weg und mögliche Probleme (z. B. keine E-Mail-Adresse, kein Drucker, Mindestbestellwert). **„Jetzt bestellen“** schickt alles los. Sind alle Lieferanten erledigt, steht die Liste danach auf „Bestellt“; fehlgeschlagene lassen sich nach dem Beheben erneut schicken.
 
+## Einkauf per Handy (Mitarbeiter scannen mit dem eigenen Handy)
+
+Mitarbeiter brauchen keine App und kein Passwort – nur das Handy im **selben WLAN** wie der PC.
+
+**Einrichten (einmal):** *Einstellungen → Handy-Zugang*
+1. Häkchen **„Mitarbeiter dürfen sich mit dem Handy einwählen“** setzen. Windows fragt beim ersten Mal evtl. nach der Firewall → **„Private Netzwerke“ erlauben**.
+2. Rechts die **Konten** anhaken, die auf dem Handy zur Auswahl stehen sollen – oder neue Mitarbeiter einfach mit Namen hinzufügen.
+3. **„Aushang drucken“** und im Lager aufhängen (großer QR-Code mit Kurzanleitung).
+
+**Auf dem Handy:** QR-Code mit der Kamera scannen → **Namen antippen** → **„Einkauf starten“** → Etikett am Regal **scannen** (Foto vom QR-Code) → Menge eingeben (MIN, MAX und Bestand werden angezeigt, Vorschlag bis MAX per Tipp) → **In den Warenkorb** → … → **Bestätigen**. Die Liste landet sofort im Programm unter *Einkaufen* (Titel „Handy: Name Datum“, Status *Einkaufsbereit*) und kann dort wie gewohnt bestellt werden; auf Wunsch druckt das Handy sie gleich als Bon. Statt scannen geht auch die Suche nach dem Namen.
+
+**Sicherheit:** Der QR-Code enthält einen geheimen Schlüssel. Über das WLAN ist nur die Handy-Seite erreichbar – nicht das restliche Programm. **„Neuen QR-Code erzeugen“** macht den alten Aushang ungültig und meldet alle Handys ab; ein abgewähltes Konto kann sich nicht mehr einwählen.
+
 ## Feste Einkaufsrunden (z. B. „Service“, „Bar“)
 
 Was zu einem Einkauf gehört, einmal festlegen: *Einkauf starten → Weitere Optionen* → Lieferant, Lagerorte und Kategorien wählen → **„⭐ Diese Auswahl als feste Runde speichern“** und einen Namen vergeben. Die Runden erscheinen danach als Knöpfe **direkt auf der Startseite** unter „Einkauf starten“ – antippen, und es geht sofort mit dem Durchzählen bzw. Scannen los. Löschen über das ✕ an der Runde im „Einkauf starten“-Fenster.
@@ -344,7 +357,7 @@ windows/               Update-Datei, Installer-Ergänzungen
 npm install
 npm start                 # Programmfenster öffnen (Electron)
 npm run server            # nur Kern ohne Fenster: http://localhost:8080
-npm test                  # 82 Tests: Bestellen je Lieferant, Runden, Berechnungen, Lager/MHD/Verbrauch, Bestandsbuchungen, Rechte, Druck (simulierte Drucker), PDF, Sicherung
+npm test                  # 87 Tests: Handy-Einkauf, Bestellen je Lieferant, Runden, Berechnungen, Lager/MHD/Verbrauch, Bestandsbuchungen, Rechte, Druck (simulierte Drucker), PDF, Sicherung
 npm run build:win         # → dist-app/EK-Service-Setup-<Version>.exe (Installer, unter Windows bauen)
 npm run build:portable    # → dist-app/EK-Service-Programm-<Version>.zip (Programmordner, baubar unter Windows/Linux)
 node scripts/make-icon.js # Programmsymbol assets/icon.ico aus assets/icon.svg neu erzeugen (benötigt Playwright)

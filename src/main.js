@@ -59,11 +59,12 @@ async function main() {
   const { createApp } = require('./app');
   const { startScheduler } = require('./services/backup');
   const { lanUrls } = require('./routes/system');
-  const { db, server } = createApp(config);
+  const { db, server, mobile } = createApp(config);
   const port = await listen(server, config.port, config.host);
   config.port = port;
   fs.writeFileSync(runFile, JSON.stringify({ pid: process.pid, port, started: new Date().toISOString() }));
   startScheduler(db, config.backupDir);
+  mobile.apply().catch((e) => console.error('Handy-Zugang:', e.message));
   const local = `http://localhost:${port}`;
   console.log(`Bereit: ${local} | WLAN: ${lanUrls(port).join(', ') || '–'}`);
 
@@ -73,6 +74,8 @@ async function main() {
     stopping = true;
     console.log(`EK-Service wird beendet (${reason}).`);
     try { fs.rmSync(runFile, { force: true }); } catch { /* egal */ }
+    mobile.stop();
+    mobile.stop();
     server.close();
     try { db.close(); } catch { /* bereits geschlossen */ }
     setTimeout(() => process.exit(0), 300);

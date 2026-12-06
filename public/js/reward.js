@@ -2,6 +2,7 @@
 // Alles abschaltbar (pro Gerät); "Bewegung reduzieren" des Betriebssystems wird respektiert.
 import { get } from './api.js';
 import { esc } from './ui.js';
+import { icon as svgIcon } from './icons.js';
 
 const KEY = 'ek.reward.prefs2'; // v2: Effekte standardmäßig aus (schlichte Bedienung)
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -101,7 +102,7 @@ function showCard({ icon, title, text, ms, big }) {
     const el = document.createElement('div');
     el.className = `rw-card ${big ? 'rw-big' : ''}`;
     el.setAttribute('role', 'status');
-    el.innerHTML = `<div class="rw-icon">${esc(icon)}</div><div><strong>${esc(title)}</strong>${text ? `<p>${esc(text)}</p>` : ''}</div>`;
+    el.innerHTML = `<div class="rw-icon">${svgIcon(icon, { size: big ? 44 : 32 })}</div><div><strong>${esc(title)}</strong>${text ? `<p>${esc(text)}</p>` : ''}</div>`;
     document.body.appendChild(el);
     requestAnimationFrame(() => el.classList.add('show'));
     let done = false;
@@ -112,7 +113,7 @@ function showCard({ icon, title, text, ms, big }) {
   });
 }
 /** Große Feiern (Abzeichen, Liste fertig) laufen nacheinander; kleine ersetzen sich sofort (kein Rückstau). */
-export function celebrate({ icon = '🎉', title, text = '', ms = 3200, big = false }) {
+export function celebrate({ icon = 'sparkles', title, text = '', ms = 3200, big = false }) {
   if (!funOn()) return Promise.resolve();
   if (!big) {
     if (minor && minor._close) minor._close();
@@ -143,14 +144,14 @@ export async function checkAchievements() {
   const fresh = a.badges.filter((b) => b.earned && !seen.badges.includes(b.key));
   if (fresh.length || a.level > seen.level) { sound.fanfare(); haptic([20, 40, 20]); confetti({ amount: 90 }); }
   for (const b of fresh) celebrate({ icon: b.icon, title: `Abzeichen freigeschaltet: ${b.title}`, text: b.desc, big: true });
-  if (a.level > seen.level) celebrate({ icon: '⭐', title: `Level ${a.level}: ${a.level_title}!`, text: `${a.xp} Erfahrungspunkte`, big: true });
+  if (a.level > seen.level) celebrate({ icon: 'star', title: `Level ${a.level}: ${a.level_title}!`, text: `${a.xp} Erfahrungspunkte`, big: true });
   return a;
 }
 
 export function greeting(name) {
   const h = new Date().getHours();
   const first = String(name || '').split(' ')[0];
-  if (h < 11) return `Guten Morgen, ${first}! ☀️`;
-  if (h < 17) return `Hallo, ${first}! 👋`;
-  return `Guten Abend, ${first}! 🌙`;
+  if (h < 11) return `Guten Morgen, ${first}!`;
+  if (h < 17) return `Hallo, ${first}!`;
+  return `Guten Abend, ${first}!`;
 }

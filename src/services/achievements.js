@@ -16,19 +16,19 @@ const LEVELS = [
 ];
 
 const BADGES = [
-  { key: 'first_count', icon: '🎯', title: 'Erste Zählung', desc: 'Eine Bestandszählung fertiggestellt', stat: 'counts_finished', goal: 1 },
-  { key: 'counted_50', icon: '📦', title: 'Lager-Kenner', desc: '50 Artikel gezählt', stat: 'articles_counted', goal: 50 },
-  { key: 'counted_250', icon: '🏅', title: 'Lager-Profi', desc: '250 Artikel gezählt', stat: 'articles_counted', goal: 250 },
-  { key: 'counted_1000', icon: '🏆', title: 'Inventur-Legende', desc: '1000 Artikel gezählt', stat: 'articles_counted', goal: 1000 },
-  { key: 'perfect', icon: '💯', title: 'Vollständig', desc: 'Eine Zählung ohne übersprungene Artikel abgeschlossen', stat: 'perfect_counts', goal: 1 },
-  { key: 'perfect_5', icon: '💎', title: 'Perfektionist', desc: '5 vollständige Zählungen', stat: 'perfect_counts', goal: 5 },
-  { key: 'lists_10', icon: '🛒', title: 'Einkaufsplaner', desc: '10 Einkaufslisten fertiggestellt', stat: 'lists_finished', goal: 10 },
-  { key: 'speed', icon: '⚡', title: 'Blitzzähler', desc: 'Mindestens 15 Artikel in einer Zählung mit Ø unter 20 Sekunden', stat: 'speed_counts', goal: 1 },
-  { key: 'early', icon: '🌅', title: 'Frühaufsteher', desc: 'Vor 8 Uhr gezählt', stat: 'early_counts', goal: 1 },
-  { key: 'streak_4', icon: '📅', title: 'Dranbleiber', desc: '4 Wochen hintereinander gezählt', stat: 'best_week_streak', goal: 4 },
-  { key: 'printer', icon: '🧾', title: 'Druckfrisch', desc: 'Einen Einkaufsbon gedruckt', stat: 'prints', goal: 1 },
-  { key: 'mail', icon: '✉️', title: 'Postbote', desc: 'Eine Einkaufsliste per E-Mail versendet', stat: 'mails', goal: 1 },
-  { key: 'receipt', icon: '📥', title: 'Ware ist da', desc: 'Einen Wareneingang gebucht', stat: 'receipts', goal: 1 },
+  { key: 'first_count', icon: 'target', title: 'Erste Zählung', desc: 'Eine Bestandszählung fertiggestellt', stat: 'counts_finished', goal: 1 },
+  { key: 'counted_50', icon: 'package', title: 'Lager-Kenner', desc: '50 Artikel gezählt', stat: 'articles_counted', goal: 50 },
+  { key: 'counted_250', icon: 'award', title: 'Lager-Profi', desc: '250 Artikel gezählt', stat: 'articles_counted', goal: 250 },
+  { key: 'counted_1000', icon: 'trophy', title: 'Inventur-Legende', desc: '1000 Artikel gezählt', stat: 'articles_counted', goal: 1000 },
+  { key: 'perfect', icon: 'check-circle', title: 'Vollständig', desc: 'Eine Zählung ohne übersprungene Artikel abgeschlossen', stat: 'perfect_counts', goal: 1 },
+  { key: 'perfect_5', icon: 'gem', title: 'Perfektionist', desc: '5 vollständige Zählungen', stat: 'perfect_counts', goal: 5 },
+  { key: 'lists_10', icon: 'cart', title: 'Einkaufsplaner', desc: '10 Einkaufslisten fertiggestellt', stat: 'lists_finished', goal: 10 },
+  { key: 'speed', icon: 'zap', title: 'Blitzzähler', desc: 'Mindestens 15 Artikel in einer Zählung mit Ø unter 20 Sekunden', stat: 'speed_counts', goal: 1 },
+  { key: 'early', icon: 'sunrise', title: 'Frühaufsteher', desc: 'Vor 8 Uhr gezählt', stat: 'early_counts', goal: 1 },
+  { key: 'streak_4', icon: 'calendar', title: 'Dranbleiber', desc: '4 Wochen hintereinander gezählt', stat: 'best_week_streak', goal: 4 },
+  { key: 'printer', icon: 'receipt', title: 'Druckfrisch', desc: 'Einen Einkaufsbon gedruckt', stat: 'prints', goal: 1 },
+  { key: 'mail', icon: 'mail', title: 'Postbote', desc: 'Eine Einkaufsliste per E-Mail versendet', stat: 'mails', goal: 1 },
+  { key: 'receipt', icon: 'inbox', title: 'Ware ist da', desc: 'Einen Wareneingang gebucht', stat: 'receipts', goal: 1 },
 ];
 
 /** ISO-Kalenderwoche als fortlaufende Zahl (für Wochenserien). */

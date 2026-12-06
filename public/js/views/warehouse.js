@@ -1,6 +1,7 @@
 // Lager: Bestandsübersicht mit Lagerwert, Lagerjournal, MHD-Chargen, Verbrauchsauswertung mit MIN/MAX-Vorschlägen.
 import { get, post } from '../api.js';
 import { feature } from '../app.js';
+import { icon } from '../icons.js';
 import { esc, fmtQty, fmtEur, fmtDate, fmtDateTime, statusBadge, STATUS, toast, modal, confirmDialog, debounce, matches, parseNum, emptyState, download, unitFor } from '../ui.js';
 
 const unitOf = (qty, r) => esc(unitFor(qty, r.unit_name, r.unit_plural));
@@ -72,7 +73,7 @@ export async function renderStock(el, { can, setActions }) {
         ${withValues ? `<td class="num">${fmtEur(r.price_net)}</td><td class="num">${r.value === null ? '–' : fmtEur(r.value)}</td>` : ''}
       </tr>`).join('')}</tbody>
       ${withValues ? `<tfoot><tr class="total-row"><td colspan="${COLS.length - 1}">Summe (${rows.length} Artikel)</td><td class="num"><strong>${fmtEur(sum)}</strong></td></tr></tfoot>` : ''}
-      </table></div>` : emptyState('Keine Artikel für diese Auswahl.', '📦');
+      </table></div>` : emptyState('Keine Artikel für diese Auswahl.', 'package');
     el.querySelectorAll('[data-sort]').forEach((th) => th.addEventListener('click', () => {
       if (f.sort === th.dataset.sort) f.dir *= -1; else { f.sort = th.dataset.sort; f.dir = 1; }
       draw();
@@ -86,11 +87,11 @@ export async function renderStock(el, { can, setActions }) {
 async function articleHistory(id, art, can) {
   const [j, b] = await Promise.all([get(`/api/warehouse/journal?article_id=${id}&limit=100`), get(`/api/warehouse/batches?article_id=${id}`)]);
   modal({
-    title: `📒 ${art.name}`, wide: true,
+    title: `Journal: ${art.name}`, wide: true,
     body: `<p>Ist-Bestand: <strong>${fmtQty(art.current_stock)} ${art.current_stock === null ? '' : unitOf(art.current_stock, art)}</strong> · MIN ${fmtQty(art.min_stock)} · MAX ${fmtQty(art.max_stock)}</p>
       ${b.batches.length ? `<h3>Offene MHD-Chargen</h3><ul class="list-links">${b.batches.map((x) => `<li><span>${fmtQty(x.qty)} ${unitOf(x.qty, x)} · MHD ${mhdText(x.best_before)}</span><span class="grow"></span>${mhdBadge(x.days_left)}</li>`).join('')}</ul>` : ''}
       <h3>Letzte Bewegungen</h3>
-      ${j.rows.length ? journalTable(j.rows, { article: false }) : emptyState('Noch keine Bewegungen.', '📒')}
+      ${j.rows.length ? journalTable(j.rows, { article: false }) : emptyState('Noch keine Bewegungen.', 'list')}
       ${can('articles.manage') ? `<p class="mt"><a href="#/articles" class="link-btn">Artikel bearbeiten →</a></p>` : ''}`,
     actions: [{ label: 'Schließen' }],
   });
@@ -133,7 +134,7 @@ export async function renderJournal(el, { setActions }) {
     const sumIn = j.rows.filter((r) => r.type === 'receipt').reduce((s, r) => s + (r.value || 0), 0);
     el.querySelector('#tbl').innerHTML = j.rows.length
       ? `<p><strong>${j.rows.length}${j.more ? '+' : ''}</strong> Bewegungen${j.rows[0].value !== undefined ? ` · Wareneingang ${fmtEur(sumIn)}` : ''}</p>${journalTable(j.rows)}${j.more ? '<p class="muted">Es werden die neuesten 500 Bewegungen gezeigt – Zeitraum eingrenzen oder CSV exportieren.</p>' : ''}`
-      : emptyState('Keine Bewegungen im gewählten Zeitraum.', '📒');
+      : emptyState('Keine Bewegungen im gewählten Zeitraum.', 'list');
   };
   for (const k of ['from', 'to', 'type']) el.querySelector('#' + k).addEventListener('change', (e) => { f[k] = e.target.value; load(); });
   el.querySelector('#q').addEventListener('input', debounce((e) => { f.q = e.target.value.trim(); load(); }, 250));
@@ -165,7 +166,7 @@ export async function renderMhd(el, { can, setActions }) {
         <td>${esc(b.note || '')}${b.closed_at ? `<br><small class="muted">erledigt ${fmtDate(b.closed_at)}</small>` : ''}</td>
         ${status === 'open' && can('goods.receive') ? `<td class="row-actions"><button class="btn btn-sm btn-danger-ghost" data-a="dispose">Entsorgt</button><button class="btn btn-sm" data-a="close" title="Ist schon verbraucht">Verbraucht</button></td>` : ''}
       </tr>`).join('')}</tbody></table></div>`
-      : emptyState(status === 'open' ? 'Keine Ware mit MHD erfasst. MHD lässt sich beim Wareneingang oder über „+ MHD erfassen“ eintragen.' : 'Nichts vorhanden.', '📅');
+      : emptyState(status === 'open' ? 'Keine Ware mit MHD erfasst. MHD lässt sich beim Wareneingang oder über „+ MHD erfassen“ eintragen.' : 'Nichts vorhanden.', 'calendar');
     el.querySelectorAll('tr[data-id] [data-a]').forEach((btn) => btn.addEventListener('click', async () => {
       const b = rows.find((x) => x.id === Number(btn.closest('tr').dataset.id));
       if (btn.dataset.a === 'close') {
@@ -229,7 +230,7 @@ export async function renderReport(el, { can, setActions }) {
   const acts = setActions('<button class="btn" id="csv">CSV-Export</button>');
   acts.querySelector('#csv').addEventListener('click', () => download(`/api/warehouse/report.csv?days=${days}`));
   el.innerHTML = `<div class="toolbar"><span>Zeitraum:</span><div class="seg">${[[7, '7 Tage'], [30, '30 Tage'], [90, '90 Tage'], [365, '1 Jahr']].map(([d, l]) => `<button data-d="${d}" class="${d === days ? 'on' : ''}">${l}</button>`).join('')}</div>
-    ${can('minmax.manage') ? '<span class="grow"></span><button class="btn btn-primary" id="sugg">📐 MIN/MAX aus Verbrauch vorschlagen</button>' : ''}</div>
+    ${can('minmax.manage') ? `<span class="grow"></span><button class="btn btn-primary" id="sugg">${icon('ruler')} MIN/MAX aus Verbrauch vorschlagen</button>` : ''}</div>
     <div id="rep"><div class="loading">Lädt …</div></div>`;
   el.querySelectorAll('[data-d]').forEach((b) => b.addEventListener('click', () => {
     days = Number(b.dataset.d); sessionStorage.setItem('ek.report.days', days);
@@ -251,14 +252,14 @@ export async function renderReport(el, { can, setActions }) {
       </div>
       ${t.articles_with_data ? '' : '<p class="banner-warn" style="padding:10px 14px;border-radius:10px">Noch keine Zählungen vorhanden. Der Verbrauch ergibt sich aus der Differenz zwischen zwei Zählungen – nach dem nächsten Einkauf mit Zählung erscheinen hier Zahlen.</p>'}
       <div class="grid-2">
-        <section class="card"><h2>🔥 Renner</h2><p class="muted small">Höchster Verbrauch (Wert) im Zeitraum</p>
+        <section class="card"><h2>Renner</h2><p class="muted small">Höchster Verbrauch (Wert) im Zeitraum</p>
           ${r.tops.length ? `<ul class="bars">${r.tops.map((x) => `<li><span class="bar-label" title="${esc(x.name)}">${esc(x.name)}</span>
             <span class="bar-track"><span class="bar-fill" style="width:${Math.round(((x.consumption_value || 0) / maxTop) * 100)}%"></span></span>
-            <span class="bar-val">${fmtQty(x.consumption)} ${unitOf(x.consumption, x)}</span></li>`).join('')}</ul>` : emptyState('Noch kein Verbrauch ermittelt.', '📊')}</section>
-        <section class="card"><h2>🐌 Ladenhüter</h2><p class="muted small">Kein Verbrauch, aber Bestand vorhanden – bindet Geld</p>
-          ${r.flops.length ? `<table class="table table-sm"><tbody>${r.flops.map((x) => `<tr><td>${esc(x.name)}</td><td class="num">${fmtQty(x.current_stock)} ${unitOf(x.current_stock, x)}</td><td class="num">${fmtEur(x.stock_value)}</td></tr>`).join('')}</tbody></table>` : emptyState('Keine Ladenhüter.', '👍')}</section>
+            <span class="bar-val">${fmtQty(x.consumption)} ${unitOf(x.consumption, x)}</span></li>`).join('')}</ul>` : emptyState('Noch kein Verbrauch ermittelt.', 'chart')}</section>
+        <section class="card"><h2>Ladenhüter</h2><p class="muted small">Kein Verbrauch, aber Bestand vorhanden – bindet Geld</p>
+          ${r.flops.length ? `<table class="table table-sm"><tbody>${r.flops.map((x) => `<tr><td>${esc(x.name)}</td><td class="num">${fmtQty(x.current_stock)} ${unitOf(x.current_stock, x)}</td><td class="num">${fmtEur(x.stock_value)}</td></tr>`).join('')}</tbody></table>` : emptyState('Keine Ladenhüter.', 'check-circle')}</section>
       </div>
-      <section class="card mt"><h2>📈 Lagerwert-Verlauf</h2><p class="muted small">Zu heutigen Einkaufspreisen, aus allen Lagerbewegungen zurückgerechnet</p>
+      <section class="card mt"><h2>Lagerwert-Verlauf</h2><p class="muted small">Zu heutigen Einkaufspreisen, aus allen Lagerbewegungen zurückgerechnet</p>
         <div class="month-chart">${r.history.map((h) => `<div class="mc-col" title="${fmtDate(h.at)}: ${fmtEur(h.value)}"><span class="mc-val">${h.value >= 1000 ? `${Math.round(h.value / 100) / 10}k` : Math.round(h.value)}</span><span class="mc-bar" style="height:${Math.max(2, Math.round((h.value / maxH) * 100))}%"></span><span class="mc-lbl">${new Date(h.at).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' })}</span></div>`).join('')}</div></section>
       <section class="card mt"><h2>Verbrauch je Artikel</h2>
         <div class="table-wrap"><table class="table table-sm"><thead><tr><th>Artikel</th><th class="num">Verbrauch</th><th class="num">Ø je Woche</th><th class="num">Wert</th><th class="num">Bruch/Korr.</th><th class="num">Eingang</th><th class="num">Bestand</th><th class="num">Reicht noch</th></tr></thead>
@@ -277,11 +278,11 @@ export async function renderReport(el, { can, setActions }) {
 async function suggestDialog() {
   const r = await get('/api/warehouse/suggestions?days=60');
   if (!r.rows.length) {
-    return modal({ title: 'MIN/MAX-Vorschläge', body: emptyState('Noch zu wenig Daten. Vorschläge gibt es, sobald Artikel über mindestens eine Woche zweimal gezählt wurden.', '📐'), actions: [{ label: 'OK' }] });
+    return modal({ title: 'MIN/MAX-Vorschläge', body: emptyState('Noch zu wenig Daten. Vorschläge gibt es, sobald Artikel über mindestens eine Woche zweimal gezählt wurden.', 'ruler'), actions: [{ label: 'OK' }] });
   }
   const changed = r.rows.filter((x) => x.changed);
   const m = modal({
-    title: '📐 MIN/MAX aus dem echten Verbrauch', wide: true,
+    title: 'MIN/MAX aus dem echten Verbrauch', wide: true,
     body: `<p class="muted">Grundlage: Verbrauch der letzten ${r.days} Tage, Einkauf alle <b>${r.interval} Tage</b> (änderbar unter Einstellungen → System).
       MIN = Verbrauch bis zum nächsten Einkauf + 20 % Puffer, MAX = MIN + ein Einkaufsrhythmus.</p>
       <div class="table-wrap"><table class="table table-sm"><thead><tr><th><input type="checkbox" id="all" ${changed.length ? 'checked' : ''}></th><th>Artikel</th><th class="num">Ø je Woche</th><th class="num">MIN jetzt → neu</th><th class="num">MAX jetzt → neu</th></tr></thead>

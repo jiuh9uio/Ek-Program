@@ -5,6 +5,7 @@ import { newListWizard, startRound } from './newlist.js';
 import { shareButtons, bindShare } from './share.js';
 import { greeting } from '../reward.js';
 import { state } from '../app.js';
+import { icon } from '../icons.js';
 
 export async function render(el, { can }) {
   const draw = async () => {
@@ -19,14 +20,14 @@ export async function render(el, { can }) {
     el.innerHTML = `<div class="start">
       <section class="start-hero">
         <h2>${esc(name ? greeting(name) : greeting('').replace(/,\s*!/, '!'))}</h2>
-        ${can('list.create') ? `<button class="start-btn" id="start" type="button"><span>🛒</span><strong>Einkauf starten</strong><small>Lager durchzählen – die Einkaufsliste entsteht automatisch</small></button>` : ''}
-        ${rounds.length ? `<div class="start-rounds">${rounds.map((r) => `<button type="button" class="round-btn" data-round="${r.id}">▶ ${esc(r.name)}</button>`).join('')}</div>` : ''}
-        ${low ? `<a class="start-hint" href="#/articles">⚠️ <b>${low}</b> Artikel ${low === 1 ? 'ist' : 'sind'} knapp – ansehen →</a>` : (c.articles ? '<p class="start-ok">✅ Alles ausreichend vorrätig</p>' : '')}
-        ${mhd.items.length ? `<a class="start-mhd ${mhd.expired ? 'bad' : ''}" href="#/mhd">📅 ${mhd.expired ? `<b>${mhd.expired}</b> MHD abgelaufen` : ''}${mhd.expired && mhd.soon ? ' · ' : ''}${mhd.soon ? `<b>${mhd.soon}</b> MHD bald fällig` : ''} – zuerst verbrauchen →
+        ${can('list.create') ? `<button class="start-btn" id="start" type="button"><span>${icon('cart', { size: 52, cls: 'ico-thin' })}</span><strong>Einkauf starten</strong><small>Lager durchzählen – die Einkaufsliste entsteht automatisch</small></button>` : ''}
+        ${rounds.length ? `<div class="start-rounds">${rounds.map((r) => `<button type="button" class="round-btn" data-round="${r.id}">${icon('play', { size: 14 })} ${esc(r.name)}</button>`).join('')}</div>` : ''}
+        ${low ? `<a class="start-hint" href="#/articles">${icon('alert')} <b>${low}</b> Artikel ${low === 1 ? 'ist' : 'sind'} knapp – ansehen →</a>` : (c.articles ? `<p class="start-ok">${icon('check-circle')} Alles ausreichend vorrätig</p>` : '')}
+        ${mhd.items.length ? `<a class="start-mhd ${mhd.expired ? 'bad' : ''}" href="#/mhd">${icon('calendar')} ${mhd.expired ? `<b>${mhd.expired}</b> MHD abgelaufen` : ''}${mhd.expired && mhd.soon ? ' · ' : ''}${mhd.soon ? `<b>${mhd.soon}</b> MHD bald fällig` : ''} – zuerst verbrauchen →
           <ul>${mhd.items.slice(0, 5).map((b) => `<li>${esc(b.article_name)}: ${fmtQty(b.qty)} ${esc(unitFor(b.qty, b.unit_name, b.unit_plural))} · MHD ${b.best_before.split('-').reverse().join('.')}${b.days_left < 0 ? ' (abgelaufen)' : b.days_left === 0 ? ' (heute)' : ` (${b.days_left} ${b.days_left === 1 ? 'Tag' : 'Tage'})`}</li>`).join('')}</ul></a>` : ''}
       </section>
 
-      ${fin.lists.length ? `<section class="card"><h2>✅ Fertige Einkaufslisten</h2>
+      ${fin.lists.length ? `<section class="card"><h2>Fertige Einkaufslisten</h2>
         ${fin.lists.map((l) => `<div class="finished-row">
           <a class="finished-info" href="#/lists/${l.id}"><strong>${esc(l.title || l.number)}</strong>
             <small class="muted">${fmtDateTime(l.ready_at)} · ${l.positions} Positionen${l.est_total ? ` · ca. ${fmtEur(l.est_total)}` : ''}</small></a>
@@ -34,7 +35,7 @@ export async function render(el, { can }) {
 
       <section class="card"><h2>Offene Listen</h2>
         ${open.length ? `<ul class="list-links">${open.map((l) => `<li><a href="#/lists/${l.id}"><strong>${esc(l.title || l.number)}</strong> ${listBadge(l.status)}<span class="grow"></span><span>${l.positions} Pos.</span></a></li>`).join('')}</ul>`
-          : emptyState('Keine offenen Listen.', '📝')}
+          : emptyState('Keine offenen Listen.', 'list')}
       </section>
     </div>`;
     el.querySelector('#start')?.addEventListener('click', newListWizard);
