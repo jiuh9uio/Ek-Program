@@ -29,7 +29,9 @@ export async function render(el) {
           <p class="muted small">Tipp: Aushang im Lager aufhängen. Wer den QR-Code hat, kann eines der freigegebenen Konten wählen – „Neuen QR-Code erzeugen“ macht den alten ungültig.</p>`
     : s.enabled && !url && !s.error ? `<p class="banner-warn">${icon('alert')} Dieser PC hat gerade keine WLAN-/Netzwerk-Verbindung.</p>` : ''}
         ${s.enabled ? '' : '<p class="muted">Eingeschaltet erscheint hier ein QR-Code. Mitarbeiter scannen ihn, wählen ihr Konto, scannen die Artikel-Etiketten, geben die Menge ein und schicken den Warenkorb ab. Die Einkaufsliste landet hier unter „Einkaufen“.</p>'}
-        ${s.enabled ? '<p class="muted small">Beim ersten Einschalten fragt Windows evtl. nach der Firewall: „Private Netzwerke“ erlauben.</p>' : ''}
+        ${s.enabled ? `<div class="mobile-steps muted small"><b>Beim ersten Mal auf jedem Handy:</b> Der Browser warnt vor der Verbindung („nicht privat“), weil das Programm sein eigenes Sicherheitszertifikat benutzt.
+          Android/Chrome: „Erweitert“ → „Weiter zu … (unsicher)“. iPhone/Safari: „Details einblenden“ → „diese Website besuchen“. Danach die Kamera erlauben – ab dann scannt das Handy live.<br>
+          Windows fragt beim ersten Einschalten evtl. nach der Firewall: „Private Netzwerke“ erlauben.</div>` : ''}
       </section>
       <section class="card">
         <div class="card-head"><h2>Konten auf dem Handy</h2><span class="muted small">${sel.length} ausgewählt</span></div>

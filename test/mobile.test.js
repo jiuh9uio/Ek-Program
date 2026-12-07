@@ -1,4 +1,6 @@
 'use strict';
+// Der Handy-Zugang nutzt ein selbst signiertes Zertifikat
+process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
 /** Handy-Zugang: QR-Schlüssel, freigegebene Konten, Warenkorb → Einkaufsliste, eingeschränkter WLAN-Zugang. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -53,7 +55,7 @@ test('Einrichtung: Mitarbeiter anlegen, freigeben, Schlüssel', async () => {
 test('Handy: Konto wählen, nur freigegebene Konten, Sitzung ist eingeschränkt', async () => {
   // Port für den WLAN-Zugang: freien Port suchen
   const port = await new Promise((r) => { const s = net.createServer().listen(0, () => { const p = s.address().port; s.close(() => r(p)); }); });
-  db.setSetting('mobile_port', port);
+  db.setSetting('mobile_https_port', port);
   const s = await ok(admin('PUT', '/api/mobile/admin', { enabled: true }));
   assert.equal(s.enabled, true);
   assert.equal(s.running, true, s.error || '');
@@ -99,8 +101,8 @@ test('Handy: scannen, Warenkorb abschicken → Einkaufsliste „Einkaufsbereit�
 });
 
 test('WLAN-Zugang liefert nur die Handy-Seite und /api/mobile/*', async () => {
-  const port = db.getSetting('mobile_port');
-  const lan = client(() => `http://127.0.0.1:${port}`);
+  const port = db.getSetting('mobile_https_port');
+  const lan = client(() => `https://127.0.0.1:${port}`);
   const page = await lan('GET', '/m/');
   assert.equal(page.status, 200);
   assert.match(page.data, /Einkauf/);
@@ -110,7 +112,7 @@ test('WLAN-Zugang liefert nur die Handy-Seite und /api/mobile/*', async () => {
   assert.equal((await lan('POST', '/api/auth/login', { username: 'admin', password: 'admin' })).status, 404);
   assert.equal((await lan('GET', `/api/mobile/info?k=${key}`)).status, 200);
   assert.equal((await lan('GET', '/m/jsqr.js')).status, 200);
-  const p2 = client(() => `http://127.0.0.1:${port}`);
+  const p2 = client(() => `https://127.0.0.1:${port}`);
   await ok(p2('POST', '/api/mobile/login', { k: key, user_id: staff.id }));
   await ok(p2('POST', '/api/mobile/logout'));
   assert.equal((await p2('GET', '/api/mobile/me')).status, 401);

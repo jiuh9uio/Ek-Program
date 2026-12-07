@@ -16,7 +16,7 @@ module.exports = function register(router, { runtime = {} } = {}) {
   const control = () => runtime.mobile || null;
   const adminState = (db) => {
     const s = MO.settings(db);
-    const st = control() ? control().status() : { enabled: s.enabled, running: false, urls: [], addresses: MO.lanAddresses().map((a) => a.address), port: s.port, error: null, lan_served: false };
+    const st = control() ? control().status() : { enabled: s.enabled, running: false, urls: [], addresses: MO.lanAddresses().map((a) => a.address), port: s.port, error: null };
     const users = db.all('SELECT id, username, display_name, role FROM users WHERE active = 1 ORDER BY display_name COLLATE NOCASE')
       .map((u) => ({ ...u, selected: s.user_ids.includes(u.id) }));
     return { ...st, user_ids: s.user_ids, users };
@@ -31,7 +31,7 @@ module.exports = function register(router, { runtime = {} } = {}) {
       const ids = [...new Set(body.user_ids.map(Number).filter(Number.isInteger))];
       db.setSetting('mobile_user_ids', ids.filter((id) => db.get('SELECT id FROM users WHERE id = ?', id)));
     }
-    if (body.port !== undefined) db.setSetting('mobile_port', v.num(body.port, 'port', { required: true, min: 1024, max: 65535, label: 'Port' }));
+    if (body.port !== undefined) db.setSetting('mobile_https_port', v.num(body.port, 'port', { required: true, min: 1024, max: 65535, label: 'Port' }));
     if (control()) await control().apply();
     audit(db, user, 'Handy-Zugang geändert', 'setting', null, { aktiv: MO.settings(db).enabled, konten: MO.settings(db).user_ids.length });
     return adminState(db);

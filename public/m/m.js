@@ -26,6 +26,7 @@ const P = {
   alert: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
   trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',
   logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
+  flash: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
   camera: '<path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="4"/>',
 };
 const icon = (n, cls = '') => `<svg class="ico ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
@@ -145,7 +146,7 @@ async function home() {
       <button class="scan-cta" id="go">${icon('cart')}${n ? 'Einkauf fortsetzen' : 'Einkauf starten'}<small>${n ? `${n} Artikel im Warenkorb` : 'Artikel scannen, Menge eingeben, abschicken'}</small></button>
       <div id="recent"></div>
     </div>`;
-  document.getElementById('go').onclick = shop;
+  document.getElementById('go').onclick = () => { shop(); if (liveOk()) scan(); };
   document.getElementById('out').onclick = logout;
   try {
     const rows = await api('GET', '/api/mobile/recent');
@@ -163,7 +164,7 @@ function shop() {
   $app.innerHTML = `<header class="top"><button class="icon-btn" id="back" aria-label="Zurück">${icon('back')}</button>
       <h1>Einkauf<span class="sub">${esc(S.me.display_name)}</span></h1></header>
     <div class="wrap">
-      <button class="scan-cta" id="scan">${icon('scan')}Artikel scannen<small>QR-Code am Regal fotografieren</small></button>
+      <button class="scan-cta" id="scan">${icon('scan')}Artikel scannen<small>${liveOk() ? 'Kamera an – Etiketten nacheinander scannen' : 'QR-Code am Regal fotografieren'}</small></button>
       <label class="search">${icon('search')}<input id="q" type="search" placeholder="Oder Artikel suchen …" autocomplete="off" enterkeyhint="search"></label>
       <div class="results" id="res"></div>
       <div class="section-h"><span>Warenkorb</span><span>${items.length} Artikel</span></div>
@@ -211,7 +212,7 @@ async function search(q) {
 
 // ---------------------------------------------------------------- Menge
 function closeSheet() { $sheet.innerHTML = ''; }
-function qtySheet(a) {
+function qtySheet(a, { onClose = null } = {}) {
   $toast.className = '';
   const inCart = cart.qtyOf(a.id);
   const step = 1;
@@ -257,16 +258,18 @@ function qtySheet(a) {
   inp.addEventListener('focus', () => inp.select());
   const sug = document.getElementById('sug');
   if (sug) sug.onclick = () => set(shown(a, a.suggested));
-  document.getElementById('cancel').onclick = closeSheet;
-  document.getElementById('bg').addEventListener('click', (e) => { if (e.target.id === 'bg') closeSheet(); });
+  const cancel = () => { closeSheet(); if (onClose) onClose(false); };
+  document.getElementById('cancel').onclick = cancel;
+  document.getElementById('bg').addEventListener('click', (e) => { if (e.target.id === 'bg') cancel(); });
   const rm = document.getElementById('rm');
-  if (rm) rm.onclick = () => { cart.remove(a.id); closeSheet(); shop(); };
+  if (rm) rm.onclick = () => { cart.remove(a.id); closeSheet(); if (onClose) onClose(false); else shop(); };
   document.getElementById('ok').onclick = () => {
     const n = num(inp.value);
     if (!(n > 0)) { toast('Bitte eine Menge größer als 0 eingeben.', true); inp.focus(); return; }
     cart.put(a, Math.round(toBase(n) * 1000) / 1000);
     buzz(60);
     closeSheet();
+    if (onClose) return onClose(true, `${a.name}: ${qtyText(a, toBase(n))}`);
     toast(`${a.name}: ${qtyText(a, toBase(n))} im Warenkorb`);
     shop();
   };
@@ -274,20 +277,22 @@ function qtySheet(a) {
 }
 
 // ---------------------------------------------------------------- Scannen
-async function found(code) {
+async function found(code, cam = null) {
   try {
     const a = await api('GET', `/api/mobile/lookup?code=${encodeURIComponent(code)}`);
     buzz(80);
-    qtySheet(a);
+    qtySheet(a, cam ? { onClose: (added, text) => cam.resume(added ? text : null) } : {});
   } catch (e) {
-    if (e.status === 401) return handle(e);
+    if (e.status === 401) { if (cam) cam.close(); return handle(e); }
     toast(e.status === 404 ? `Code „${code}“ ist keinem Artikel zugeordnet.` : e.message, true);
+    if (cam) setTimeout(() => cam.resume(null), 1200);
   }
 }
 
+const liveOk = () => window.isSecureContext && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
 function scan() {
   // Live-Kamera nur in „sicheren“ Verbindungen (https/localhost) – im WLAN per http wird ein Foto gemacht
-  if (window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) return liveScan();
+  if (liveOk()) return liveScan();
   $photo.value = '';
   $photo.click();
 }
@@ -336,33 +341,67 @@ async function decodeFile(file) {
   return null;
 }
 
+/**
+ * Live-Kamera (nur über https): bleibt offen und scannt am Stück. Nach jedem Treffer erscheint die
+ * Mengen-Abfrage über dem Kamerabild, danach geht es direkt mit dem nächsten Artikel weiter.
+ */
 async function liveScan() {
   let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } }, audio: false }); } catch {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+  } catch (e) {
+    toast(e && e.name === 'NotAllowedError' ? 'Kamera nicht erlaubt – bitte im Browser die Kamera für diese Seite erlauben. Jetzt per Foto.' : 'Kamera nicht verfügbar – per Foto.', true);
     $photo.value = ''; $photo.click(); return;
   }
   const box = document.createElement('div');
   box.className = 'cam';
   box.innerHTML = `<video playsinline muted autoplay></video><div class="frame"></div>
-    <div class="cam-bar"><div>QR-Code in den Rahmen halten</div><button class="btn" id="camx">Abbrechen</button></div>`;
+    <div class="cam-top"><button class="icon-btn cam-light" id="light" aria-label="Licht" hidden>${icon('flash')}</button></div>
+    <div class="cam-bar"><div class="cam-last" id="last">QR-Code am Etikett in den Rahmen halten</div>
+      <button class="btn btn-primary" id="camdone">${icon('cart')}<span id="camcount"></span></button></div>`;
   document.body.appendChild(box);
   const video = box.querySelector('video');
   video.srcObject = stream;
-  let done = false;
-  const stop = () => { done = true; stream.getTracks().forEach((t) => t.stop()); box.remove(); };
-  box.querySelector('#camx').onclick = stop;
+  const track = stream.getVideoTracks()[0];
+  let closed = false; let paused = false; let lastCode = ''; let lastAt = 0;
+  const count = () => { const n = cart.count(); box.querySelector('#camcount').textContent = n ? `Fertig · ${n} Artikel` : 'Fertig'; };
+  count();
+  const cam = {
+    close() { if (closed) return; closed = true; stream.getTracks().forEach((t) => t.stop()); box.remove(); closeSheet(); shop(); },
+    resume(text) {
+      if (closed) return;
+      if (text) { box.querySelector('#last').innerHTML = `${icon('check')} ${esc(text)}`; }
+      count(); lastAt = Date.now(); paused = false; tick();
+    },
+  };
+  box.querySelector('#camdone').onclick = () => cam.close();
+  // Taschenlampe, falls das Handy es kann (dunkles Lager)
+  try {
+    const caps = track.getCapabilities ? track.getCapabilities() : {};
+    if (caps.torch) {
+      const lb = box.querySelector('#light'); let on = false;
+      lb.hidden = false;
+      lb.onclick = async () => { on = !on; try { await track.applyConstraints({ advanced: [{ torch: on }] }); lb.classList.toggle('on', on); } catch { /* egal */ } };
+    }
+  } catch { /* egal */ }
   const det = 'BarcodeDetector' in window ? new window.BarcodeDetector({ formats: ['qr_code', 'ean_13', 'ean_8', 'code_128'] }) : null;
-  const tick = async () => {
-    if (done) return;
+  async function tick() {
+    if (closed || paused) return;
     if (video.readyState >= 2) {
       let code = null;
       try {
         if (det) { const r = await det.detect(video); code = r[0] && r[0].rawValue; } else code = decodeCanvas(video, video.videoWidth, video.videoHeight, 720, 0.7);
       } catch { code = null; }
-      if (code) { stop(); found(code.trim()); return; }
+      code = code && code.trim();
+      // denselben Code direkt nach dem Hinzufügen nicht gleich noch einmal auslösen
+      if (code && !(code === lastCode && Date.now() - lastAt < 2500)) {
+        paused = true; lastCode = code;
+        found(code, cam);
+        return;
+      }
     }
-    setTimeout(tick, 120);
-  };
+    setTimeout(tick, 100);
+  }
   tick();
 }
 

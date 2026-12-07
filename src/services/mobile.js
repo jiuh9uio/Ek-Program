@@ -4,14 +4,15 @@
  * die Seite /m/. Dort wählt man eines der freigegebenen Benutzerkonten, scannt Artikel in einen
  * Warenkorb und schickt ihn als Einkaufsliste ab.
  *
- * Läuft das Programm nur auf diesem Gerät (127.0.0.1), öffnet der Handy-Zugang einen zweiten,
- * eingeschränkten Zugang im WLAN, der ausschließlich die Handy-Seite und /api/mobile/* ausliefert.
+ * Der Handy-Zugang ist ein eigener, verschlüsselter (https) Zugang im WLAN, der ausschließlich die
+ * Handy-Seite und /api/mobile/* ausliefert. https ist nötig, damit das Handy die Live-Kamera nutzen darf;
+ * das Zertifikat ist selbst signiert (einmalige Warnung im Handy-Browser).
  */
-const http = require('node:http');
+const https = require('node:https');
 const os = require('node:os');
 const crypto = require('node:crypto');
 
-const DEFAULT_PORT = 8080;
+const DEFAULT_PORT = 8443;
 
 function settings(db) {
   let key = db.getSetting('mobile_key', '');
@@ -21,7 +22,7 @@ function settings(db) {
     enabled: db.getSetting('mobile_enabled', false) === true,
     key,
     user_ids: Array.isArray(ids) ? ids.map(Number).filter(Number.isInteger) : [],
-    port: Number(db.getSetting('mobile_port', DEFAULT_PORT)) || DEFAULT_PORT,
+    port: Number(db.getSetting('mobile_https_port', DEFAULT_PORT)) || DEFAULT_PORT,
   };
 }
 
@@ -49,15 +50,21 @@ function lanAddresses() {
   return out.sort((x, y) => (y.wifi - x.wifi) || (y.priv - x.priv));
 }
 
+/** Zertifikat einmal erzeugen und in der Datenbank behalten (bleibt gleich → Handy merkt sich die Freigabe). */
+function tls(db) {
+  let t = db.getSetting('mobile_tls', null);
+  if (!t || !t.key || !t.cert) {
+    t = require('./tlscert').selfSigned({ cn: 'EK-Service', ips: lanAddresses().map((a) => a.address) });
+    db.setSetting('mobile_tls', t);
+  }
+  return t;
+}
+
 const ALLOWED = (p) => p === '/m' || p.startsWith('/m/') || p.startsWith('/api/mobile/') || p === '/icon.svg' || p === '/favicon.ico';
 
-/**
- * Steuerung des WLAN-Zugangs. config.host = 0.0.0.0 → das Hauptprogramm ist ohnehin im WLAN erreichbar,
- * dann wird kein zweiter Zugang geöffnet.
- */
+/** Steuerung des WLAN-Zugangs (https, eigener Port). */
 function createControl({ db, server, config, log = console }) {
   const state = { listener: null, port: null, error: null };
-  const lanServed = () => !!config.host && !['127.0.0.1', 'localhost', '::1'].includes(config.host);
 
   function stop() {
     if (state.listener) { try { state.listener.close(); } catch { /* egal */ } }
@@ -67,10 +74,12 @@ function createControl({ db, server, config, log = console }) {
   async function apply() {
     const s = settings(db);
     state.error = null;
-    if (!s.enabled || lanServed()) { stop(); return status(); }
+    if (!s.enabled) { stop(); return status(); }
     if (state.listener && state.port === s.port) return status();
     stop();
-    const l = http.createServer((req, res) => {
+    let cert;
+    try { cert = tls(db); } catch (e) { state.error = `Zertifikat konnte nicht erzeugt werden: ${e.message}`; return status(); }
+    const l = https.createServer({ key: cert.key, cert: cert.cert }, (req, res) => {
       const p = new URL(req.url, 'http://x').pathname;
       if (p === '/') { res.writeHead(302, { Location: '/m/' }); res.end(); return; }
       if (!ALLOWED(p)) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Nicht gefunden'); return; }
@@ -89,17 +98,17 @@ function createControl({ db, server, config, log = console }) {
 
   function status() {
     const s = settings(db);
-    const port = lanServed() ? config.port : state.port;
-    const running = s.enabled && (lanServed() || !!state.listener);
+    const port = state.port;
+    const running = s.enabled && !!state.listener;
     const addrs = lanAddresses();
     return {
-      enabled: s.enabled, port: s.port, running, error: state.error, lan_served: lanServed(),
+      enabled: s.enabled, port: s.port, running, error: state.error,
       addresses: addrs.map((a) => a.address),
-      urls: running ? addrs.map((a) => `http://${a.address}:${port}/m/#k=${s.key}`) : [],
+      urls: running ? addrs.map((a) => `https://${a.address}:${port}/m/#k=${s.key}`) : [],
     };
   }
 
   return { apply, stop, status };
 }
 
-module.exports = { settings, newKey, keyOk, lanAddresses, createControl, DEFAULT_PORT };
+module.exports = { tls, settings, newKey, keyOk, lanAddresses, createControl, DEFAULT_PORT };

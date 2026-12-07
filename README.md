@@ -165,7 +165,9 @@ Mitarbeiter brauchen keine App und kein Passwort – nur das Handy im **selben W
 2. Rechts die **Konten** anhaken, die auf dem Handy zur Auswahl stehen sollen – oder neue Mitarbeiter einfach mit Namen hinzufügen.
 3. **„Aushang drucken“** und im Lager aufhängen (großer QR-Code mit Kurzanleitung).
 
-**Auf dem Handy:** QR-Code mit der Kamera scannen → **Namen antippen** → **„Einkauf starten“** → Etikett am Regal **scannen** (Foto vom QR-Code) → Menge eingeben (MIN, MAX und Bestand werden angezeigt, Vorschlag bis MAX per Tipp) → **In den Warenkorb** → … → **Bestätigen**. Die Liste landet sofort im Programm unter *Einkaufen* (Titel „Handy: Name Datum“, Status *Einkaufsbereit*) und kann dort wie gewohnt bestellt werden; auf Wunsch druckt das Handy sie gleich als Bon. Statt scannen geht auch die Suche nach dem Namen.
+**Beim ersten Mal auf jedem Handy:** Der Browser warnt („Verbindung nicht privat“), weil das Programm ein eigenes Sicherheitszertifikat benutzt – ohne verschlüsselte Verbindung erlauben Handys keine Live-Kamera. Android/Chrome: *Erweitert → Weiter zu … (unsicher)*, iPhone/Safari: *Details einblenden → diese Website besuchen*. Danach die **Kamera erlauben**.
+
+**Auf dem Handy:** QR-Code scannen → **Namen antippen** → **„Einkauf starten“** – die Kamera geht sofort an und **scannt am Stück**: Etikett in den Rahmen halten → Menge eingeben (MIN, MAX und Bestand stehen dabei, Vorschlag bis MAX per Tipp) → **In den Warenkorb** → nächstes Etikett … → **Fertig** → **Bestätigen**. Im dunklen Lager hilft der Blitz-Knopf (Taschenlampe, falls das Handy es kann). Die Liste landet sofort im Programm unter *Einkaufen* (Titel „Handy: Name Datum“, Status *Einkaufsbereit*) und kann dort wie gewohnt bestellt werden; auf Wunsch druckt das Handy sie gleich als Bon. Statt scannen geht auch die Suche nach dem Namen.
 
 **Sicherheit:** Der QR-Code enthält einen geheimen Schlüssel. Über das WLAN ist nur die Handy-Seite erreichbar – nicht das restliche Programm. **„Neuen QR-Code erzeugen“** macht den alten Aushang ungültig und meldet alle Handys ab; ein abgewähltes Konto kann sich nicht mehr einwählen.
 

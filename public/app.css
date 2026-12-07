@@ -579,3 +579,4 @@ input:focus, select:focus, textarea:focus { background: #fff; }
 .mobile-admin .banner-warn { padding: 10px 12px; border-radius: 10px; }
 .user-picks { display: grid; gap: 6px; margin: 10px 0 14px; }
 .add-staff { display: flex; gap: 8px; } .add-staff input { flex: 1; min-width: 0; }
+.mobile-steps { margin-top: 10px; line-height: 1.5; }
