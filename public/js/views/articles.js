@@ -1,6 +1,7 @@
 // Artikelverwaltung: anlegen, bearbeiten, duplizieren, archivieren, sortieren, CSV, Bilder.
 import { get, post, put, del } from '../api.js';
 import { ptouchDialog } from './ptouch.js';
+import { quickAddDialog } from './quickadd.js';
 import { icon } from '../icons.js';
 import { pushScanHandler } from '../scanner.js';
 import { assignCodeDialog } from './scanhelp.js';
@@ -15,8 +16,9 @@ export async function render(el, { can, setActions }) {
   const f = JSON.parse(sessionStorage.getItem('ek.art.filter') || '{"q":"","cat":"","sup":"","loc":"","status":"","view":"active","sort":"name","dir":1}');
   const saveF = () => sessionStorage.setItem('ek.art.filter', JSON.stringify(f));
 
-  const acts = setActions(`${can('articles.manage') ? `<button class="btn" id="csv-exp">CSV-Export</button><button class="btn" id="csv-imp">CSV-Import</button><button class="btn" id="paste-imp">Tabelle einfügen (MIN/MAX)</button><button class="btn" id="labels">Etiketten</button><button class="btn btn-primary" id="new-art">${icon('plus')} Neuer Artikel</button>` : ''}`);
+  const acts = setActions(`${can('articles.manage') ? `<button class="btn" id="csv-exp">CSV-Export</button><button class="btn" id="csv-imp">CSV-Import</button><button class="btn" id="paste-imp">Tabelle einfügen (MIN/MAX)</button><button class="btn" id="labels">Etiketten</button><button class="btn" id="quick-art">${icon('zap')} Schnell anlegen</button><button class="btn btn-primary" id="new-art">${icon('plus')} Neuer Artikel</button>` : ''}`);
   acts.querySelector('#new-art')?.addEventListener('click', () => editDialog(null));
+  acts.querySelector('#quick-art')?.addEventListener('click', () => quickAddDialog({ onDone: () => load() }));
   acts.querySelector('#csv-exp')?.addEventListener('click', () => download('/api/articles/export.csv'));
   acts.querySelector('#csv-imp')?.addEventListener('click', importDialog);
   acts.querySelector('#paste-imp')?.addEventListener('click', () => pasteDialog(sups, load));

@@ -580,3 +580,19 @@ input:focus, select:focus, textarea:focus { background: #fff; }
 .user-picks { display: grid; gap: 6px; margin: 10px 0 14px; }
 .add-staff { display: flex; gap: 8px; } .add-staff input { flex: 1; min-width: 0; }
 .mobile-steps { margin-top: 10px; line-height: 1.5; }
+
+/* Artikel schnell anlegen */
+.qa { display: grid; gap: 14px; }
+.qa-mode { justify-self: start; }
+.qa-filter { display: flex; gap: 8px; margin-bottom: 8px; }
+.qa-filter .search-box { flex: 1; display: flex; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid var(--input-line); border-radius: 10px; background: var(--surface); }
+.qa-filter .search-box input { border: 0; outline: 0; background: transparent; flex: 1; min-height: 42px; padding: 0; }
+.qa-filter select { width: auto; }
+.qa-list { max-height: 46vh; overflow: auto; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.qa-cat { position: sticky; top: 0; z-index: 1; padding: 6px 12px; background: var(--surface-2); border-bottom: 1px solid var(--line); font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.qa-item { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.qa-item input { flex: none; width: 20px; height: 20px; }
+.qa-item:hover { background: var(--primary-bg); }
+.qa-item.dup { opacity: .55; cursor: default; }
+.qa-grid td { padding: 4px 6px; } .qa-grid input { width: 100%; min-width: 0; min-height: 38px; }
+.qa-grid td:nth-child(1) { min-width: 220px; } .qa-grid td:nth-child(4), .qa-grid td:nth-child(5), .qa-grid td:nth-child(6) { width: 70px; }

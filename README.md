@@ -84,6 +84,14 @@ Der Ablauf funktioniert wie in Inventursystemen großer Firmen:
 
 Mit Tastatur geht es noch schneller: Zahl tippen und *Enter* drücken. Alle Zählbelege bleiben unter **Bestandszählungen** nachvollziehbar und lassen sich als CSV exportieren.
 
+## Artikel schnell anlegen (viele auf einmal)
+
+*Artikel →* **„Schnell anlegen“** – für die Ersteinrichtung oder wenn viel Neues dazukommt. Oben einmal **Bereich (Lagerort)** und **Lieferant** für alle wählen (oder leer lassen), dann:
+
+- **Aus Katalog ankreuzen:** suchen („cola“, „tonic“, „augustiner“) oder nach Kategorie filtern und einfach anhaken – Einheit und Gebinde (z. B. *Flasche · Kasten à 24*) kommen aus dem Katalog. Schon angelegte Artikel sind ausgegraut.
+- **Eintippen / einfügen:** eine Zeile pro Artikel: *Name, Zähleinheit, Bestellt in, à, MIN, MAX*. Beim Tippen schlägt der Katalog vor und füllt Einheit und Gebinde aus; **Enter** springt ins nächste Feld, am Zeilenende kommt eine neue Zeile. Eine **Liste aus Excel oder Notizen** (ein Artikel pro Zeile, optional mit MIN und MAX daneben) einfach ins erste Namensfeld einfügen – sie wird auf Zeilen verteilt.
+- **„… Artikel anlegen“** – fertig. Artikelnummern werden automatisch vergeben, fehlende Einheiten und Kategorien angelegt, doppelte Namen übersprungen. Danach z. B. unter *Einstellungen → Kategorien & Lagerorte* je Bereich die Etiketten drucken.
+
 ## Artikel anlegen mit Produktkatalog
 
 Beim Anlegen eines Artikels einfach den Namen tippen, z. B. „cola“, „augustiner“ oder „monin vanille“. Der **eingebaute Produktkatalog** zeigt passende Vorschläge mit Größe und Gebinde, z. B. *Coca-Cola 1,0 l · Flasche · Kasten à 12*.
@@ -359,7 +367,7 @@ windows/               Update-Datei, Installer-Ergänzungen
 npm install
 npm start                 # Programmfenster öffnen (Electron)
 npm run server            # nur Kern ohne Fenster: http://localhost:8080
-npm test                  # 87 Tests: Handy-Einkauf, Bestellen je Lieferant, Runden, Berechnungen, Lager/MHD/Verbrauch, Bestandsbuchungen, Rechte, Druck (simulierte Drucker), PDF, Sicherung
+npm test                  # 88 Tests: Artikel schnell anlegen, Handy-Einkauf, Bestellen je Lieferant, Runden, Berechnungen, Lager/MHD/Verbrauch, Bestandsbuchungen, Rechte, Druck (simulierte Drucker), PDF, Sicherung
 npm run build:win         # → dist-app/EK-Service-Setup-<Version>.exe (Installer, unter Windows bauen)
 npm run build:portable    # → dist-app/EK-Service-Programm-<Version>.zip (Programmordner, baubar unter Windows/Linux)
 node scripts/make-icon.js # Programmsymbol assets/icon.ico aus assets/icon.svg neu erzeugen (benötigt Playwright)
