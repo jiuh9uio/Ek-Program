@@ -6,7 +6,7 @@ import { icon } from '../icons.js';
 import { pushScanHandler } from '../scanner.js';
 import { assignCodeDialog } from './scanhelp.js';
 import { svg as barcodeSvg } from '../code128.js';
-import { searchCatalog, describe as describeCat, COMMON_ORDERS } from '../catalog.js';
+import { searchCatalog, describe as describeCat, COMMON_ORDERS, kegSetup, PORTIONS, portionUnit, portionOf, defaultPortion, rememberPortion } from '../catalog.js';
 import { esc, fmtQty, fmtEur, fmtDateTime, statusBadge, STATUS, toast, modal, confirmDialog, debounce, matches, options, parseNum, emptyState, download, formData } from '../ui.js';
 
 export async function render(el, { can, setActions }) {
@@ -190,13 +190,30 @@ export async function render(el, { can, setActions }) {
     // ---------- Produktkatalog: Namen vervollständigen, Einheit & Kasten/Karton vorschlagen ----------
     let catOrders = null; // Bestelloptionen des gewählten Katalogeintrags
     const unitByName = (n) => units.find((u) => u.name === n || u.plural === n);
-    const ensureUnit = async (n) => {
+    const ensureUnit = async (n, plural) => {
       let u = unitByName(n);
       if (u) return u;
-      u = await post('/api/units', { name: n, plural: n });
+      u = await post('/api/units', { name: n, plural: plural || n });
       units.push(u);
       for (const sel of [form.unit_id, form.order_unit_id]) sel.insertAdjacentHTML('beforeend', `<option value="${u.id}">${esc(u.name)}</option>`);
       return u;
+    };
+    // Fass: gezählt wird in Portionen (Gläsern), bestellt in Fässern – „Inhalt je Fass“ = Liter ÷ Glasgröße
+    const kegState = (base, per) => { const p = base ? portionOf(base.name) : null; return { portion: p, liters: p ? Math.round(per * p * 100) / 100 : null }; };
+    const kegHtml = (base, curUnit, curPer) => {
+      if (!curUnit || curUnit.name !== 'Fass') return '';
+      const st = kegState(base, curPer);
+      const lit = [20, 30, 50].map((l) => `<button type="button" class="chip ${st.liters === l ? 'on' : ''}" data-keg-l="${l}">${l} l</button>`).join('');
+      const por = PORTIONS.map((p) => `<button type="button" class="chip ${st.portion === p ? 'on' : ''}" data-keg-p="${p}">${p === 1 ? 'Liter' : `${String(p).replace('.', ',')} l`}</button>`).join('');
+      return `<div class="keg-box"><div><span class="keg-lbl">Fassgröße</span>${lit}</div><div><span class="keg-lbl">Gezählt in Gläsern à</span>${por}</div>`
+        + `<small class="muted">${st.portion ? `1 Fass ${String(st.liters).replace('.', ',')} l = ${fmtQty(curPer)} ${esc(portionUnit(st.portion).plural)}. Bestand, MIN und MAX zählen in ${st.portion === 1 ? 'Litern' : `Gläsern à ${String(st.portion).replace('.', ',')} l`}.` : 'Glasgröße wählen – dann wird der Bestand in Portionen gezählt und das Fass automatisch umgerechnet.'}</small></div>`;
+    };
+    const applyKeg = async (liters, portion) => {
+      const k = kegSetup(liters, portion);
+      const u = await ensureUnit(k.unit, k.unit_plural);
+      const f = await ensureUnit('Fass', 'Fässer');
+      form.unit_id.value = String(u.id); form.order_unit_id.value = String(f.id); form.units_per_order.value = String(k.units_per_order).replace('.', ',');
+      drawOrderChips(); hint();
     };
     const drawOrderChips = () => {
       const box = m.body.querySelector('#order-chips');
@@ -208,8 +225,17 @@ export async function render(el, { can, setActions }) {
       const curPer = parseNum(form.units_per_order.value) || 1;
       const isOn = (o) => (o.unit === null ? !curUnit || curPer <= 1 : curUnit && curUnit.name === o.unit && Math.abs(curPer - o.per) < 1e-9);
       box.innerHTML = opts.map((o, i) => `<button type="button" class="chip ${isOn(o) ? 'on' : ''}" data-ord="${i}">${o.unit === null ? `einzeln (${esc(baseName)})` : `${esc(o.unit)} à ${o.per}`}</button>`).join('')
+        + `<button type="button" class="chip ${curUnit && curUnit.name === 'Fass' ? 'on' : ''}" data-keg-l="${kegState(base, curPer).liters || 30}">Fass (gezapft)</button>`
         + '<button type="button" class="chip" data-ord="custom">anders …</button>'
-        + `<small class="muted order-note">${catOrders && catOrders.length ? 'Typisches Gebinde laut Katalog – bitte mit dem Lieferanten abgleichen.' : 'Die Zählung schlägt dann ganze Kästen/Kartons vor.'}</small>`;
+        + `<small class="muted order-note">${catOrders && catOrders.length ? 'Typisches Gebinde laut Katalog – bitte mit dem Lieferanten abgleichen.' : 'Die Zählung schlägt dann ganze Kästen/Kartons vor.'}</small>`
+        + kegHtml(base, curUnit, curPer);
+      box.querySelectorAll('[data-keg-l],[data-keg-p]').forEach((b) => b.addEventListener('click', async () => {
+        const st = kegState(units.find((u) => String(u.id) === form.unit_id.value), parseNum(form.units_per_order.value) || 1);
+        const liters = b.dataset.kegL ? Number(b.dataset.kegL) : (st.liters || 30);
+        const portion = b.dataset.kegP ? Number(b.dataset.kegP) : (st.portion || defaultPortion());
+        if (b.dataset.kegP) rememberPortion(portion);
+        await applyKeg(liters, portion);
+      }));
       box.querySelectorAll('[data-ord]').forEach((b) => b.addEventListener('click', async () => {
         if (b.dataset.ord === 'custom') { form.order_unit_id.focus(); return; }
         const o = opts[Number(b.dataset.ord)];
@@ -230,13 +256,15 @@ export async function render(el, { can, setActions }) {
         if (!form.pack_size.value) form.pack_size.value = /^\d/.test(e.size) ? e.size : '';
         const cat = cats.find((c) => c.name === e.category);
         if (cat && (!id || !form.category_id.value)) form.category_id.value = String(cat.id);
+        catOrders = e.orders;
+        if (e.keg) { await applyKeg(e.keg, defaultPortion()); } else {
         const u = await ensureUnit(e.unit);
         form.unit_id.value = String(u.id);
-        catOrders = e.orders;
         if (e.orders.length) {
           const ou = await ensureUnit(e.orders[0].unit);
           form.order_unit_id.value = String(ou.id); form.units_per_order.value = String(e.orders[0].per);
         } else { form.order_unit_id.value = ''; form.units_per_order.value = '1'; }
+        }
         sug.hidden = true;
         drawOrderChips(); hint();
         toast(`Übernommen: ${e.name} – ${describeCat(e)}`, 'success');

@@ -224,13 +224,14 @@ module.exports = function register(router) {
     if (!Array.isArray(body.items) || !body.items.length) throw unprocessable('Keine Artikel angegeben.');
     if (body.items.length > 1000) throw unprocessable('Höchstens 1000 Artikel auf einmal.');
     const t = new Date().toISOString();
-    const PLURAL = { Flasche: 'Flaschen', Dose: 'Dosen', Kasten: 'Kästen', Karton: 'Kartons', Fass: 'Fässer', Packung: 'Packungen', Rolle: 'Rollen', Glas: 'Gläser', Kanister: 'Kanister', Beutel: 'Beutel', Stück: 'Stück', Liter: 'Liter', Kilogramm: 'Kilogramm', Tray: 'Trays', Sack: 'Säcke', Eimer: 'Eimer', Bund: 'Bund', Tüte: 'Tüten' };
-    const unitId = (name) => {
+    const PLURAL = { Flasche: 'Flaschen', Dose: 'Dosen', Kasten: 'Kästen', Karton: 'Kartons', Fass: 'Fässer', Packung: 'Packungen', Rolle: 'Rollen', Glas: 'Gläser', Kanister: 'Kanister', Beutel: 'Beutel', Stück: 'Stück', Liter: 'Liter', Kilogramm: 'Kilogramm', Tray: 'Trays', Box: 'Boxen', Sack: 'Säcke', Eimer: 'Eimer', Bund: 'Bund', Tüte: 'Tüten' };
+    const unitId = (name, plural) => {
       const n = String(name || '').trim().slice(0, 40);
       if (!n) return null;
       const u = db.get('SELECT id FROM units WHERE name = ? COLLATE NOCASE OR plural = ? COLLATE NOCASE', n, n);
       if (u) return u.id;
-      return Number(db.run('INSERT INTO units(name, plural, sort_order) VALUES(?,?,999)', n, PLURAL[n] || n).lastInsertRowid);
+      const pl = String(plural || '').trim().slice(0, 40) || PLURAL[n] || n.replace(/^Glas /, 'Gläser ');
+      return Number(db.run('INSERT INTO units(name, plural, sort_order) VALUES(?,?,999)', n, pl).lastInsertRowid);
     };
     const catId = (name) => {
       const n = String(name || '').trim().slice(0, 80);
@@ -253,7 +254,7 @@ module.exports = function register(router) {
         try {
           a = articleInput(db, {
             article_no: no, name, manufacturer: it.manufacturer || null, pack_size: it.pack_size || null,
-            category_id: it.category_id || catId(it.category), unit_id: it.unit_id || unitId(it.unit || 'Stück'),
+            category_id: it.category_id || catId(it.category), unit_id: it.unit_id || unitId(it.unit || 'Stück', it.unit_plural),
             order_unit_id: upo > 1 ? (it.order_unit_id || unitId(it.order_unit)) : null, units_per_order: upo,
             location_id: it.location_id || null, supplier_id: it.supplier_id || null,
             min_stock: it.min_stock === '' ? null : it.min_stock, max_stock: it.max_stock === '' ? null : it.max_stock,

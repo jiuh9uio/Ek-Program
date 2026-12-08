@@ -97,16 +97,28 @@ Mit Tastatur geht es noch schneller: Zahl tippen und *Enter* drücken. Alle Zäh
 Beim Anlegen eines Artikels einfach den Namen tippen, z. B. „cola“, „augustiner“ oder „monin vanille“. Der **eingebaute Produktkatalog** zeigt passende Vorschläge mit Größe und Gebinde, z. B. *Coca-Cola 1,0 l · Flasche · Kasten à 12*.
 
 - Ein Tipp füllt **Name, Hersteller, Kategorie, Größe und Zähleinheit (Flasche, Dose, Fass …)** aus und wählt die typische **Bestelleinheit (Kasten/Karton)** vor.
-- Unter **„📦 Wie wird bestellt?“** lässt sich jederzeit umschalten: *einzeln* oder *Kasten à 24/20/12*, *Karton à 6/12/24* bzw. *anders …*. Damit schlägt die Zählung später ganze Kästen statt einzelner Flaschen vor.
+- Unter **„Wie wird bestellt?“** lässt sich jederzeit umschalten: *einzeln* oder *Kasten à 24/20/12*, *Karton à 6/12/24* bzw. *anders …*. Damit schlägt die Zählung später ganze Kästen statt einzelner Flaschen vor.
 - Gibt es den Artikel schon, warnt das Programm vor einer Doppelanlage. Die Artikelnummer wird automatisch vergeben, wenn das Feld leer bleibt.
-- Der Katalog funktioniert offline und enthält über 250 typische Service-Artikel: Softdrinks, Wasser, Säfte, Bier, Wein, Sekt, Spirituosen, Liköre, Sirups, Cocktailzutaten, Kaffee/Tee, Verbrauchsmaterial und Reinigung.
+- Der Katalog funktioniert offline und enthält rund 900 Einträge: Softdrinks, Wasser, Säfte, Bier, Wein, Sekt, Spirituosen, Liköre, Sirups, Cocktailzutaten, Kaffee/Tee, Verbrauchsmaterial und Reinigung.
+- **Getränke-Datenbank** mit den Hausgetränken:
+  - Die Weine der **Genossenschaftskellerei Heilbronn** (laut Weinpreisliste 2026) in 1,0 l, 0,75 l und 0,25 l, dazu Sekt, Secco, Glühwein und ZERO. Suche z. B. „heilbronn trollinger“.
+  - **Prinz** Obstler und Alte Sorten, **Alde Gott** und **Lichtenauer** Wasser (Spritzig, Medium, Pur) mit 0,75 l im 12er-Kasten.
+  - **Tippner** Pils, Hefeweizen und Kupfer als Fass, **Wernesgrüner** Pils und Alkoholfrei, **Paulaner** Hefe-Weißbier Alkoholfrei.
 - Er enthält **typische Gebinde, aber bewusst keine Preise und keine EAN-Nummern**. Bitte mit dem eigenen Lieferanten abgleichen.
 - Auch beim Sonderwunsch schlägt der Katalog Name und Einheit vor.
 - Das Formular zeigt nur das Nötigste: **Name, Einheit, Wie wird bestellt?, MIN, MAX, Lieferant** (und Anfangsbestand). Kategorie, Lagerort, Preis, Barcodes, Bild und Bemerkungen stehen zugeklappt unter **„Weitere Angaben“**.
 
+## Fassbier in Gläsern zählen
+
+Ein Fass wird **nicht als „1 Fass“ gezählt, sondern in Ausschank-Portionen**.
+- Beim Anlegen wählst du die **Fassgröße** (20, 30 oder 50 l) und die **Glasgröße** (0,2 bis 0,5 l oder Liter). Das Programm rechnet selbst um, z. B. *30 l in Gläsern à 0,4 l = 75 Gläser je Fass*.
+- Bestand, MIN und MAX gelten dann in Gläsern. Nachgekauft wird trotzdem in ganzen Fässern.
+- In „Schnell anlegen“ legt die Auswahl **„Fassbier zählen in …“** die Glasgröße für alle Fässer fest. Das Programm merkt sich die Auswahl.
+- Beim Zählen gibt es **+¼, +½, +¾ und +1 Fass** als Tasten. Darunter steht z. B. „≈ 1,5 Fässer · 45 l“.
+
 ## MIN/MAX von Claude berechnen lassen und per Tabelle einfügen
 
-1. **Artikel → „📋 Tabelle einfügen (MIN/MAX)“** öffnen.
+1. **Artikel → „Tabelle einfügen (MIN/MAX)“** öffnen.
 2. **„Anfrage für Claude kopieren“** antippen, optional nur für einen Lieferanten. Kopiert wird eine fertige Anfrage mit deinen aktuellen Artikeln als Tabelle.
 3. Die Anfrage in Claude einfügen und kurz den Betrieb beschreiben (Öffnungstage, Gäste pro Woche, wie oft eingekauft wird, Verbrauch). Claude antwortet mit einer Tabelle mit MIN, MAX, Bestelleinheit (z. B. Karton à 6) usw.
 4. Die Antwort-Tabelle in das Feld einfügen. Mitkopierter Text vor oder nach der Tabelle stört nicht. Es funktionieren auch Tabellen aus Excel und CSV.
@@ -118,6 +130,10 @@ Spalten werden über ihren Namen erkannt, z. B. *Artikel/Bezeichnung*, *MIN/Mind
 ## Bestelleinheiten (zählen in Flaschen, bestellen in Kartons)
 
 Pro Artikel lassen sich eine **Bestelleinheit** und ihr **Inhalt** hinterlegen, z. B. *Karton à 6 Flaschen*. Gezählt wird weiter in Flaschen. Vorgeschlagen werden aber immer ganze Kartons: *„Nachkaufen: 2 Kartons (= 12 Flaschen)“*. Mit −/+ änderst du die Menge kartonweise oder trägst sie selbst ein. Bon und PDF drucken „2 Kartons“, darunter „= 12 Flaschen“.
+
+Die Verpackung ist nur die Einkaufseinheit. **Der Bestand zählt immer in einzelnen Flaschen.**
+- **Zählen:** Die Taste **„+ 1 Kasten (20)“** zählt einen ganzen Kasten dazu. Unter der Zahl steht z. B. „= 2 Kästen + 7 Flaschen“.
+- **Wareneingang:** Du trägst ein, was geliefert wurde, z. B. **„2 Kästen + 3 Flaschen“**. Gebucht werden 43 Flaschen.
 
 ## Updates – automatisch im Programm
 
@@ -367,7 +383,7 @@ windows/               Update-Datei, Installer-Ergänzungen
 npm install
 npm start                 # Programmfenster öffnen (Electron)
 npm run server            # nur Kern ohne Fenster: http://localhost:8080
-npm test                  # 88 Tests: Artikel schnell anlegen, Handy-Einkauf, Bestellen je Lieferant, Runden, Berechnungen, Lager/MHD/Verbrauch, Bestandsbuchungen, Rechte, Druck (simulierte Drucker), PDF, Sicherung
+npm test                  # 92 Tests: Getränke-Katalog/Fass-Portionen/Gebinde, Artikel schnell anlegen, Handy-Einkauf, Bestellen je Lieferant, Runden, Berechnungen, Lager/MHD/Verbrauch, Bestandsbuchungen, Rechte, Druck (simulierte Drucker), PDF, Sicherung
 npm run build:win         # → dist-app/EK-Service-Setup-<Version>.exe (Installer, unter Windows bauen)
 npm run build:portable    # → dist-app/EK-Service-Programm-<Version>.zip (Programmordner, baubar unter Windows/Linux)
 node scripts/make-icon.js # Programmsymbol assets/icon.ico aus assets/icon.svg neu erzeugen (benötigt Playwright)

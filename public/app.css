@@ -596,3 +596,15 @@ input:focus, select:focus, textarea:focus { background: #fff; }
 .qa-item.dup { opacity: .55; cursor: default; }
 .qa-grid td { padding: 4px 6px; } .qa-grid input { width: 100%; min-width: 0; min-height: 38px; }
 .qa-grid td:nth-child(1) { min-width: 220px; } .qa-grid td:nth-child(4), .qa-grid td:nth-child(5), .qa-grid td:nth-child(6) { width: 70px; }
+/* Fassbier: Fassgröße + Glasgröße */
+.keg-box { flex-basis: 100%; display: grid; gap: 8px; margin-top: 6px; padding: 10px 12px; border: 1px dashed var(--primary); border-radius: 10px; background: var(--primary-bg); }
+.keg-box > div { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.keg-lbl { min-width: 150px; font-size: .85rem; font-weight: 600; color: var(--muted); }
+/* Zählen: Gebinde-Schnelltasten */
+.pack-hint { min-height: 1.4em; text-align: center; font-weight: 600; color: var(--primary); }
+.pack-steps { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; margin: 4px 0 8px; }
+.pack-steps .btn small { font-weight: 500; }
+/* Wareneingang in Gebinden */
+.rcv-pack { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.rcv-pack .input-sm { width: 64px; }
+.rcv-sum { display: block; }

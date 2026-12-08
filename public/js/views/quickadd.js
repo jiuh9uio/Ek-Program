@@ -1,16 +1,19 @@
 // Artikel schnell anlegen: viele auf einmal – aus dem Katalog ankreuzen oder als Liste eintippen/einfügen.
 import { get, post } from '../api.js';
 import { esc, modal, toast, parseNum } from '../ui.js';
-import { CATALOG, describe } from '../catalog.js';
+import { CATALOG, describe, kegSetup, PORTIONS, defaultPortion, rememberPortion } from '../catalog.js';
 import { icon } from '../icons.js';
 
 const norm = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
 const byName = new Map(CATALOG.map((e) => [norm(e.name), e]));
 
 /** Katalogeintrag → Artikeldaten (erste Bestelleinheit vorgewählt). */
+let portion = defaultPortion();
 const fromCatalog = (e) => ({
   name: e.name, manufacturer: e.maker, category: e.category, pack_size: /^\d/.test(e.size) ? e.size : null, unit: e.unit,
   order_unit: e.orders[0] ? e.orders[0].unit : null, units_per_order: e.orders[0] ? e.orders[0].per : 1,
+  // Fass: gezählt wird in Gläsern (Portionen), bestellt im Fass
+  ...(e.keg ? kegSetup(e.keg, portion) : {}),
 });
 
 export async function quickAddDialog({ onDone } = {}) {
@@ -27,6 +30,7 @@ export async function quickAddDialog({ onDone } = {}) {
       <div class="qa-common form-2col form-grid">
         <label class="field"><span>Bereich (Lagerort) für alle</span><select id="qa-loc"><option value="">– später –</option>${locations.filter((l) => l.active).map((l) => `<option value="${l.id}">${esc(l.name)}</option>`).join('')}</select></label>
         <label class="field"><span>Lieferant für alle</span><select id="qa-sup"><option value="">– später –</option>${suppliers.filter((s) => s.active !== 0).map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></label>
+        <label class="field"><span>Fassbier zählen in</span><select id="qa-portion">${PORTIONS.map((p) => `<option value="${p}" ${p === portion ? 'selected' : ''}>${p === 1 ? 'Litern' : `Gläsern à ${String(p).replace('.', ',')} l`}</option>`).join('')}</select></label>
       </div>
       <div id="qa-catalog">
         <div class="qa-filter"><label class="search-box">${icon('search')}<input data-scan-accept id="qa-q" type="search" placeholder="Suchen, z. B. cola, tonic, augustiner …" autocomplete="off"></label>
@@ -63,6 +67,11 @@ export async function quickAddDialog({ onDone } = {}) {
     list.innerHTML = html || '<p class="muted" style="padding:12px">Nichts gefunden – dann unter „Eintippen“ frei anlegen.</p>';
     list.querySelectorAll('[data-i]').forEach((c) => c.addEventListener('change', () => { const i = Number(c.dataset.i); if (c.checked) picked.add(i); else picked.delete(i); count(); }));
   };
+  B.querySelector('#qa-portion').addEventListener('change', (e) => {
+    portion = Number(e.target.value); rememberPortion(portion);
+    // schon ausgefüllte Fass-Zeilen im Tipp-Modus neu berechnen
+    tbody.querySelectorAll('tr').forEach((tr) => { const c = tr.dataset.cat && JSON.parse(tr.dataset.cat); if (c && c.order_unit === 'Fass') { tr.querySelector('.qa-unit').value = ''; tr.querySelector('.qa-ou').value = ''; fill(tr); } });
+  });
   B.querySelector('#qa-q').addEventListener('input', drawCatalog);
   B.querySelector('#qa-cat').addEventListener('change', drawCatalog);
 
@@ -89,6 +98,7 @@ export async function quickAddDialog({ onDone } = {}) {
     if (!e) return;
     const d = fromCatalog(e);
     tr.dataset.cat = JSON.stringify(d);
+    if (d.order_unit === 'Fass') { tr.querySelector('.qa-unit').value = d.unit; tr.querySelector('.qa-ou').value = 'Fass'; tr.querySelector('.qa-per').value = String(d.units_per_order).replace('.', ','); }
     if (!tr.querySelector('.qa-unit').value) tr.querySelector('.qa-unit').value = d.unit || '';
     if (!tr.querySelector('.qa-ou').value && d.order_unit) { tr.querySelector('.qa-ou').value = d.order_unit; tr.querySelector('.qa-per').value = d.units_per_order; }
   };
@@ -136,6 +146,7 @@ export async function quickAddDialog({ onDone } = {}) {
     return {
       ...(cat.name && norm(cat.name) === norm(name) ? cat : {}), name,
       unit: tr.querySelector('.qa-unit').value.trim() || cat.unit || 'Stück',
+      unit_plural: cat.unit_plural && tr.querySelector('.qa-unit').value.trim() === cat.unit ? cat.unit_plural : undefined,
       order_unit: ou && per > 1 ? ou : null, units_per_order: ou && per > 1 ? per : 1,
       min_stock: mi === '' ? 0 : parseNum(mi), max_stock: ma === '' ? 0 : parseNum(ma),
     };

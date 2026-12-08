@@ -1,4 +1,5 @@
 // Einkaufslisten: Übersicht, Detail, Statusworkflow, Wareneingang, Druck & PDF, Historie.
+import { hasPack, packText } from '../packs.js';
 import { get, post, put, del } from '../api.js';
 import { orderText, esc, fmtQty, fmtEur, fmtDateTime, unitFor, parseNum, listBadge, LIST_STATUS, toast, modal, confirmDialog, promptDialog, debounce, matches, options, emptyState, download } from '../ui.js';
 import { pushScanHandler } from '../scanner.js';
@@ -344,8 +345,8 @@ async function renderDetail(el, { can, setTitle, setActions }, id) {
         <div class="btn-row"><button class="btn btn-sm" id="all-open">Alle offenen Mengen übernehmen</button><button class="btn btn-sm" id="all-zero">Alle auf 0</button></div>
         <div class="table-wrap"><table class="table"><thead><tr><th>Artikel</th><th class="num">Bestellt</th><th class="num">Bisher geliefert</th><th class="num">Jetzt geliefert</th><th class="num">EK netto tatsächlich</th>${mhdOn ? '<th title="Mindesthaltbarkeitsdatum – optional">MHD (optional)</th>' : ''}${can('prices.manage') ? '<th>Preis übernehmen</th>' : ''}</tr></thead>
         <tbody>${open.map((i) => `<tr data-item="${i.id}" data-open="${i.open_qty}"><td><strong>${esc(i.article_name)}</strong><br><small class="muted">${esc(i.supplier_name || '')}</small></td>
-          <td class="num">${fmtQty(i.qty)} ${esc(unitFor(i.qty, i.unit_name, i.unit_plural))}</td><td class="num">${fmtQty(i.qty_received)}</td>
-          <td class="num"><input class="input-sm num" data-r="qty" inputmode="decimal" value="${i.open_qty > 0 ? fmtQty(i.open_qty) : '0'}"></td>
+          <td class="num">${fmtQty(i.qty)} ${esc(unitFor(i.qty, i.unit_name, i.unit_plural))}${packText(i.qty, i) ? `<br><small class="muted">${esc(packText(i.qty, i))}</small>` : ''}</td><td class="num">${fmtQty(i.qty_received)}</td>
+          <td class="num">${hasPack(i) ? `<div class="rcv-pack"><input class="input-sm num" data-r="pk" inputmode="decimal" aria-label="${esc(i.order_unit_plural || i.order_unit_name)}"><span>${esc(i.order_unit_plural || i.order_unit_name)}</span>${i.order_unit_name === 'Fass' ? '' : `<span>+</span><input class="input-sm num" data-r="loose" inputmode="decimal" aria-label="einzeln"><span>${esc(i.unit_plural || i.unit_name)}</span>`}</div><small class="muted rcv-sum"></small><input type="hidden" data-r="qty">` : '<input class="input-sm num" data-r="qty" inputmode="decimal">'}</td>
           <td class="num"><input class="input-sm num" data-r="price" inputmode="decimal" value="${Number(i.unit_price_actual ?? i.unit_price_est).toFixed(2).replace('.', ',')}"></td>
           ${mhdOn ? `<td>${i.article_id ? '<input class="input-sm mhd-in" data-r="mhd" type="date">' : ''}</td>` : ''}
           ${can('prices.manage') ? '<td class="center"><input type="checkbox" data-r="upd"></td>' : ''}</tr>`).join('')}</tbody></table></div>
@@ -373,8 +374,28 @@ async function renderDetail(el, { can, setTitle, setActions }, id) {
         },
       }],
     });
-    m.body.querySelector('#all-open').addEventListener('click', () => m.body.querySelectorAll('tr[data-item]').forEach((tr) => { tr.querySelector('[data-r="qty"]').value = fmtQty(Math.max(0, Number(tr.dataset.open))); }));
-    m.body.querySelector('#all-zero').addEventListener('click', () => m.body.querySelectorAll('[data-r="qty"]').forEach((i) => { i.value = '0'; }));
+    // Gebinde: eingegeben wird in Kästen/Fässern (+ einzelne), gebucht immer in der Zähleinheit
+    const itemOf = (tr) => list.items.find((i) => i.id === Number(tr.dataset.item));
+    const setRow = (tr, q) => {
+      const it = itemOf(tr); const qi = tr.querySelector('[data-r="qty"]');
+      if (!hasPack(it)) { qi.value = fmtQty(q); return; }
+      const upo = Number(it.units_per_order); const keg = !tr.querySelector('[data-r="loose"]');
+      const pk = keg ? Math.round((q / upo) * 1000) / 1000 : Math.trunc(q / upo + (q >= 0 ? 1e-9 : -1e-9));
+      tr.querySelector('[data-r="pk"]').value = fmtQty(pk);
+      if (!keg) tr.querySelector('[data-r="loose"]').value = fmtQty(Math.round((q - pk * upo) * 1000) / 1000);
+      syncRow(tr);
+    };
+    const syncRow = (tr) => {
+      const it = itemOf(tr); if (!hasPack(it)) return;
+      const pk = parseNum(tr.querySelector('[data-r="pk"]').value) || 0;
+      const lo = tr.querySelector('[data-r="loose"]') ? parseNum(tr.querySelector('[data-r="loose"]').value) || 0 : 0;
+      const q = Math.round((pk * Number(it.units_per_order) + lo) * 1000) / 1000;
+      tr.querySelector('[data-r="qty"]').value = Number.isNaN(q) ? 'x' : fmtQty(q);
+      tr.querySelector('.rcv-sum').textContent = Number.isNaN(q) ? '' : `= ${fmtQty(q)} ${unitFor(q, it.unit_name, it.unit_plural)}`;
+    };
+    m.body.querySelectorAll('tr[data-item]').forEach((tr) => { setRow(tr, Math.max(0, Number(tr.dataset.open))); tr.addEventListener('input', () => syncRow(tr)); });
+    m.body.querySelector('#all-open').addEventListener('click', () => m.body.querySelectorAll('tr[data-item]').forEach((tr) => setRow(tr, Math.max(0, Number(tr.dataset.open)))));
+    m.body.querySelector('#all-zero').addEventListener('click', () => m.body.querySelectorAll('tr[data-item]').forEach((tr) => setRow(tr, 0)));
   }
 
   function closeDialog() {

@@ -10,7 +10,7 @@ const DEFAULT_CATEGORIES = [
 const DEFAULT_UNITS = [
   ['Flasche', 'Flaschen'], ['Kasten', 'Kästen'], ['Karton', 'Kartons'], ['Stück', 'Stück'],
   ['Liter', 'Liter'], ['Packung', 'Packungen'], ['Dose', 'Dosen'], ['Fass', 'Fässer'],
-  ['Kanister', 'Kanister'], ['Rolle', 'Rollen'], ['Beutel', 'Beutel'], ['Kilogramm', 'Kilogramm'],
+  ['Kanister', 'Kanister'], ['Rolle', 'Rollen'], ['Beutel', 'Beutel'], ['Kilogramm', 'Kilogramm'], ['Tray', 'Trays'], ['Box', 'Boxen'],
 ];
 
 const DEFAULT_LOCATIONS = ['Getränkelager', 'Bar', 'Weinkeller', 'Kühlhaus', 'Servicestation', 'Putzraum'];

@@ -46,3 +46,16 @@ test('mehrere Artikel auf einmal, mit Gebinde, Bereich und MIN/MAX', async () =>
   assert.equal(bad.status, 422);
   assert.match(bad.data.error, /Zeile 1/);
 });
+
+test('Fassbier: Zähleinheit „Glas 0,4 l“ mit Mehrzahl, bestellt im Fass', async () => {
+  const r = await call('POST', '/api/articles/quick', { items: [
+    { name: 'Tippner Pils Fass 30 l', category: 'Bier', unit: 'Glas 0,4 l', unit_plural: 'Gläser 0,4 l', order_unit: 'Fass', units_per_order: 75 },
+    { name: 'Tippner Kupfer Fass 50 l', category: 'Bier', unit: 'Glas 0,3 l', order_unit: 'Fass', units_per_order: 166.667 },
+  ] });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  const a = db.get("SELECT u.name, u.plural, ou.name AS ou, a.units_per_order FROM articles a JOIN units u ON u.id = a.unit_id JOIN units ou ON ou.id = a.order_unit_id WHERE a.name = 'Tippner Pils Fass 30 l'");
+  assert.deepEqual([a.name, a.plural, a.ou, a.units_per_order], ['Glas 0,4 l', 'Gläser 0,4 l', 'Fass', 75]);
+  // ohne mitgegebene Mehrzahl wird sie abgeleitet
+  assert.equal(db.get("SELECT plural FROM units WHERE name = 'Glas 0,3 l'").plural, 'Gläser 0,3 l');
+  assert.equal(db.get("SELECT plural FROM units WHERE name = 'Fass'").plural, 'Fässer');
+});

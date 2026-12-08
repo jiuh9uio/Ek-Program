@@ -1,4 +1,5 @@
 // Geführte Bestandszählung (Inventur): Artikel für Artikel zählen → Nachkaufmenge automatisch auf die Einkaufsliste.
+import { packText, packSteps } from '../packs.js';
 import { get, post } from '../api.js';
 import { esc, fmtQty, fmtEur, fmtDateTime, unitFor, parseNum, toast, confirmDialog, emptyState, download, orderText } from '../ui.js';
 import { navigate } from '../app.js';
@@ -138,6 +139,8 @@ async function renderSession(el, { can, setTitle, setActions }, id) {
         <input id="cnt" value="${esc(entry)}" placeholder="?" autocomplete="off" ${coarse ? 'inputmode="none"' : 'inputmode="decimal"'} ${ro ? 'disabled' : ''}>
         <button data-k="plus" ${ro ? 'disabled' : ''} aria-label="plus">+</button>
       </div>
+      <div class="pack-hint" id="pack-hint">${esc(packText(parseNum(entry), i))}</div>
+      ${ro || !packSteps(i).length ? '' : `<div class="pack-steps"><span class="muted">dazu:</span>${packSteps(i).map(([t, n]) => `<button class="btn" data-pack="${n}">+ ${esc(t)} <small class="muted">(${fmtQty(n)})</small></button>`).join('')}</div>`}
       ${ro ? '' : `<div class="keypad">${['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', 'back'].map((k) => `<button data-k="${k}"${k === 'back' ? ' aria-label="Löschen"' : ''}>${k === 'back' ? icon('backspace', { size: 24 }) : k}</button>`).join('')}</div>
       <div class="btn-row center-row"><button class="btn" data-k="zero">Nichts mehr da (0)</button>${i.expected_qty !== null ? `<button class="btn" data-k="same">Unverändert (${fmtQty(i.expected_qty)})</button>` : ''}${i.max_stock > 0 ? `<button class="btn" data-k="full">Voll (${fmtQty(i.max_stock)})</button>` : ''}</div>`}
       </div><div class="count-side">
@@ -148,7 +151,7 @@ async function renderSession(el, { can, setTitle, setActions }, id) {
           ${can('list.create') && !ro ? `<div class="stepper stepper-order"><span class="stepper-label">Menge</span><button data-k="o-">−</button><input id="ord" inputmode="decimal" value="${order ? fmtQty(ot.n) : ''}" placeholder="0"><button data-k="o+">+</button><span class="stepper-unit">${esc(ot.unit(ot.n || 2))}</span></div>` : ''}`}
       </div>
       ${ro ? '' : `<div class="count-nav">
-        <button class="btn btn-lg" data-k="back">← Zurück</button>
+        <button class="btn btn-lg" data-k="prev">← Zurück</button>
         <button class="btn btn-lg" data-k="skip">Überspringen</button>
         <button class="btn btn-primary btn-lg grow" data-k="next" ${valid ? '' : 'disabled'}>Speichern &amp; weiter →</button>
       </div>`}
@@ -207,6 +210,7 @@ async function renderSession(el, { can, setTitle, setActions }, id) {
     const tmp = document.createElement('div');
     tmp.innerHTML = itemCard(cur);
     el.querySelector('.count-result').replaceWith(tmp.querySelector('.count-result'));
+    const ph = el.querySelector('#pack-hint'); if (ph) ph.textContent = packText(parseNum(entry), cur);
     const next = el.querySelector('[data-k="next"]');
     const v = parseNum(entry);
     if (next) next.disabled = !(v !== null && !Number.isNaN(v) && v >= 0);
@@ -341,6 +345,13 @@ async function renderSession(el, { can, setTitle, setActions }, id) {
     }
     bindResult();
     el.querySelector('.count-card')?.addEventListener('click', (e) => {
+      const pb = e.target.closest('[data-pack]');
+      if (pb) {
+        const c0 = parseNum(entry);
+        entry = fmtQty((Number.isNaN(c0) || c0 === null ? 0 : c0) + Number(pb.dataset.pack)); orderOverride = null;
+        if (inp) inp.value = entry;
+        refreshResult(); return;
+      }
       const b = e.target.closest('[data-k]');
       if (!b) return;
       const k = b.dataset.k;
@@ -364,7 +375,7 @@ async function renderSession(el, { can, setTitle, setActions }, id) {
         refreshResult();
         if (cur.state === 'counted' && parseNum(entry) === cur.counted_qty) save({ order_qty: orderOverride }, false);
       } else if (k === 'skip') save({ skip: true }, true);
-      else if (k === 'back') {
+      else if (k === 'prev') {
         const i = c.items.indexOf(cur);
         if (i > 0) select(c.items[i - 1]);
       } else if (k === 'next') {

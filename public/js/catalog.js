@@ -3,6 +3,8 @@
 //
 // Format: [Name, Hersteller, Kategorie, [[Größe, Einheit, [[Bestelleinheit, Inhalt], …]], …]]
 
+import { DRINKS } from './catalog-drinks.js';
+
 const B05 = ['0,5 l', 'Flasche', [['Kasten', 20]]];
 const B033 = ['0,33 l', 'Flasche', [['Kasten', 24]]];
 const F30 = ['30 l', 'Fass', []];
@@ -211,12 +213,38 @@ const RAW = [
 
 const norm = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ß/g, 'ss').replace(/[’'´`]/g, "'");
 
-/** Alle Einträge als flache Liste (eine Zeile je Größe). */
-export const CATALOG = RAW.flatMap(([name, maker, category, variants]) => variants.map(([size, unit, orders]) => ({
-  name: /^(\d|Glas$|Packung$|Karton$|Stück$|Rolle$|1 Bund)/.test(size) && !/^\d/.test(size) ? name : `${name} ${size}`,
+/** Alle Einträge als flache Liste (eine Zeile je Größe); doppelte Namen nur einmal. */
+const seen = new Set();
+export const CATALOG = [...RAW, ...DRINKS].flatMap(([name, maker, category, variants]) => variants.map(([size, unit, orders]) => ({
+  name: unit === 'Fass' ? `${name} Fass ${size}` : /^(\d|Glas$|Packung$|Karton$|Stück$|Rolle$|1 Bund)/.test(size) && !/^\d/.test(size) ? name : `${name} ${size}`,
   base: name, maker, category, size, unit,
+  keg: unit === 'Fass' ? kegLiters(size) : null,
   orders: orders.map(([u, n]) => ({ unit: u, per: n })),
-})));
+}))).filter((e) => { const k = e.name.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
+
+// ---------------- Fässer in Ausschank-Portionen ----------------
+function kegLiters(size) { const m = /([\d,]+)\s*l/.exec(size); return m ? Number(m[1].replace(',', '.')) : null; }
+/** Übliche Ausschankgrößen (Liter). */
+export const PORTIONS = [0.2, 0.25, 0.3, 0.4, 0.5, 1];
+const fmtL = (n) => String(n).replace('.', ',');
+/** Name der Zähleinheit für eine Portion: „Glas 0,5 l“ / Mehrzahl „Gläser 0,5 l“; 1 l = „Liter“. */
+export function portionUnit(p) {
+  return Number(p) === 1 ? { name: 'Liter', plural: 'Liter' } : { name: `Glas ${fmtL(p)} l`, plural: `Gläser ${fmtL(p)} l` };
+}
+/** Portionsgröße aus einem Einheitennamen lesen („Glas 0,4 l“ → 0,4; „Liter“ → 1), sonst null. */
+export function portionOf(unitName) {
+  if (/^liter$/i.test(String(unitName || '').trim())) return 1;
+  const m = /^(?:glas|gläser|portion|portionen)\s+([\d,]+)\s*l$/i.exec(String(unitName || '').trim());
+  return m ? Number(m[1].replace(',', '.')) : null;
+}
+/** Fass-Eintrag → gezählt wird in Portionen, bestellt im Fass (z. B. 30 l, 0,5 l → 60 je Fass). */
+export function kegSetup(liters, portion = 0.5) {
+  const u = portionUnit(portion);
+  return { unit: u.name, unit_plural: u.plural, order_unit: 'Fass', units_per_order: Math.round((liters / portion) * 1000) / 1000 };
+}
+/** Bevorzugte Portionsgröße für Fassbier (auf diesem Gerät gemerkt). */
+export function defaultPortion() { try { return Number(localStorage.getItem('ek.portion')) || 0.5; } catch { return 0.5; } }
+export function rememberPortion(p) { try { localStorage.setItem('ek.portion', String(p)); } catch { /* egal */ } }
 
 /** Suche: alle Wörter müssen vorkommen; Treffer am Wortanfang zuerst. */
 export function searchCatalog(q, limit = 8) {
@@ -237,6 +265,7 @@ export function searchCatalog(q, limit = 8) {
 
 /** Text wie „Flasche · Kasten à 24“ */
 export function describe(e) {
+  if (e.keg) return `Fass ${fmtL(e.keg)} l · gezählt in Gläsern`;
   return [e.unit, ...e.orders.map((o) => `${o.unit} à ${o.per}`)].join(' · ');
 }
 
