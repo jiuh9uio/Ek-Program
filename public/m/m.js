@@ -28,6 +28,7 @@ const P = {
   trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',
   logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
   flash: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+  lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   camera: '<path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="4"/>',
 };
 const icon = (n, cls = '') => `<svg class="ico ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
@@ -171,6 +172,37 @@ function handle(e) {
 }
 
 // ---------------------------------------------------------------- Startseite
+// ---------------------------------------------------------------- Warnung „nicht privat“ dauerhaft abschalten
+const isIOS = () => /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function caDone() { try { return localStorage.getItem('ek.caDone') === '1'; } catch { return false; } }
+function caHint() {
+  return caDone() ? '' : `<button class="ca-hint" id="ca">${icon('lock')}<span><b>Warnung „nicht privat“ abschalten</b><small>Einmal einrichten, dann vertraut das Handy dem PC dauerhaft.</small></span></button>`;
+}
+function bindCaHint() { const b = document.getElementById('ca'); if (b) b.onclick = caSheet; }
+function caSheet() {
+  const ios = isIOS();
+  const steps = ios ? [
+    'Unten auf <b>Profil laden</b> tippen und „Zulassen“ wählen.',
+    'Einstellungen öffnen → oben <b>Profil geladen</b> → <b>Installieren</b> (Code eingeben, zweimal „Installieren“).',
+    'Einstellungen → Allgemein → Info → ganz unten <b>Zertifikatsvertrauenseinstellungen</b> → bei „EK-Service Zertifizierungsstelle“ den Schalter <b>einschalten</b>.',
+    'Safari ganz schließen und den QR-Code neu scannen – die Warnung ist weg.',
+  ] : [
+    'Unten auf <b>Zertifikat laden</b> tippen.',
+    'Einstellungen → Sicherheit (bzw. „Sicherheit und Datenschutz“) → Weitere Einstellungen → <b>Verschlüsselung und Anmeldedaten</b> → <b>Zertifikat installieren</b> → <b>CA-Zertifikat</b> → „Trotzdem installieren“ → die Datei „EK-Service-Zertifikat“ wählen.',
+    'Browser schließen und den QR-Code neu scannen – die Warnung ist weg.',
+  ];
+  $sheet.innerHTML = `<div class="sheet-bg" id="bg"><div class="sheet" role="dialog" aria-modal="true"><div class="grip"></div>
+    <h3>Warnung dauerhaft abschalten</h3>
+    <p class="muted">Der PC verschlüsselt die Verbindung mit einem eigenen Zertifikat. Das Handy kennt es noch nicht und warnt deshalb. Einmal installiert, vertraut das Handy dem PC – auch wenn sich seine WLAN-Adresse ändert.</p>
+    <ol class="ca-steps">${steps.map((t) => `<li>${t}</li>`).join('')}</ol>
+    <a class="btn btn-primary btn-big" href="/api/mobile/${ios ? 'ca.mobileconfig' : 'ca.crt'}" download>${icon('lock')}${ios ? 'Profil laden' : 'Zertifikat laden'}</a>
+    <div class="row-2"><button class="btn" id="ca-done">Erledigt</button><button class="btn" id="ca-close">Später</button></div>
+  </div></div>`;
+  document.getElementById('bg').onclick = (e) => { if (e.target.id === 'bg') closeSheet(); };
+  document.getElementById('ca-close').onclick = closeSheet;
+  document.getElementById('ca-done').onclick = () => { try { localStorage.setItem('ek.caDone', '1'); } catch { /* egal */ } closeSheet(); document.getElementById('ca')?.remove(); };
+}
+
 async function home() {
   const n = cart.count();
   $app.innerHTML = `<header class="top"><h1>Hallo ${esc(S.me.display_name)}<span class="sub">${esc(S.company || 'EK-Service')}</span></h1>
@@ -178,7 +210,9 @@ async function home() {
     <div class="wrap">
       <button class="scan-cta" id="go">${icon('cart')}${n ? 'Einkauf fortsetzen' : 'Einkauf starten'}<small>${n ? `${n} Artikel im Warenkorb` : 'Artikel scannen, Menge eingeben, abschicken'}</small></button>
       <div id="recent"></div>
+      ${caHint()}
     </div>`;
+  bindCaHint();
   document.getElementById('go').onclick = () => { shop(); if (liveOk()) scan(); };
   document.getElementById('out').onclick = logout;
   try {
@@ -207,9 +241,11 @@ function shop() {
           <span class="qty">${esc(qtyText(a, a.qty))}</span>
           <button class="icon-btn" data-del aria-label="Entfernen">${icon('x')}</button></div>`).join('')
     : '<div class="empty">Noch leer. Ersten Artikel scannen.</div>'}</div>
+      ${caHint()}
     </div>
     <div class="bar">${L ? `<button class="btn btn-primary btn-big" id="finish">${icon('check')}Fertig – am PC weiter${items.length ? ` · ${items.length} Artikel` : ''}</button>`
     : `<button class="btn btn-primary btn-big" id="confirm" ${items.length ? '' : 'disabled'}>${icon('check')}Bestätigen${items.length ? ` · ${items.length} Artikel` : ''}</button>`}</div>`;
+  bindCaHint();
   if (L) document.getElementById('finish').onclick = finishLinked;
   else { document.getElementById('back').onclick = home; document.getElementById('confirm').onclick = confirmView; }
   document.getElementById('scan').onclick = scan;

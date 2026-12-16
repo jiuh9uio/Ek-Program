@@ -50,14 +50,27 @@ function lanAddresses() {
   return out.sort((x, y) => (y.wifi - x.wifi) || (y.priv - x.priv));
 }
 
-/** Zertifikat einmal erzeugen und in der Datenbank behalten (bleibt gleich → Handy merkt sich die Freigabe). */
+/**
+ * Zertifikate: eine eigene Zertifizierungsstelle (bleibt immer gleich – einmal aufs Handy installieren,
+ * dann keine Warnung mehr) und ein davon unterschriebenes Server-Zertifikat. Das Server-Zertifikat wird
+ * neu ausgestellt, wenn sich die WLAN-Adresse ändert oder es bald abläuft.
+ */
+function ca(db) {
+  let c = db.getSetting('mobile_ca', null);
+  if (!c || !c.key || !c.cert) { c = require('./tlscert').makeCA(); db.setSetting('mobile_ca', c); }
+  return c;
+}
 function tls(db) {
-  let t = db.getSetting('mobile_tls', null);
-  if (!t || !t.key || !t.cert) {
-    t = require('./tlscert').selfSigned({ cn: 'EK-Service', ips: lanAddresses().map((a) => a.address) });
-    db.setSetting('mobile_tls', t);
+  const c = ca(db);
+  const ips = lanAddresses().map((a) => a.address);
+  let l = db.getSetting('mobile_leaf', null);
+  const soon = Date.now() + 30 * 86400e3;
+  const fresh = l && l.key && l.cert && l.ca === c.cert && new Date(l.until).getTime() > soon && ips.every((ip) => (l.ips || []).includes(ip));
+  if (!fresh) {
+    l = { ...require('./tlscert').makeLeaf(c, { cn: 'EK-Service', ips }), ca: c.cert };
+    db.setSetting('mobile_leaf', l);
   }
-  return t;
+  return { key: l.key, cert: l.cert + c.cert };
 }
 
 const ALLOWED = (p) => p === '/m' || p.startsWith('/m/') || p.startsWith('/api/mobile/') || p === '/icon.svg' || p === '/favicon.ico';
@@ -117,4 +130,4 @@ function createControl({ db, server, config, log = console }) {
   return { apply, stop, status, ensure, bases };
 }
 
-module.exports = { tls, settings, newKey, keyOk, lanAddresses, createControl, DEFAULT_PORT };
+module.exports = { tls, ca, settings, newKey, keyOk, lanAddresses, createControl, DEFAULT_PORT };

@@ -223,6 +223,15 @@ Gut zu wissen:
 - Dafür muss der Mitarbeiter-Handyzugang unten nicht eingeschaltet sein.
 - Beim ersten Mal warnt das Handy wegen des eigenen Zertifikats, siehe unten.
 
+## Warnung „Diese Verbindung ist nicht privat“ abschalten
+
+Das Handy verbindet sich verschlüsselt mit dem PC. Weil der PC sein Zertifikat selbst ausstellt, warnt der Browser beim ersten Mal. Für den Moment reicht *„diese Website besuchen“*. Dauerhaft weg bekommst du die Warnung so: Auf dem Handy erscheint unten der Knopf **„Warnung ‚nicht privat‘ abschalten“**. Er führt Schritt für Schritt durch die Einrichtung.
+
+- **iPhone/iPad:** *Profil laden* → Einstellungen → *Profil geladen* → *Installieren*. Danach Einstellungen → Allgemein → Info → *Zertifikatsvertrauenseinstellungen* → „EK-Service Zertifizierungsstelle“ einschalten.
+- **Android:** *Zertifikat laden* → Einstellungen → Sicherheit → Verschlüsselung und Anmeldedaten → *Zertifikat installieren* → *CA-Zertifikat*.
+
+Das musst du nur einmal pro Handy machen. EK-Service hat eine eigene, gleichbleibende Zertifizierungsstelle. Das Server-Zertifikat stellt das Programm selbst neu aus, wenn sich die WLAN-Adresse des PCs ändert oder es abläuft, und das Handy vertraut ihm trotzdem weiter.
+
 ## Einkauf per Handy (Mitarbeiter scannen mit dem eigenen Handy)
 
 Mitarbeiter brauchen keine App und kein Passwort – nur das Handy im **selben WLAN** wie der PC.
@@ -433,7 +442,7 @@ windows/               Update-Datei, Installer-Ergänzungen
 npm install
 npm start                 # Programmfenster öffnen (Electron)
 npm run server            # nur Kern ohne Fenster: http://localhost:8080
-npm test                  # 100 Tests: Abgleich zwischen zwei Geräten, WLAN per https, Artikel zurücksetzen, Sammeländerung/Bestellart, Gebinde-Aufteilung, Handy mit PC-Liste koppeln, Getränke-Katalog/Fass-Portionen/Gebinde, Artikel schnell anlegen, Handy-Einkauf, Bestellen je Lieferant, Runden, Berechnungen, Lager/MHD/Verbrauch, Bestandsbuchungen, Rechte, Druck (simulierte Drucker), PDF, Sicherung
+npm test                  # 103 Tests: Zertifikate fürs Handy, Abgleich zwischen zwei Geräten, WLAN per https, Artikel zurücksetzen, Sammeländerung/Bestellart, Gebinde-Aufteilung, Handy mit PC-Liste koppeln, Getränke-Katalog/Fass-Portionen/Gebinde, Artikel schnell anlegen, Handy-Einkauf, Bestellen je Lieferant, Runden, Berechnungen, Lager/MHD/Verbrauch, Bestandsbuchungen, Rechte, Druck (simulierte Drucker), PDF, Sicherung
 npm run build:win         # → dist-app/EK-Service-Setup-<Version>.exe (Installer, unter Windows bauen)
 npm run build:portable    # → dist-app/EK-Service-Programm-<Version>.zip (Programmordner, baubar unter Windows/Linux)
 node scripts/make-icon.js # Programmsymbol assets/icon.ico aus assets/icon.svg neu erzeugen (benötigt Playwright)

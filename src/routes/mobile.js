@@ -1,6 +1,6 @@
 'use strict';
 /** Handy-Zugang: Einrichtung (Einstellungen) und die Schnittstelle der Handy-Seite /m/. */
-const { HttpError, unprocessable, notFound, forbidden } = require('../http/core');
+const { HttpError, unprocessable, notFound, forbidden, RawResponse } = require('../http/core');
 const v = require('../http/validate');
 const A = require('../auth');
 const { audit } = require('../services/audit');
@@ -61,6 +61,13 @@ module.exports = function register(router, { runtime = {} } = {}) {
   });
 
   // ---------------- Handy-Seite ----------------
+  // Zertifizierungsstelle zum Installieren auf dem Handy (öffentlich – enthält keinen geheimen Schlüssel)
+  router.get('/api/mobile/ca.mobileconfig', { auth: false }, ({ db }) => new RawResponse(
+    Buffer.from(require('../services/tlscert').mobileconfig(MO.ca(db).cert, { name: db.getSetting('company_name', '') || 'EK-Service' })),
+    'application/x-apple-aspen-config', 'EK-Service.mobileconfig'));
+  router.get('/api/mobile/ca.crt', { auth: false }, ({ db }) => new RawResponse(
+    new (require('node:crypto').X509Certificate)(MO.ca(db).cert).raw, 'application/x-x509-ca-cert', 'EK-Service-Zertifikat.crt'));
+
   router.get('/api/mobile/info', { auth: false }, ({ db, query }) => {
     if (!MO.keyOk(db, query.k)) throw new HttpError(403, 'Dieser Zugang ist nicht (mehr) gültig. Bitte den QR-Code neu scannen.');
     const s = MO.settings(db);
