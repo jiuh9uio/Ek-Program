@@ -126,6 +126,8 @@ module.exports = function register(router, { config, log }) {
     version: require('../version').VERSION,
     lan_urls: config.lanHttpsPort ? lanUrls(config.lanHttpsPort, 'https') : config.host === '127.0.0.1' ? [] : lanUrls(config.port),
     lan_mode: config.lanHttpsPort ? 'https' : config.host === '127.0.0.1' ? 'off' : 'http',
+    lan_ips: require('../services/mobile').lanAddresses().map((a) => a.address),
+    lan_port: config.lanHttpsPort || (config.host === '127.0.0.1' ? 8080 : config.port),
     desktop_app: !!process.versions.electron,
   }));
 

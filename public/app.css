@@ -667,3 +667,9 @@ input:focus, select:focus, textarea:focus { background: #fff; }
 .sync-v.ok { background: #e8f6ec; color: #17603a; }
 .sync-v.warn { background: #fdecec; color: #8f1d1d; }
 .sync-btns { margin-top: 10px; }
+
+/* Windows-Firewall */
+.fw-box { margin: 10px 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
+.fw-line { display: flex; flex-wrap: wrap; gap: 6px; }
+.fw-box p { margin: 8px 0; }
+.fw-warn { color: #8f1d1d; }

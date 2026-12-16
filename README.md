@@ -160,6 +160,8 @@ Wenn EK-Service auf zwei Rechnern läuft (z. B. Dell im Lager und PC im Büro), 
 2. **Anderes Gerät:** Adresse und Code eintragen, dann *Speichern und verbinden*. Die Tabelle zeigt beide Stände nebeneinander: zuletzt geändert, Änderungen seit dem letzten Abgleich, Artikel, Listen. Darunter steht ein Tipp, welche Richtung passt.
 3. **Von dort holen** ersetzt den Stand auf diesem Gerät. **Dorthin schieben** ersetzt den Stand auf dem anderen.
 
+**Wenn „Das andere Gerät antwortet nicht“ erscheint:** Auf dem angesprochenen Gerät unter *Zugriff & System* auf **Firewall freigeben** drücken. Windows fragt dabei nach Administrator-Rechten. Wurde die Firewall-Abfrage beim ersten Start weggeklickt, sperrt Windows das Programm sonst still. Steht das WLAN dort als „Öffentlich“, muss es in den Windows-Einstellungen auf „Privat“ umgestellt werden.
+
 Übertragen wird immer der **komplette** Datenstand, also Artikel, Listen, Bestände und Benutzer. Ein Zusammenführen einzelner Änderungen gibt es nicht. Wer auf beiden Geräten gleichzeitig ändert, wird gewarnt, weil die Seite, die überschrieben wird, ihre Änderungen verliert. Vor jedem Überschreiben legt das Programm auf der betroffenen Seite automatisch eine Sicherung an. Gerätename, Abgleich-Einstellungen, Handy-Zugang und Zertifikat bleiben auf jedem Gerät erhalten, ebenso die Anmeldungen. Beide Geräte sollten dieselbe EK-Service-Version haben; ist das andere neuer, bittet das Programm zuerst um ein Update. Die Verbindung läuft verschlüsselt. Das Zertifikat des anderen Geräts wird beim ersten Kontakt gemerkt, ein anderes wird später abgelehnt.
 
 ## Updates – automatisch im Programm

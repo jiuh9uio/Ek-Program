@@ -3,11 +3,11 @@ import { get, put, post } from '../api.js';
 import { esc, fmtDateTime, toast, confirmDialog } from '../ui.js';
 import { icon } from '../icons.js';
 
-export async function mountSync(card, { lanUrls = [], lanMode = 'off' } = {}) {
+export async function mountSync(card, { lanUrls = [], lanMode = 'off', lanIps = [], lanPort = 8080 } = {}) {
   let st = await get('/api/sync');
   let cmp = null; let cmpErr = '';
 
-  const here = lanUrls.map((u) => u.replace(/^https?:\/\//, ''));
+  const here = lanUrls.length ? lanUrls.map((u) => u.replace(/^https?:\/\//, '')) : lanIps.map((ip) => `${ip}:${lanPort}`);
   const when = (t) => (t ? fmtDateTime(t) : '–');
 
   function verdict() {
@@ -38,7 +38,7 @@ export async function mountSync(card, { lanUrls = [], lanMode = 'off' } = {}) {
               <div><small class="muted">Adresse</small><code>${here.length ? here.map(esc).join('<br>') : '–'}</code></div>
               <div><small class="muted">Abgleich-Code</small><code id="sy-key">${esc(st.key)}</code></div>
             </div>
-            ${lanMode === 'off' ? '<p class="hint small">Damit das andere Gerät dieses hier erreicht, oben bei „Zugriff aus dem WLAN“ <b>WLAN (https)</b> einschalten.</p>' : ''}
+            ${lanMode === 'off' ? '<p class="hint small">Diese Adresse funktioniert erst, wenn oben bei „Zugriff aus dem WLAN“ <b>WLAN (https)</b> eingeschaltet ist. Nur das Gerät, das <b>angesprochen</b> wird, braucht das – wer holt oder schiebt, nicht.</p>' : ''}
             <button class="btn btn-sm" id="sy-newkey">Neuen Code erzeugen</button>` : ''}
         </div>
         <div>

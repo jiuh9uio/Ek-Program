@@ -234,6 +234,32 @@ function createWindow() {
 
 // Kleine Brücke zur Oberfläche (Datenordner öffnen, Update-Datei starten)
 ipcMain.handle('ek:openDataFolder', () => shell.openPath(dataDir()));
+// Windows-Firewall: Status prüfen und (mit Admin-Abfrage) Freigabe für EK-Service einrichten.
+// Hat jemand die Firewall-Abfrage beim ersten Start weggeklickt, legt Windows still eine Sperre an –
+// deshalb werden vorher alle Regeln für dieses Programm entfernt und eine saubere Freigabe angelegt.
+function run(cmd, args) {
+  return new Promise((resolve) => {
+    require('node:child_process').execFile(cmd, args, { windowsHide: true, timeout: 60000 }, (err, stdout) => resolve({ ok: !err, out: String(stdout || '') }));
+  });
+}
+ipcMain.handle('ek:firewall', async (_e, action) => {
+  if (process.platform !== 'win32') return { supported: false };
+  const exe = process.execPath;
+  if (action === 'allow') {
+    const inner = `/c netsh advfirewall firewall delete rule name=all program="${exe}" & netsh advfirewall firewall add rule name="EK-Service" dir=in action=allow program="${exe}" enable=yes profile=private,domain`;
+    const ps = `Start-Process -FilePath cmd.exe -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList '${inner.replace(/'/g, "''")}'`;
+    const r = await run('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', ps]);
+    if (!r.ok) return { supported: true, error: 'Die Freigabe wurde abgebrochen (Administrator-Abfrage nicht bestätigt).' };
+  }
+  const rules = await run('netsh', ['advfirewall', 'firewall', 'show', 'rule', 'name=all', 'dir=in', 'verbose']);
+  // Regeln dieses Programms heraussuchen (Blöcke sind durch Leerzeilen getrennt)
+  const mine = rules.out.split(/\r?\n\s*\r?\n/).filter((b) => b.toLowerCase().includes(exe.toLowerCase()));
+  const allow = mine.some((b) => /(Aktion|Action):\s*(Zulassen|Allow)/i.test(b) && /(Aktiviert|Enabled):\s*(Ja|Yes)/i.test(b));
+  const block = mine.some((b) => /(Aktion|Action):\s*(Blockieren|Block)/i.test(b) && /(Aktiviert|Enabled):\s*(Ja|Yes)/i.test(b));
+  const prof = await run('powershell.exe', ['-NoProfile', '-Command', '(Get-NetConnectionProfile | ForEach-Object { $_.Name + "=" + $_.NetworkCategory }) -join ";"']);
+  const networks = prof.out.trim().split(';').filter(Boolean).map((x) => { const i = x.lastIndexOf('='); return { name: x.slice(0, i), category: x.slice(i + 1) }; });
+  return { supported: true, allow, block, networks };
+});
 // WLAN-Zugriff: aus | https | http (config.json), danach Neustart des Programms
 ipcMain.handle('ek:lanAccess', (_e, mode) => {
   const file = path.join(dataDir(), 'config.json');

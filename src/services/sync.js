@@ -127,7 +127,7 @@ function peerRequest(db, method, p, { body, timeout = 15000 } = {}) {
     });
     req.on('timeout', () => req.destroy(new Error('timeout')));
     req.on('error', (e) => reject(new HttpError(502, e.message === 'timeout' || e.code === 'ETIMEDOUT'
-      ? 'Das andere Gerät antwortet nicht. Läuft EK-Service dort und ist „Zugriff aus dem WLAN“ eingeschaltet?'
+      ? 'Das andere Gerät antwortet nicht. Dort prüfen: 1) EK-Service läuft, 2) „Zugriff aus dem WLAN“ steht auf WLAN (https), 3) Firewall freigegeben (Knopf unter Zugriff & System), 4) Adresse stimmt – beide Geräte im selben WLAN.'
       : e.code === 'ECONNREFUSED' ? 'Verbindung abgelehnt. Ist auf dem anderen Gerät „Zugriff aus dem WLAN“ eingeschaltet und stimmt der Port?'
       : /EPROTO|wrong version|SSL/i.test(e.message) ? 'Das andere Gerät spricht kein https. Dort „WLAN (https)“ einstellen oder die Adresse mit http:// eintragen.'
       : `Keine Verbindung zum anderen Gerät (${e.code || e.message}).`)));
