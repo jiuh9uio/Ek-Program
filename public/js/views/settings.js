@@ -39,7 +39,8 @@ export async function render(el) {
     <section class="card"><h2>Zugriff &amp; System</h2>
       <dl class="dl"><dt>Version</dt><dd>${esc(s.version)}</dd><dt>Datenordner</dt><dd class="break">${esc(s.data_dir)}</dd><dt>Datenbank</dt><dd class="break">${esc(s.db_file)}</dd>
       <dt>Im WLAN erreichbar</dt><dd>${s.lan_urls.length ? s.lan_urls.map((u) => `<code>${esc(u)}</code>`).join('<br>') : 'nein – nur dieses Gerät'}</dd></dl>
-      <p class="muted small">${s.lan_urls.length ? 'Smartphones und Tablets im selben Netzwerk öffnen eine dieser Adressen im Browser. Beim ersten Start fragt die Windows-Firewall nach einer Freigabe – „Private Netzwerke“ erlauben.' : 'EK-Service läuft nur in diesem Programmfenster und ist von außen nicht erreichbar. Zugriff vom Handy lässt sich bei Bedarf freischalten (siehe Anleitung: <code>lanAccess</code>).'}</p>
+      <p class="muted small">${s.lan_urls.length ? `Smartphones und Tablets im selben Netzwerk öffnen eine dieser Adressen im Browser.${s.lan_mode === 'https' ? ' Die Verbindung ist verschlüsselt. Beim ersten Aufruf warnt der Browser vor dem selbst erstellten Zertifikat – einmal „Erweitert → Trotzdem fortfahren“ antippen.' : ''} Beim ersten Start fragt die Windows-Firewall nach einer Freigabe – „Private Netzwerke“ erlauben.` : 'EK-Service läuft nur in diesem Programmfenster und ist von außen nicht erreichbar.'}</p>
+      ${window.ekDesktop?.lanAccess ? `<div class="field"><span>Zugriff aus dem WLAN (ganzes Programm)</span><div class="seg" id="lan">${[['off', 'Nur dieses Gerät'], ['https', 'WLAN (https)'], ['http', 'WLAN (http, alt)']].map(([k, l]) => `<button type="button" data-lan="${k}" class="${s.lan_mode === k ? 'on' : ''}">${l}</button>`).join('')}</div><small class="muted">Nach dem Umschalten startet EK-Service neu. Für den Handy-Rundgang braucht es das nicht – der hat seinen eigenen verschlüsselten Zugang.</small></div>` : ''}
       ${window.ekDesktop ? '<div class="btn-row"><button class="btn" id="dd">Datenordner öffnen</button></div>' : ''}
       <button class="btn" id="demo">Beispieldaten laden (nur bei leerer Artikelliste)</button>
     </section>
@@ -108,6 +109,11 @@ export async function render(el) {
     } catch (err) { toast(err.message, 'error', 10000); } finally { btn.disabled = false; btn.textContent = 'Test-E-Mail senden'; }
   });
   el.querySelector('#dd')?.addEventListener('click', () => window.ekDesktop.openDataFolder());
+  el.querySelectorAll('[data-lan]').forEach((b) => b.addEventListener('click', async () => {
+    if (b.classList.contains('on')) return;
+    if (!(await confirmDialog('EK-Service startet dafür kurz neu. Jetzt umschalten?', { title: 'WLAN-Zugriff ändern', ok: 'Umschalten und neu starten' }))) return;
+    await window.ekDesktop.lanAccess(b.dataset.lan);
+  }));
   el.querySelector('#upd-check')?.addEventListener('click', async (e) => {
     const btn = e.currentTarget; const box = el.querySelector('#upd-result');
     btn.disabled = true; box.innerHTML = '<p class="muted">Suche nach Updates …</p>';

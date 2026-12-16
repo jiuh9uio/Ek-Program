@@ -131,9 +131,11 @@ async function startCore() {
   let fileCfg = {};
   try { fileCfg = JSON.parse(fs.readFileSync(path.join(dir, 'config.json'), 'utf8')); } catch { /* Standard */ }
   // Standard: nur dieses Gerät. Optional WLAN-Zugriff für weitere Geräte: "lanAccess": true in config.json
+  // Im WLAN standardmäßig verschlüsselt (https); "lanHttps": false schaltet zurück auf http.
   const lan = fileCfg.lanAccess === true;
-  config.host = lan ? '0.0.0.0' : '127.0.0.1';
-  config.port = lan ? (fileCfg.port || 8080) : 0;
+  const lanHttps = lan && fileCfg.lanHttps !== false;
+  config.host = lan && !lanHttps ? '0.0.0.0' : '127.0.0.1';
+  config.port = lan && !lanHttps ? (fileCfg.port || 8080) : 0;
   // Ohne Anmeldung starten – gilt nur für das Programmfenster auf diesem Gerät (Loopback),
   // Handys/Tablets im WLAN müssen sich weiter anmelden. Abschaltbar mit "autoLogin": false.
   config.autoLogin = fileCfg.autoLogin !== false;
@@ -145,15 +147,24 @@ async function startCore() {
     server.listen(config.port, config.host, () => resolve(server.address().port));
   });
   config.port = port;
+  let lanServer = null;
+  if (lanHttps) {
+    try {
+      const { startLanHttps } = require(path.join(ROOT, 'src', 'services', 'lanhttps.js'));
+      lanServer = await startLanHttps({ db, server, port: fileCfg.port || 8080 });
+      config.lanHttpsPort = lanServer.address().port;
+    } catch (e) { console.error('WLAN-Zugang (https):', e.message); }
+  }
   startScheduler(db, config.backupDir);
   mobile.apply().catch((e) => console.error('Handy-Zugang:', e.message));
   console.log(`EK-Service ${app.getVersion()} (Programm) bereit auf ${config.host}:${port}, Daten: ${dir}`);
-  core = { db, server, port, dir, mobile };
+  core = { db, server, port, dir, mobile, lanServer };
 }
 
 function stopCore() {
   if (!core) return;
   try { core.mobile && core.mobile.stop(); } catch { /* egal */ }
+  try { core.lanServer && core.lanServer.close(); } catch { /* egal */ }
   try { core.server.close(); } catch { /* egal */ }
   try { core.db.close(); } catch { /* egal */ }
   core = null;
@@ -223,6 +234,19 @@ function createWindow() {
 
 // Kleine Brücke zur Oberfläche (Datenordner öffnen, Update-Datei starten)
 ipcMain.handle('ek:openDataFolder', () => shell.openPath(dataDir()));
+// WLAN-Zugriff: aus | https | http (config.json), danach Neustart des Programms
+ipcMain.handle('ek:lanAccess', (_e, mode) => {
+  const file = path.join(dataDir(), 'config.json');
+  let c = {};
+  try { c = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* neu */ }
+  if (mode === undefined) return c.lanAccess === true ? (c.lanHttps === false ? 'http' : 'https') : 'off';
+  if (!['off', 'https', 'http'].includes(mode)) throw new Error('Ungültige Auswahl.');
+  c.lanAccess = mode !== 'off';
+  c.lanHttps = mode !== 'http';
+  fs.writeFileSync(file, JSON.stringify(c, null, 2));
+  setTimeout(() => { app.relaunch(); app.exit(0); }, 300);
+  return mode;
+});
 ipcMain.handle('ek:runUpdater', () => {
   const bat = path.join(path.dirname(process.execPath), 'EK-Service-Update.bat');
   if (!fs.existsSync(bat)) return { ok: false, error: 'Update-Datei nicht gefunden.' };

@@ -36,7 +36,7 @@ Die Daten bleiben bei Updates und auch beim Deinstallieren erhalten.
 
 **Autostart (optional):** Mit `Win+R` → `shell:startup` den Autostart-Ordner öffnen und die Desktop-Verknüpfung dort hineinkopieren.
 
-**Zugriff vom Handy (optional, standardmäßig aus):** EK-Service ist nur auf diesem Gerät nutzbar. Wer trotzdem mit dem Handy im WLAN mitzählen möchte, legt im Datenordner eine Datei `config.json` mit `{ "lanAccess": true }` an und startet EK-Service neu. Unter *System → Zugriff* stehen dann die Adressen (Port 8080); die Firewall fragt einmalig nach („Private Netzwerke“ erlauben).
+**Zugriff aus dem WLAN (optional, standardmäßig aus):** Normalerweise läuft EK-Service nur auf diesem Gerät. Unter *Einstellungen → Zugriff & System → Zugriff aus dem WLAN* stellst du **WLAN (https)** ein. Danach startet das Programm neu, und Handys und Tablets erreichen das ganze Programm verschlüsselt unter `https://<IP>:8080`; die Adressen stehen dort. Beim ersten Aufruf warnt der Browser einmal vor dem selbst erstellten Zertifikat: „Erweitert → Trotzdem fortfahren“. Die Windows-Firewall fragt einmalig nach, dort „Private Netzwerke“ erlauben. Die alte, unverschlüsselte Variante **WLAN (http)** gibt es weiterhin. Wer lieber direkt die Datei bearbeitet, trägt in der `config.json` im Datenordner `"lanAccess": true` ein, und für http zusätzlich `"lanHttps": false`. Für den Handy-Rundgang mit QR-Code braucht es das alles nicht, der hat seinen eigenen verschlüsselten Zugang.
 
 **Aufbau des Programms** – vier Punkte im Menü:
 
@@ -423,7 +423,7 @@ windows/               Update-Datei, Installer-Ergänzungen
 npm install
 npm start                 # Programmfenster öffnen (Electron)
 npm run server            # nur Kern ohne Fenster: http://localhost:8080
-npm test                  # 98 Tests: Sammeländerung/Bestellart, Gebinde-Aufteilung, Handy mit PC-Liste koppeln, Getränke-Katalog/Fass-Portionen/Gebinde, Artikel schnell anlegen, Handy-Einkauf, Bestellen je Lieferant, Runden, Berechnungen, Lager/MHD/Verbrauch, Bestandsbuchungen, Rechte, Druck (simulierte Drucker), PDF, Sicherung
+npm test                  # 99 Tests: WLAN per https, Artikel zurücksetzen, Sammeländerung/Bestellart, Gebinde-Aufteilung, Handy mit PC-Liste koppeln, Getränke-Katalog/Fass-Portionen/Gebinde, Artikel schnell anlegen, Handy-Einkauf, Bestellen je Lieferant, Runden, Berechnungen, Lager/MHD/Verbrauch, Bestandsbuchungen, Rechte, Druck (simulierte Drucker), PDF, Sicherung
 npm run build:win         # → dist-app/EK-Service-Setup-<Version>.exe (Installer, unter Windows bauen)
 npm run build:portable    # → dist-app/EK-Service-Programm-<Version>.zip (Programmordner, baubar unter Windows/Linux)
 node scripts/make-icon.js # Programmsymbol assets/icon.ico aus assets/icon.svg neu erzeugen (benötigt Playwright)

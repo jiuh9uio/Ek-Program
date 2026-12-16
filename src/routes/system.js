@@ -124,7 +124,8 @@ module.exports = function register(router, { config, log }) {
     data_dir: config.dataDir,
     db_file: config.dbFile,
     version: require('../version').VERSION,
-    lan_urls: config.host === '127.0.0.1' ? [] : lanUrls(config.port),
+    lan_urls: config.lanHttpsPort ? lanUrls(config.lanHttpsPort, 'https') : config.host === '127.0.0.1' ? [] : lanUrls(config.port),
+    lan_mode: config.lanHttpsPort ? 'https' : config.host === '127.0.0.1' ? 'off' : 'http',
     desktop_app: !!process.versions.electron,
   }));
 
@@ -242,10 +243,10 @@ module.exports = function register(router, { config, log }) {
   router.get('/api/health', { auth: false }, () => ({ ok: true, version: require('../version').VERSION }));
 };
 
-function lanUrls(port) {
+function lanUrls(port, scheme = 'http') {
   const out = [];
   for (const list of Object.values(os.networkInterfaces())) {
-    for (const i of list || []) if (i.family === 'IPv4' && !i.internal) out.push(`http://${i.address}:${port}`);
+    for (const i of list || []) if (i.family === 'IPv4' && !i.internal) out.push(`${scheme}://${i.address}:${port}`);
   }
   return out;
 }
