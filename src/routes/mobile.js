@@ -19,7 +19,7 @@ module.exports = function register(router, { runtime = {} } = {}) {
     const st = control() ? control().status() : { enabled: s.enabled, running: false, urls: [], addresses: MO.lanAddresses().map((a) => a.address), port: s.port, error: null };
     const users = db.all('SELECT id, username, display_name, role FROM users WHERE active = 1 ORDER BY display_name COLLATE NOCASE')
       .map((u) => ({ ...u, selected: s.user_ids.includes(u.id) }));
-    return { ...st, user_ids: s.user_ids, users };
+    return { ...st, user_ids: s.user_ids, users, show_minmax: !!db.getSetting('mobile_show_minmax', false) };
   };
 
   // ---------------- Einrichtung (Einstellungen → Handy-Zugang) ----------------
@@ -31,6 +31,7 @@ module.exports = function register(router, { runtime = {} } = {}) {
       const ids = [...new Set(body.user_ids.map(Number).filter(Number.isInteger))];
       db.setSetting('mobile_user_ids', ids.filter((id) => db.get('SELECT id FROM users WHERE id = ?', id)));
     }
+    if (body.show_minmax !== undefined) db.setSetting('mobile_show_minmax', v.bool(body.show_minmax));
     if (body.port !== undefined) db.setSetting('mobile_https_port', v.num(body.port, 'port', { required: true, min: 1024, max: 65535, label: 'Port' }));
     if (control()) await control().apply();
     audit(db, user, 'Handy-Zugang geändert', 'setting', null, { aktiv: MO.settings(db).enabled, konten: MO.settings(db).user_ids.length });
@@ -171,7 +172,7 @@ module.exports = function register(router, { runtime = {} } = {}) {
     guard(db, user);
     const printer = db.get('SELECT id FROM printers WHERE active = 1 LIMIT 1');
     const link = user.session_list_id ? db.get('SELECT id, number, title FROM purchase_lists WHERE id = ?', user.session_list_id) : null;
-    return { user: { id: user.id, display_name: user.display_name }, company: db.getSetting('company_name', ''), can_print: !!printer, link };
+    return { user: { id: user.id, display_name: user.display_name }, company: db.getSetting('company_name', ''), can_print: !!printer, link, show_minmax: !!db.getSetting('mobile_show_minmax', false) };
   });
 
   // ---- gekoppelt: direkt in die Liste am PC schreiben ----

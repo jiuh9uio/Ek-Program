@@ -53,7 +53,7 @@ async function api(method, url, body) {
 }
 
 // ---------------------------------------------------------------- Zustand
-const S = { key: null, me: null, company: '', canPrint: false, link: null, items: [] };
+const S = { key: null, me: null, company: '', canPrint: false, link: null, items: [], minmax: false };
 const cartKey = () => `cart.${S.me ? S.me.id : 0}`;
 const cart = {
   all: () => store.get(cartKey(), []),
@@ -109,7 +109,7 @@ async function boot() {
   }
   try {
     const me = await api('GET', '/api/mobile/me');
-    S.me = me.user; S.company = me.company; S.canPrint = me.can_print; S.link = me.link || null;
+    S.me = me.user; S.company = me.company; S.canPrint = me.can_print; S.link = me.link || null; S.minmax = !!me.show_minmax;
     if (S.link) { await basket.refresh(); return linkedStart(); }
     return home();
   } catch (e) {
@@ -150,7 +150,7 @@ async function pick() {
       const r = await api('POST', '/api/mobile/login', { k: S.key, user_id: Number(b.dataset.id) });
       store.set('lastUser', r.user.id);
       const me = await api('GET', '/api/mobile/me');
-      S.me = me.user; S.canPrint = me.can_print;
+      S.me = me.user; S.canPrint = me.can_print; S.minmax = !!me.show_minmax;
       home();
     } catch (e) { b.disabled = false; toast(e.message, true); }
   }));
@@ -251,7 +251,9 @@ function qtySheet(a, { onClose = null } = {}) {
   $toast.className = '';
   const inCart = basket.qtyOf(a.id);
   const step = 1;
-  const startBase = inCart || a.suggested || (a.order_unit ? a.units_per_order : 1);
+  // MIN/MAX vorerst nur auf Wunsch (Einstellungen → Handy-Zugang): im Laden gibt es oft andere Größen als geplant
+  const mm = S.minmax;
+  const startBase = inCart || (mm && a.suggested) || (a.order_unit ? a.units_per_order : 1);
   const upo = upoOf(a);
   // Gebinde-Artikel: umschaltbar zwischen einzeln (Flaschen) und ganzen Gebinden (Kästen/Kartons)
   let mode = a.order_unit && Math.abs(startBase / upo - Math.round(startBase / upo)) < 1e-6 ? 'pack' : 'single';
@@ -265,7 +267,7 @@ function qtySheet(a, { onClose = null } = {}) {
     <div class="grip"></div>
     <h3>${esc(a.name)}</h3>
     <div class="muted small">${esc([a.location, a.order_unit ? `${a.order_unit} à ${fmt(a.units_per_order)} ${a.unit_plural || a.unit}` : ''].filter(Boolean).join(' · '))}</div>
-    <div class="facts">${facts.map(([k, v]) => `<div class="fact"><span>${k}</span><b>${esc(v)}</b></div>`).join('')}</div>
+    ${mm ? '' : '<div style="height:10px"></div>'}<div class="facts" ${mm ? '' : 'hidden'}>${facts.map(([k, v]) => `<div class="fact"><span>${k}</span><b>${esc(v)}</b></div>`).join('')}</div>
     ${a.on_order > 0 ? `<div class="hint">${icon('alert')}<div>Schon bestellt bzw. auf einer offenen Liste: ${esc(qtyText(a, a.on_order))}</div></div>` : ''}
     ${inCart ? `<div class="hint ok">${icon('check')}<div>Steht schon ${S.link ? 'auf der Liste' : 'im Warenkorb'} (${esc(qtyText(a, inCart))}) – hier die neue Menge eingeben.</div></div>` : ''}
     ${a.order_unit ? `<div class="seg-toggle" role="tablist"><button type="button" data-mode="single">${esc(a.unit_plural || a.unit)}</button><button type="button" data-mode="pack">${esc(a.order_unit_plural || a.order_unit)} à ${fmt(upo)}</button></div>` : ''}
@@ -275,7 +277,7 @@ function qtySheet(a, { onClose = null } = {}) {
     <div class="unit-label" id="ul"></div>
     ${a.order_unit ? `<div class="pack-quick" id="pq"><button type="button" class="btn" id="addpack">+ 1 ${esc(a.order_unit)} (${fmt(upo)} ${esc(a.unit_plural || a.unit)})</button></div>` : ''}
     <div id="warn"></div>
-    ${a.suggested > 0 && a.suggested !== startBase ? `<button class="btn btn-ghost" id="sug">Vorschlag bis MAX: ${esc(qtyText(a, a.suggested))}</button>` : ''}
+    ${mm && a.suggested > 0 && a.suggested !== startBase ? `<button class="btn btn-ghost" id="sug">Vorschlag bis MAX: ${esc(qtyText(a, a.suggested))}</button>` : ''}
     <div class="row2" style="margin-top:8px">
       <button class="btn" id="cancel">Abbrechen</button>
       <button class="btn btn-primary" id="ok">${inCart ? 'Ändern' : S.link ? 'Auf die Liste' : 'In den Warenkorb'}</button>
@@ -293,7 +295,7 @@ function qtySheet(a, { onClose = null } = {}) {
     $sheet.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('on', b.dataset.mode === mode));
     const pq = document.getElementById('pq'); if (pq) pq.hidden = mode !== 'single';
     const w = document.getElementById('warn');
-    const over = a.max !== null && a.stock !== null && a.stock !== undefined && base + a.stock + (a.on_order || 0) > a.max;
+    const over = mm && a.max !== null && a.stock !== null && a.stock !== undefined && base + a.stock + (a.on_order || 0) > a.max;
     w.innerHTML = over ? `<div class="hint">${icon('alert')}<div>Damit wäre mehr als MAX (${esc(qtyText(a, a.max))}) da. Trotzdem möglich.</div></div>` : '';
   };
   const set = (n) => { inp.value = fmt(Math.max(0, Math.round(n * 1000) / 1000)); check(); buzz(15); };

@@ -16,6 +16,7 @@ export async function render(el) {
         <div class="card-head"><h2>${icon('phone')} Einkauf per Handy</h2>
           <span class="badge ${s.running ? 'st-green' : 'st-grey'}">${s.running ? 'aktiv' : 'aus'}</span></div>
         <label class="check big-check"><input type="checkbox" id="on" ${s.enabled ? 'checked' : ''}> Mitarbeiter dürfen sich mit dem Handy einwählen</label>
+        <label class="check"><input type="checkbox" id="mm" ${s.show_minmax ? 'checked' : ''}> Nach dem Scannen MIN, MAX und Bestand anzeigen (mit Vorschlag bis MAX)</label>
         ${s.error ? `<p class="banner-warn">${icon('alert')} ${esc(s.error)}</p>` : ''}
         ${s.enabled && s.running && url ? `
           <div class="mobile-qr">${qrSvg(url, { size: '220px', quiet: 2 })}</div>
@@ -43,6 +44,7 @@ export async function render(el) {
     </div>`;
 
     el.querySelector('#on').addEventListener('change', (e) => save({ enabled: e.target.checked }));
+    el.querySelector('#mm').addEventListener('change', (e) => save({ show_minmax: e.target.checked }));
     el.querySelectorAll('[data-u]').forEach((c) => c.addEventListener('change', () => save({ user_ids: [...el.querySelectorAll('[data-u]:checked')].map((x) => Number(x.dataset.u)) })));
     el.querySelector('#add').addEventListener('submit', async (e) => {
       e.preventDefault();

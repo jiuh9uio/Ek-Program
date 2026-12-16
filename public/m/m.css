@@ -109,3 +109,4 @@ textarea { width: 100%; min-height: 70px; border: 1px solid var(--line); border-
 .pack-quick { display: flex; justify-content: center; margin: -4px 0 10px; }
 .pack-quick .btn { width: auto; min-height: 44px; padding: 8px 16px; }
 .pack-quick[hidden] { display: none; }
+.facts[hidden] { display: none; }

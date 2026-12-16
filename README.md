@@ -220,6 +220,8 @@ Mitarbeiter brauchen keine App und kein Passwort – nur das Handy im **selben W
 
 **Auf dem Handy:** QR-Code scannen → **Namen antippen** → **„Einkauf starten“** – die Kamera geht sofort an und **scannt am Stück**: Etikett in den Rahmen halten → Menge eingeben (MIN, MAX und Bestand stehen dabei, Vorschlag bis MAX per Tipp) → **In den Warenkorb** → nächstes Etikett … → **Fertig** → **Bestätigen**. Im dunklen Lager hilft der Blitz-Knopf (Taschenlampe, falls das Handy es kann). Die Liste landet sofort im Programm unter *Einkaufen* (Titel „Handy: Name Datum“, Status *Einkaufsbereit*) und kann dort wie gewohnt bestellt werden; auf Wunsch druckt das Handy sie gleich als Bon. Statt scannen geht auch die Suche nach dem Namen.
 
+**MIN/MAX auf dem Handy:** Nach dem Scannen zeigt das Handy erst einmal nur den Artikel und die Menge. MIN, MAX, Bestand und den Vorschlag „bis MAX“ zeigt es standardmäßig nicht, weil im Laden oft eine andere Größe gekauft wird als geplant. Unter *Einstellungen → Handy-Zugang* lässt sich das wieder einschalten.
+
 **Sicherheit:** Der QR-Code enthält einen geheimen Schlüssel. Über das WLAN ist nur die Handy-Seite erreichbar – nicht das restliche Programm. **„Neuen QR-Code erzeugen“** macht den alten Aushang ungültig und meldet alle Handys ab; ein abgewähltes Konto kann sich nicht mehr einwählen.
 
 ## Feste Einkaufsrunden (z. B. „Service“, „Bar“)
