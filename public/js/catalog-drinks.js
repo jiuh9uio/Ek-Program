@@ -134,9 +134,9 @@ export const DRINKS = [
   ['Neumarkter Lammsbräu Bio-Radler', 'Neumarkter Lammsbräu', BIER, [B05]],
 
   // ================= Wasser =================
-  ['Lichtenauer Mineralwasser Spritzig', 'Lichtenauer', AFG, [W075, W025]],
+  ['Lichtenauer Mineralwasser Spritzig', 'Lichtenauer', AFG, [W075, W05, W025]],
   ['Lichtenauer Mineralwasser Medium', 'Lichtenauer', AFG, [W075, W05, W025]],
-  ['Lichtenauer Mineralwasser Still', 'Lichtenauer', AFG, [W075, W025]],
+  ['Lichtenauer Mineralwasser Still', 'Lichtenauer', AFG, [W075, W05, W025]],
   ['Lichtenauer Mineralwasser Sanft', 'Lichtenauer', AFG, [W075]],
   ['Lichtenauer Tonic Water', 'Lichtenauer', AFG, [S02]],
   ['Lichtenauer Bitter Lemon', 'Lichtenauer', AFG, [S02]],
