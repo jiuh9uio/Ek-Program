@@ -653,3 +653,17 @@ input:focus, select:focus, textarea:focus { background: #fff; }
 .cat-crumb { display: flex; align-items: center; gap: 12px; margin: 4px 0 8px; }
 .cat-crumb h2 { margin: 0; font-size: 1.25rem; }
 .reset-row { margin-top: 28px; padding-top: 14px; border-top: 1px dashed var(--line, #e5e7eb); }
+
+/* Abgleich mit anderem Gerät */
+.sync-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 8px; }
+.sync-grid h3 { margin: 0 0 8px; font-size: 1rem; }
+@media (max-width: 900px) { .sync-grid { grid-template-columns: 1fr; } }
+.sync-code { display: grid; gap: 8px; margin: 10px 0; padding: 10px 12px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; }
+.sync-code small { display: block; }
+.sync-code code { font-size: 1.05rem; user-select: all; }
+.sync-cmp { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
+.sync-table td:first-child { color: var(--muted); }
+.sync-v { margin: 10px 0; padding: 10px 12px; border-radius: 10px; background: var(--primary-bg); color: #7a3a07; }
+.sync-v.ok { background: #e8f6ec; color: #17603a; }
+.sync-v.warn { background: #fdecec; color: #8f1d1d; }
+.sync-btns { margin-top: 10px; }

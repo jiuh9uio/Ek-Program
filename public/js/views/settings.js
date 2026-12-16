@@ -4,6 +4,7 @@ import { esc, fmtDateTime, toast, confirmDialog, download, emptyState } from '..
 import { updaterAvailable, checkNow, startUpdate } from '../update.js';
 import { icon } from '../icons.js';
 import { refreshFeatures } from '../app.js';
+import { mountSync } from './syncpanel.js';
 
 const MAIL_PRESETS = {
   Gmail: { host: 'smtp.gmail.com', port: 465, secure: 'ssl' },
@@ -61,6 +62,7 @@ export async function render(el) {
     ${updaterAvailable() ? `<section class="card span2"><div class="card-head"><h2>Programm-Update</h2><div class="btn-row"><button class="btn btn-primary" id="upd-check">${icon('refresh')} Nach Updates suchen</button><button class="btn" id="upd">Update-Datei öffnen (manuell)</button></div></div>
       <p class="muted small">EK-Service sucht beim Start und alle 6 Stunden selbst nach einer neuen Version und zeigt oben einen Hinweis. Ein Link ist nicht nötig – die neueste Version wird automatisch geholt, Datenbank und alte Version werden vorher gesichert.</p>
       <div id="upd-result" class="upd-result"></div></section>` : ''}
+    <section class="card span2" id="sync-card"></section>
     <section class="card span2"><div class="card-head"><h2>Datensicherung</h2><div class="btn-row"><button class="btn btn-primary" id="bk">Jetzt sichern</button><label class="btn">Sicherung aus Datei wiederherstellen<input type="file" id="up" accept=".db" hidden></label></div></div>
       <p class="muted small">Ablage: ${esc(s.data_dir)}\\backups – Tipp: Diesen Ordner regelmäßig zusätzlich auf USB-Stick oder Netzlaufwerk kopieren.</p>
       <div id="bks"></div></section></div>`;
@@ -109,6 +111,7 @@ export async function render(el) {
     } catch (err) { toast(err.message, 'error', 10000); } finally { btn.disabled = false; btn.textContent = 'Test-E-Mail senden'; }
   });
   el.querySelector('#dd')?.addEventListener('click', () => window.ekDesktop.openDataFolder());
+  mountSync(el.querySelector('#sync-card'), { lanUrls: s.lan_urls, lanMode: s.lan_mode }).catch((e) => toast(e.message, 'error'));
   el.querySelectorAll('[data-lan]').forEach((b) => b.addEventListener('click', async () => {
     if (b.classList.contains('on')) return;
     if (!(await confirmDialog('EK-Service startet dafür kurz neu. Jetzt umschalten?', { title: 'WLAN-Zugriff ändern', ok: 'Umschalten und neu starten' }))) return;

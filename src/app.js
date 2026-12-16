@@ -19,6 +19,7 @@ function createApp(config, log = console) {
   require('./routes/rounds')(router);
   require('./routes/mobile')(router, { runtime });
   require('./routes/system')(router, { config, log });
+  require('./routes/sync')(router, { config });
   const server = createServer({ db, router, isSea: config.isSea, log });
   // Handy-Zugang (WLAN): wird vom Programm nach dem Start mit mobile.apply() geöffnet
   runtime.mobile = require('./services/mobile').createControl({ db, server, config, log });

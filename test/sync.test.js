@@ -1,0 +1,82 @@
+'use strict';
+process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
+/** Abgleich zwischen zwei Geräten: vergleichen, holen, schieben – gerätebezogene Einstellungen bleiben. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { createApp } = require('../src/app');
+const { seedDemo } = require('../src/db/seed');
+const { startLanHttps } = require('../src/services/lanhttps');
+
+function device(name, demo) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), `ek-sync-${name}-`));
+  const config = { isSea: false, dataDir: dir, dbFile: path.join(dir, 'db.sqlite'), backupDir: path.join(dir, 'b'), port: 0, host: '127.0.0.1' };
+  const app = createApp(config, { log() {}, error() {} });
+  if (demo) app.db.transaction(() => seedDemo(app.db));
+  let cookie = '';
+  const d = { ...app, dir, config, name };
+  d.call = async (method, url, body) => {
+    const r = await fetch(d.base + url, { method, headers: { 'X-EK-Client': '1', 'Content-Type': 'application/json', Cookie: cookie }, body: body ? JSON.stringify(body) : undefined });
+    const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0];
+    return { status: r.status, data: await r.json().catch(() => null) };
+  };
+  return d;
+}
+const A = device('a', true); // Dell mit Artikeln
+const B = device('b', false); // zweiter PC, leer
+const ok = async (p) => { const r = await p; assert.equal(r.status, 200, JSON.stringify(r.data)); return r.data; };
+const count = (d) => d.db.get('SELECT COUNT(*) AS n FROM articles').n;
+
+test.before(async () => {
+  for (const d of [A, B]) {
+    await new Promise((r) => d.server.listen(0, '127.0.0.1', r));
+    d.base = `http://127.0.0.1:${d.server.address().port}`;
+    d.lan = await startLanHttps({ db: d.db, server: d.server, port: 0, host: '127.0.0.1' });
+    await ok(d.call('POST', '/api/auth/login', { username: 'admin', password: 'admin' }));
+  }
+});
+test.after(() => { for (const d of [A, B]) { d.lan.close(); d.mobile.stop(); d.server.close(); d.db.close(); fs.rmSync(d.dir, { recursive: true, force: true }); } });
+
+test('Abgleich: holen, schieben, Code und Erlaubnis werden geprüft', async () => {
+  const a = await ok(A.call('GET', '/api/sync'));
+  await ok(A.call('PUT', '/api/sync', { name: 'Dell Lager' }));
+  // B trägt A ein – A hat den Abgleich aber noch nicht erlaubt
+  await ok(B.call('PUT', '/api/sync', { peer_url: `127.0.0.1:${A.lan.address().port}`, peer_key: a.key, name: 'Büro-PC' }));
+  let r = await B.call('GET', '/api/sync/compare');
+  assert.equal(r.status, 502); assert.match(r.data.error, /nicht erlaubt/);
+  await ok(A.call('PUT', '/api/sync', { enabled: true }));
+  // falscher Code
+  await ok(B.call('PUT', '/api/sync', { peer_key: 'falsch' }));
+  r = await B.call('GET', '/api/sync/compare');
+  assert.match(r.data.error, /Code stimmt nicht/);
+  await ok(B.call('PUT', '/api/sync', { peer_key: a.key }));
+
+  const cmp = await ok(B.call('GET', '/api/sync/compare'));
+  assert.equal(cmp.there.name, 'Dell Lager');
+  assert.ok(cmp.there.articles > 5); assert.equal(cmp.here.articles, 0);
+
+  // Holen: B bekommt die Artikel von A, bleibt angemeldet, behält seine Abgleich-Einstellungen
+  assert.equal(count(B), 0);
+  await ok(B.call('POST', '/api/sync/pull'));
+  assert.equal(count(B), count(A));
+  const sb = await ok(B.call('GET', '/api/sync'));
+  assert.equal(sb.name, 'Büro-PC'); assert.ok(sb.peer_key_set); assert.equal(sb.last_dir, 'pull');
+  assert.ok(B.db.getSetting('sync_peer_fp', ''), 'Zertifikat des anderen Geräts gemerkt');
+  const same = await ok(B.call('GET', '/api/sync/compare'));
+  assert.equal(same.here.changes_since, 0); assert.equal(same.there.changes_since, 0);
+
+  // Auf B einen Artikel ändern und rüberschieben
+  const art = B.db.get('SELECT id, name FROM articles ORDER BY id LIMIT 1');
+  await ok(B.call('PUT', `/api/articles/${art.id}`, { name: 'Geändert am Büro-PC' }));
+  const after = await ok(B.call('GET', '/api/sync/compare'));
+  assert.equal(after.here.changes_since, 1); assert.equal(after.there.changes_since, 0);
+  await ok(B.call('POST', '/api/sync/push'));
+  assert.equal(A.db.get('SELECT name FROM articles WHERE id = ?', art.id).name, 'Geändert am Büro-PC');
+  assert.equal(A.db.getSetting('sync_name', ''), 'Dell Lager', 'A behält eigenen Namen');
+  assert.equal(A.db.getSetting('sync_enabled', false), true, 'A erlaubt weiterhin den Abgleich');
+  assert.ok(fs.readdirSync(path.join(A.dir, 'b')).some((f) => /vorwiederherstellung/.test(f)), 'A hat vorher gesichert');
+  // A bleibt angemeldet
+  await ok(A.call('GET', '/api/sync'));
+});

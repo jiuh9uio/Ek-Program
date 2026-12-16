@@ -152,6 +152,16 @@ Die Verpackung ist nur die Einkaufseinheit. **Der Bestand zählt immer in einzel
 - **Zählen:** Die Taste **„+ 1 Kasten (20)“** zählt einen ganzen Kasten dazu. Unter der Zahl steht z. B. „= 2 Kästen + 7 Flaschen“.
 - **Wareneingang:** Du trägst ein, was geliefert wurde, z. B. **„2 Kästen + 3 Flaschen“**. Gebucht werden 43 Flaschen.
 
+## Abgleich mit einem anderen Gerät (holen / rüberschieben)
+
+Wenn EK-Service auf zwei Rechnern läuft (z. B. Dell im Lager und PC im Büro), holst du auf dem Gerät, an dem du gerade sitzt, den Stand vom anderen oder schiebst deinen rüber. Das steht unter *Einstellungen → Abgleich mit anderem Gerät*.
+
+1. **Gerät, das erreicht werden soll** (z. B. der Dell): „Zugriff aus dem WLAN“ auf **WLAN (https)** stellen und **Abgleich erlauben** anhaken. Danach stehen dort die Adresse und ein **Abgleich-Code**.
+2. **Anderes Gerät:** Adresse und Code eintragen, dann *Speichern und verbinden*. Die Tabelle zeigt beide Stände nebeneinander: zuletzt geändert, Änderungen seit dem letzten Abgleich, Artikel, Listen. Darunter steht ein Tipp, welche Richtung passt.
+3. **Von dort holen** ersetzt den Stand auf diesem Gerät. **Dorthin schieben** ersetzt den Stand auf dem anderen.
+
+Übertragen wird immer der **komplette** Datenstand, also Artikel, Listen, Bestände und Benutzer. Ein Zusammenführen einzelner Änderungen gibt es nicht. Wer auf beiden Geräten gleichzeitig ändert, wird gewarnt, weil die Seite, die überschrieben wird, ihre Änderungen verliert. Vor jedem Überschreiben legt das Programm auf der betroffenen Seite automatisch eine Sicherung an. Gerätename, Abgleich-Einstellungen, Handy-Zugang und Zertifikat bleiben auf jedem Gerät erhalten, ebenso die Anmeldungen. Beide Geräte sollten dieselbe EK-Service-Version haben; ist das andere neuer, bittet das Programm zuerst um ein Update. Die Verbindung läuft verschlüsselt. Das Zertifikat des anderen Geräts wird beim ersten Kontakt gemerkt, ein anderes wird später abgelehnt.
+
 ## Updates – automatisch im Programm
 
 EK-Service sucht **beim Start und alle 6 Stunden** selbst nach einer neuen Version. Ein Link ist nicht nötig. Gibt es eine, erscheint oben ein blauer Hinweis:
@@ -423,7 +433,7 @@ windows/               Update-Datei, Installer-Ergänzungen
 npm install
 npm start                 # Programmfenster öffnen (Electron)
 npm run server            # nur Kern ohne Fenster: http://localhost:8080
-npm test                  # 99 Tests: WLAN per https, Artikel zurücksetzen, Sammeländerung/Bestellart, Gebinde-Aufteilung, Handy mit PC-Liste koppeln, Getränke-Katalog/Fass-Portionen/Gebinde, Artikel schnell anlegen, Handy-Einkauf, Bestellen je Lieferant, Runden, Berechnungen, Lager/MHD/Verbrauch, Bestandsbuchungen, Rechte, Druck (simulierte Drucker), PDF, Sicherung
+npm test                  # 100 Tests: Abgleich zwischen zwei Geräten, WLAN per https, Artikel zurücksetzen, Sammeländerung/Bestellart, Gebinde-Aufteilung, Handy mit PC-Liste koppeln, Getränke-Katalog/Fass-Portionen/Gebinde, Artikel schnell anlegen, Handy-Einkauf, Bestellen je Lieferant, Runden, Berechnungen, Lager/MHD/Verbrauch, Bestandsbuchungen, Rechte, Druck (simulierte Drucker), PDF, Sicherung
 npm run build:win         # → dist-app/EK-Service-Setup-<Version>.exe (Installer, unter Windows bauen)
 npm run build:portable    # → dist-app/EK-Service-Programm-<Version>.zip (Programmordner, baubar unter Windows/Linux)
 node scripts/make-icon.js # Programmsymbol assets/icon.ico aus assets/icon.svg neu erzeugen (benötigt Playwright)
