@@ -51,7 +51,7 @@ document.getElementById('btn-close').addEventListener('click', () => window.clos
 /** Brother P-touch: ein Etikett je Seite, Seitengröße = Länge × Bandbreite. */
 function renderTape(root, data) {
   const tape = TAPES[Number(params.get('tape'))] ? Number(params.get('tape')) : DEFAULT_TAPE;
-  const opts = { showMinMax: params.get('mm') !== '0', showArea: params.get('area') !== '0' };
+  const opts = { showMinMax: params.get('mm') !== '0', showArea: params.get('area') !== '0', tight: params.get('edge') === 'tight' };
   const len = Number(params.get('len')) || autoLength(data, tape, opts);
   const labels = data.flatMap((d) => Array(copies).fill(d));
   const st = document.createElement('style');

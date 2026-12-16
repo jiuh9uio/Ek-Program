@@ -269,6 +269,11 @@ Feste Regal-Etiketten zum Abscannen. Aufbau:
 - **in einer offenen Einkaufsliste** → fragt nach der Menge und setzt den Artikel auf die Liste; steht er schon drauf, wird die Zeile angesprungen und gelb markiert,
 - **sonst überall** → öffnet den Artikel.
 
+**Weniger leeres Band:**
+- Unter **„Leerer Rand an den Enden“** gibt es **„Knapp“**. Dann ist vor dem QR-Code und hinter dem Text fast kein Weiß mehr, und die Länge wird auf den Millimeter genau berechnet statt auf 5 mm aufgerundet. Feste Längen gibt es jetzt ab 20 mm.
+- Druckst du mehrere Etiketten zusammen, bekommen alle die Länge des längsten. Kurze Namen lieber zusammen drucken, z. B. je Lagerort.
+- Vor dem **ersten** Etikett schiebt der P-touch selbst ca. 2–2,5 cm Band vor, weil das Messer hinter dem Druckkopf sitzt. Das lässt sich nicht abschalten. Druckst du alle Etiketten in einem Durchgang, gibt es dieses Stück nur einmal. Mit **Kettendruck** in den Druckeinstellungen des Brother-Treibers wird es beim nächsten Druck mitbenutzt.
+
 ## Barcodes, QR-Codes & Etiketten
 
 **Codes je Artikel:** Im Artikel (Artikel → antippen → „🏷️ Barcodes / QR-Codes“) lassen sich beliebig viele Codes hinterlegen. Beispiele:

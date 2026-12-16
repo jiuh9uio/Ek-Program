@@ -28,9 +28,10 @@ export function subText(l, { showArea = true } = {}) {
   return [showArea ? l.location_name : '', unitText(l)].filter(Boolean).join(' · ');
 }
 
-const sizes = (tape) => {
+// tight = „knapper Rand“: kaum Weiß vor dem QR-Code und hinter dem Text, Länge millimetergenau
+const sizes = (tape, tight = false) => {
   const ph = TAPES[tape] || TAPES[DEFAULT_TAPE];
-  return { ph, name: ph * 0.3, mm: ph * 0.22, sub: ph * 0.19, pad: 2 };
+  return { ph, name: ph * 0.3, mm: ph * 0.22, sub: ph * 0.19, pad: tight ? 0.5 : 2 };
 };
 
 /** Textbreite in mm (echte Schrift per Canvas gemessen; Schätzung als Rückfall). */
@@ -44,9 +45,9 @@ function textMm(text, fontMm, weight) {
   } catch { return text.length * fontMm * 0.55; }
 }
 
-/** Länge, die für alle gewählten Etiketten reicht (auf 5 mm gerundet, 30–100 mm). */
-export function autoLength(labels, tape, { showMinMax = true, showArea = true } = {}) {
-  const z = sizes(tape);
+/** Länge, die für alle gewählten Etiketten reicht (auf 5 mm gerundet, 30–100 mm; knapp: auf 1 mm, ab 15 mm). */
+export function autoLength(labels, tape, { showMinMax = true, showArea = true, tight = false } = {}) {
+  const z = sizes(tape, tight);
   let text = 0;
   for (const l of labels) {
     const name = String(l.name || '');
@@ -60,13 +61,14 @@ export function autoLength(labels, tape, { showMinMax = true, showArea = true } 
     if (mm) nameW += 2 + textMm(mm, z.mm, 800);
     text = Math.max(text, nameW, textMm(subText(l, { showArea }), z.sub, 400));
   }
+  if (tight) return Math.min(100, Math.max(15, Math.ceil(z.pad + z.ph + 2.5 + text * 1.03 + z.pad)));
   const len = z.pad + z.ph + 2.5 + text * 1.04 + z.pad + 1;
   return Math.min(100, Math.max(30, Math.ceil(len / 5) * 5));
 }
 
 /** Ein Etikett als HTML (Breite = Länge auf dem Band, Höhe = Bandbreite). */
-export function tapeLabelHtml(l, { tape = DEFAULT_TAPE, len = 50, showMinMax = true, showArea = true } = {}) {
-  const z = sizes(tape);
+export function tapeLabelHtml(l, { tape = DEFAULT_TAPE, len = 50, showMinMax = true, showArea = true, tight = false } = {}) {
+  const z = sizes(tape, tight);
   let qr = '';
   try { qr = qrSvg(l.code, { size: `${z.ph}mm`, quiet: 1 }); } catch { qr = ''; }
   const sub = subText(l, { showArea });
