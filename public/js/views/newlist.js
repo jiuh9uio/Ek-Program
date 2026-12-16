@@ -23,6 +23,7 @@ export async function newListWizard() {
   const m = modal({
     title: 'Einkauf starten', wide: true,
     body: `<form id="wf" class="form-grid">
+      ${can('list.create') ? `<button type="button" class="phone-start" id="phone-start">${icon('phone', { size: 28 })}<span><strong>Mit dem Handy scannen</strong><small>QR-Code am PC scannen, dann rumgehen und die Etiketten scannen – alles landet hier auf der Liste.</small></span></button>` : ''}
       ${counting && rounds.length ? `<div class="field"><span>Deine Einkaufsrunden – antippen und los</span><div class="round-tiles">${rounds.map((r) => `<span class="round-tile"><button type="button" class="round-btn" data-round="${r.id}">${icon('play', { size: 14 })} ${esc(r.name)}</button><button type="button" class="round-del" data-del-round="${r.id}" title="Runde löschen" aria-label="Runde löschen">${icon('x', { size: 14 })}</button></span>`).join('')}</div></div>
         <p class="muted small">… oder neu auswählen:</p>` : ''}
       ${counting ? `<div class="field"><span>Wo kaufst du ein?</span><div class="sup-tiles">
@@ -68,6 +69,16 @@ export async function newListWizard() {
     const supId = Number(f.querySelector('input[name=sup]:checked')?.value) || null;
     return { supplier_ids: supId ? [supId] : [], location_ids: pick('loc'), category_ids: pick('cat'), only_due: f.only_due.checked, only_minmax: f.only_minmax.checked };
   }
+  m.body.querySelector('#phone-start')?.addEventListener('click', async (e) => {
+    e.currentTarget.disabled = true;
+    try {
+      const day = new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
+      const l = await post('/api/lists', { title: m.body.querySelector('#wf').title.value || `Rundgang mit Handy ${day}` });
+      m.close();
+      try { sessionStorage.setItem('ek.openLink', String(l.id)); } catch { /* egal */ }
+      navigate(`/lists/${l.id}`);
+    } catch (err) { e.currentTarget.disabled = false; toast(err.message, 'error'); }
+  });
   m.body.querySelectorAll('[data-round]').forEach((b) => b.addEventListener('click', () => { m.close(); startRound(rounds.find((r) => r.id === Number(b.dataset.round))); }));
   m.body.querySelectorAll('[data-del-round]').forEach((b) => b.addEventListener('click', async () => {
     const r = rounds.find((x) => x.id === Number(b.dataset.delRound));

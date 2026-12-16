@@ -1,5 +1,6 @@
 // Einkaufslisten: Übersicht, Detail, Statusworkflow, Wareneingang, Druck & PDF, Historie.
 import { hasPack, packText } from '../packs.js';
+import { phoneLinkDialog } from './phonelink.js';
 import { get, post, put, del } from '../api.js';
 import { orderText, esc, fmtQty, fmtEur, fmtDateTime, unitFor, parseNum, listBadge, LIST_STATUS, toast, modal, confirmDialog, promptDialog, debounce, matches, options, emptyState, download } from '../ui.js';
 import { pushScanHandler } from '../scanner.js';
@@ -74,6 +75,7 @@ async function renderDetail(el, { can, setTitle, setActions }, id) {
   function renderActions() {
     const s = list.status;
     const b = [];
+    if (['draft', 'ready'].includes(s) && can('list.create')) b.push(['phone', `${icon('phone')} Handy verbinden`, '']);
     if (s === 'draft' && can('list.create')) b.push(['ready', `${icon('check')} Fertigstellen`, 'btn-primary']);
     if (['draft', 'ready', 'ordered', 'partial'].includes(s) && can('print') && list.items.length) b.push(['order', `${icon('send')} Bestellen`, 'btn-primary']);
     if (['draft', 'ready'].includes(s) && can('orders.approve')) b.push(['ordered', 'Als bestellt markieren', '']);
@@ -93,6 +95,7 @@ async function renderDetail(el, { can, setTitle, setActions }, id) {
 
   async function onAction(a) {
     try {
+      if (a === 'phone') return phoneLinkDialog(list, { onChange: () => reload(), onClose: () => reload() });
       if (a === 'order') return orderDialog(id, { onDone: () => reload() });
       if (a === 'print') return printBonDialog(id, { onDone: () => reload() });
       if (a === 'pdf') return pdfOptionsDialog(id);
@@ -426,6 +429,10 @@ async function renderDetail(el, { can, setTitle, setActions }, id) {
   }
 
   draw();
+  // „Einkauf starten → Mit dem Handy scannen“: Kopplungs-Dialog gleich öffnen
+  try {
+    if (sessionStorage.getItem('ek.openLink') === String(id)) { sessionStorage.removeItem('ek.openLink'); phoneLinkDialog(list, { onChange: () => reload(), onClose: () => reload() }); }
+  } catch { /* egal */ }
   // Andere Geräte könnten parallel ändern → regelmäßig aktualisieren, wenn nichts fokussiert ist
   const timer = setInterval(async () => {
     if (document.hidden || document.querySelector('.modal-backdrop') || ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;

@@ -64,7 +64,8 @@ const ALLOWED = (p) => p === '/m' || p.startsWith('/m/') || p.startsWith('/api/m
 
 /** Steuerung des WLAN-Zugangs (https, eigener Port). */
 function createControl({ db, server, config, log = console }) {
-  const state = { listener: null, port: null, error: null };
+  // forced: läuft auch ohne eingeschalteten Handy-Zugang, solange ein Handy mit einer Liste am PC gekoppelt wird
+  const state = { listener: null, port: null, error: null, forced: false };
 
   function stop() {
     if (state.listener) { try { state.listener.close(); } catch { /* egal */ } }
@@ -74,7 +75,7 @@ function createControl({ db, server, config, log = console }) {
   async function apply() {
     const s = settings(db);
     state.error = null;
-    if (!s.enabled) { stop(); return status(); }
+    if (!s.enabled && !state.forced) { stop(); return status(); }
     if (state.listener && state.port === s.port) return status();
     stop();
     let cert;
@@ -99,7 +100,7 @@ function createControl({ db, server, config, log = console }) {
   function status() {
     const s = settings(db);
     const port = state.port;
-    const running = s.enabled && !!state.listener;
+    const running = (s.enabled || state.forced) && !!state.listener;
     const addrs = lanAddresses();
     return {
       enabled: s.enabled, port: s.port, running, error: state.error,
@@ -108,7 +109,12 @@ function createControl({ db, server, config, log = console }) {
     };
   }
 
-  return { apply, stop, status };
+  /** Für das Koppeln mit einer Liste: Zugang im WLAN starten, auch wenn der Handy-Zugang für Mitarbeiter aus ist. */
+  async function ensure() { state.forced = true; return apply(); }
+  /** Basis-Adressen https://IP:Port (ohne Pfad), nur wenn der Zugang läuft. */
+  function bases() { return state.listener ? lanAddresses().map((a) => `https://${a.address}:${state.port}`) : []; }
+
+  return { apply, stop, status, ensure, bases };
 }
 
 module.exports = { tls, settings, newKey, keyOk, lanAddresses, createControl, DEFAULT_PORT };

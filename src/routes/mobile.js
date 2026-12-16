@@ -88,9 +88,81 @@ module.exports = function register(router, { runtime = {} } = {}) {
     return { ok: true };
   });
 
-  /** Handy-Sitzung prüfen: Zugang aktiv und Konto weiterhin freigegeben. */
+  // ---------------- Handy mit einer Liste am PC koppeln ----------------
+  // Kopplungs-Codes leben nur im Speicher (15 Minuten gültig, mehrere Handys pro Code möglich).
+  const pairs = new Map();
+  const PAIR_MS = 15 * 60 * 1000;
+  const prune = () => { const now = Date.now(); for (const [k, x] of pairs) if (x.exp < now) pairs.delete(k); };
+  const LINKABLE = ['draft', 'ready'];
+  const linkedPhones = (db, listId) => db.all("SELECT user_agent, created_at, last_seen_at FROM sessions WHERE kind = 'mobile' AND list_id = ? AND expires_at > ? ORDER BY created_at", listId, new Date().toISOString())
+    .map((r) => ({ device: deviceName(r.user_agent), since: r.created_at, last_seen: r.last_seen_at }));
+  const deviceName = (ua) => {
+    const s = String(ua || '');
+    const m = /Android[^;)]*;\s*([^;)]+?)(?:\s+Build|\))/.exec(s);
+    if (/iPhone/.test(s)) return 'iPhone';
+    if (/iPad/.test(s)) return 'iPad';
+    if (m && !/^(K|wv)$/.test(m[1].trim())) return m[1].trim();
+    return /Android/.test(s) ? 'Android-Handy' : 'Handy';
+  };
+
+  router.post('/api/mobile/link', { perm: 'list.create' }, async ({ db, user, body }) => {
+    const listId = v.id(body.list_id, 'list_id', { required: true, label: 'Liste' });
+    const list = db.get('SELECT id, number, status FROM purchase_lists WHERE id = ?', listId);
+    if (!list) throw notFound('Einkaufsliste nicht gefunden.');
+    if (!LINKABLE.includes(list.status)) throw unprocessable(`Liste ${list.number} ist nicht mehr offen – Handy verbinden geht nur bei Entwurf oder fertigen Listen.`);
+    if (!control()) throw unprocessable('Der Handy-Zugang ist in dieser Umgebung nicht verfügbar.');
+    const st = await control().ensure();
+    if (!st.running) throw unprocessable(st.error || 'Der Zugang im WLAN konnte nicht gestartet werden.');
+    prune();
+    const token = require('node:crypto').randomBytes(18).toString('base64url');
+    pairs.set(token, { list_id: listId, user_id: user.id, exp: Date.now() + PAIR_MS });
+    audit(db, user, 'Handy-Kopplung gestartet', 'list', listId, { liste: list.number });
+    return { token, urls: control().bases().map((b) => `${b}/m/#p=${token}`), expires_in: PAIR_MS / 1000, phones: linkedPhones(db, listId) };
+  });
+
+  // PC fragt regelmäßig: verbundene Handys und Stand der Liste
+  router.get('/api/mobile/link/:listId/status', { perm: 'list.create' }, ({ db, params }) => {
+    const listId = Number(params.listId);
+    const list = db.get('SELECT id, updated_at FROM purchase_lists WHERE id = ?', listId);
+    if (!list) throw notFound('Einkaufsliste nicht gefunden.');
+    const items = db.all(`SELECT pi.qty, pi.updated_at, COALESCE(a.name, pi.free_name) AS name, u.name AS unit_name, u.plural AS unit_plural, a.units_per_order, ou.name AS order_unit_name, ou.plural AS order_unit_plural
+      FROM purchase_items pi LEFT JOIN articles a ON a.id = pi.article_id LEFT JOIN units u ON u.id = a.unit_id LEFT JOIN units ou ON ou.id = a.order_unit_id
+      WHERE pi.list_id = ? ORDER BY pi.updated_at DESC, pi.id DESC`, listId);
+    return { phones: linkedPhones(db, listId), positions: items.length, rev: `${list.updated_at}|${items.length}`, recent: items.slice(0, 8) };
+  });
+
+  router.delete('/api/mobile/link/:listId', { perm: 'list.create' }, ({ db, user, params }) => {
+    const listId = Number(params.listId);
+    for (const [k, x] of pairs) if (x.list_id === listId) pairs.delete(k);
+    const n = db.run("DELETE FROM sessions WHERE kind = 'mobile' AND list_id = ?", listId).changes;
+    if (n) audit(db, user, 'Handy-Kopplung getrennt', 'list', listId, { handys: n });
+    return { ok: true, removed: n };
+  });
+
+  // Handy: Kopplungs-Code aus dem QR-Code einlösen → angemeldet als die Person am PC, nur für diese Liste
+  router.post('/api/mobile/pair', { auth: false }, ({ db, body, req, setCookie }) => {
+    prune();
+    const x = pairs.get(String(body.p || ''));
+    if (!x) throw new HttpError(403, 'Dieser QR-Code ist abgelaufen. Bitte am PC „Handy verbinden“ neu öffnen und nochmal scannen.');
+    const list = db.get('SELECT id, number, status FROM purchase_lists WHERE id = ?', x.list_id);
+    if (!list || !LINKABLE.includes(list.status)) throw new HttpError(403, 'Diese Einkaufsliste ist nicht mehr offen.');
+    const u = db.get('SELECT * FROM users WHERE id = ? AND active = 1', x.user_id);
+    if (!u) throw forbidden('Das Konto am PC ist nicht mehr aktiv.');
+    const token = A.createSession(db, u.id, req.headers['user-agent'], 'mobile');
+    db.run('UPDATE sessions SET list_id = ? WHERE token = ?', list.id, token);
+    setCookie(token, 60 * 60 * 12);
+    L.logEvent(db, list.id, u, 'Handy verbunden', { geraet: deviceName(req.headers['user-agent']) });
+    return { user: { id: u.id, display_name: u.display_name }, list: { id: list.id, number: list.number } };
+  });
+
+  /** Handy-Sitzung prüfen: Zugang aktiv und Konto weiterhin freigegeben (bzw. gekoppelte Liste noch offen). */
   const guard = (db, user) => {
     if (user.session_kind !== 'mobile') return;
+    if (user.session_list_id) {
+      const l = db.get('SELECT status FROM purchase_lists WHERE id = ?', user.session_list_id);
+      if (!l || !LINKABLE.includes(l.status)) throw new HttpError(401, 'Die Liste am PC ist nicht mehr offen – Verbindung beendet.');
+      return;
+    }
     const s = MO.settings(db);
     if (!s.enabled || !s.user_ids.includes(user.id)) throw new HttpError(401, 'Der Handy-Zugang wurde geändert. Bitte neu anmelden.');
   };
@@ -98,7 +170,46 @@ module.exports = function register(router, { runtime = {} } = {}) {
   router.get('/api/mobile/me', { auth: true }, ({ db, user }) => {
     guard(db, user);
     const printer = db.get('SELECT id FROM printers WHERE active = 1 LIMIT 1');
-    return { user: { id: user.id, display_name: user.display_name }, company: db.getSetting('company_name', ''), can_print: !!printer };
+    const link = user.session_list_id ? db.get('SELECT id, number, title FROM purchase_lists WHERE id = ?', user.session_list_id) : null;
+    return { user: { id: user.id, display_name: user.display_name }, company: db.getSetting('company_name', ''), can_print: !!printer, link };
+  });
+
+  // ---- gekoppelt: direkt in die Liste am PC schreiben ----
+  const linked = (db, user) => {
+    guard(db, user);
+    if (!user.session_list_id) throw unprocessable('Dieses Handy ist mit keiner Liste am PC verbunden.');
+    return user.session_list_id;
+  };
+  const linkItems = (db, listId) => db.all(`SELECT pi.article_id AS id, a.name, pi.qty, u.name AS unit, u.plural AS unit_plural, ou.name AS order_unit, ou.plural AS order_unit_plural,
+      a.units_per_order AS upo, l.name AS location, CASE WHEN a.max_stock > 0 THEN a.max_stock END AS max
+    FROM purchase_items pi JOIN articles a ON a.id = pi.article_id LEFT JOIN units u ON u.id = a.unit_id LEFT JOIN units ou ON ou.id = a.order_unit_id LEFT JOIN locations l ON l.id = a.location_id
+    WHERE pi.list_id = ? ORDER BY pi.updated_at DESC, pi.id DESC`, listId)
+    .map((r) => (Number(r.upo) > 1 && r.order_unit ? r : { ...r, order_unit: null, order_unit_plural: null, upo: 1 }));
+
+  router.get('/api/mobile/link/items', { auth: true }, ({ db, user }) => {
+    const listId = linked(db, user);
+    const l = db.get('SELECT id, number, title FROM purchase_lists WHERE id = ?', listId);
+    return { list: l, items: linkItems(db, listId) };
+  });
+
+  router.post('/api/mobile/link/set', { auth: true }, ({ db, user, perms, body }) => {
+    const listId = linked(db, user);
+    const articleId = v.id(body.article_id, 'article_id', { required: true, label: 'Artikel' });
+    const qty = v.num(body.qty, 'qty', { required: true, min: 0, max: 1e6, label: 'Menge' });
+    const can = (p) => p === 'list.exceed_max' || perms.includes(p);
+    if (qty === 0) {
+      const it = db.get('SELECT id FROM purchase_items WHERE list_id = ? AND article_id = ?', listId, articleId);
+      if (it) L.removeItem(db, user, can, listId, it.id);
+    } else L.upsertItem(db, user, can, listId, articleId, { qty, mode: 'set', source: 'mobile' });
+    return { items: linkItems(db, listId) };
+  });
+
+  router.post('/api/mobile/link/end', { auth: true }, ({ db, user, token, setCookie }) => {
+    const listId = user.session_list_id;
+    db.run("DELETE FROM sessions WHERE token = ? AND kind = 'mobile'", token);
+    setCookie('', 0);
+    if (listId) L.logEvent(db, listId, user, 'Handy-Einkauf beendet', null);
+    return { ok: true };
   });
 
   const articleInfo = (db, id) => {

@@ -73,7 +73,7 @@ function createSession(db, userId, userAgent, kind = 'app') {
 
 function resolveSession(db, token) {
   if (!token) return null;
-  const row = db.get(`SELECT s.token, s.expires_at, s.kind AS session_kind, u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?`, token);
+  const row = db.get(`SELECT s.token, s.expires_at, s.kind AS session_kind, s.list_id AS session_list_id, u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?`, token);
   if (!row) return null;
   if (!row.active || row.expires_at < new Date().toISOString()) {
     db.run('DELETE FROM sessions WHERE token = ?', token);

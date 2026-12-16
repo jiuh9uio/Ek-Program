@@ -356,4 +356,8 @@ module.exports = [
   `
   ALTER TABLE sessions ADD COLUMN kind TEXT NOT NULL DEFAULT 'app';
   `,
+  // ---------- Migration 9: Handy mit einer Einkaufsliste am PC koppeln ----------
+  `
+  ALTER TABLE sessions ADD COLUMN list_id INTEGER REFERENCES purchase_lists(id) ON DELETE CASCADE;
+  `,
 ];

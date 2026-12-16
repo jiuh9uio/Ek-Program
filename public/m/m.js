@@ -1,4 +1,5 @@
 // Handy-Einkauf für Mitarbeiter: Konto wählen → Artikel per QR-Code scannen → Menge → Warenkorb → Bestätigen.
+// Gekoppelt mit dem PC (QR-Code aus „Handy verbinden“): jeder Artikel landet sofort in der Liste am PC.
 const $app = document.getElementById('app');
 const $sheet = document.getElementById('sheet-root');
 const $toast = document.getElementById('toast');
@@ -52,7 +53,7 @@ async function api(method, url, body) {
 }
 
 // ---------------------------------------------------------------- Zustand
-const S = { key: null, me: null, company: '', canPrint: false };
+const S = { key: null, me: null, company: '', canPrint: false, link: null, items: [] };
 const cartKey = () => `cart.${S.me ? S.me.id : 0}`;
 const cart = {
   all: () => store.get(cartKey(), []),
@@ -66,6 +67,22 @@ const cart = {
   remove(id) { cart.save(cart.all().filter((x) => x.id !== id)); },
   qtyOf(id) { const x = cart.all().find((i) => i.id === id); return x ? x.qty : 0; },
 };
+/** Was gerade gesammelt wird: gekoppelt = Liste am PC (Server), sonst der Warenkorb auf dem Handy. */
+const basket = {
+  all: () => (S.link ? S.items : cart.all()),
+  count: () => basket.all().length,
+  qtyOf: (id) => { const x = basket.all().find((i) => i.id === id); return x ? x.qty : 0; },
+  async put(a, qty) {
+    if (!S.link) return cart.put(a, qty);
+    S.items = (await api('POST', '/api/mobile/link/set', { article_id: a.id, qty })).items;
+  },
+  async remove(id) {
+    if (!S.link) return cart.remove(id);
+    S.items = (await api('POST', '/api/mobile/link/set', { article_id: id, qty: 0 })).items;
+  },
+  async refresh() { if (S.link) { const r = await api('GET', '/api/mobile/link/items'); S.items = r.items; S.link = r.list; } },
+};
+
 /** Menge in der Anzeigeeinheit (Kasten, falls vorhanden) – intern immer Grundeinheit. */
 const shown = (a, base) => (a.order_unit ? base / (a.upo || a.units_per_order || 1) : base);
 const unitWord = (a, n) => (a.order_unit ? (n === 1 ? a.order_unit : a.order_unit_plural || a.order_unit) : (n === 1 ? a.unit : a.unit_plural || a.unit)) || '';
@@ -76,9 +93,14 @@ async function boot() {
   const h = new URLSearchParams(location.hash.slice(1));
   if (h.get('k')) { store.set('key', h.get('k')); history.replaceState(null, '', location.pathname); }
   S.key = store.get('key', null);
+  if (h.get('p')) {
+    history.replaceState(null, '', location.pathname);
+    try { await api('POST', '/api/mobile/pair', { p: h.get('p') }); buzz([40, 40, 80]); } catch (e) { return fatal(e.message, e.status !== 403); }
+  }
   try {
     const me = await api('GET', '/api/mobile/me');
-    S.me = me.user; S.company = me.company; S.canPrint = me.can_print;
+    S.me = me.user; S.company = me.company; S.canPrint = me.can_print; S.link = me.link || null;
+    if (S.link) { await basket.refresh(); return linkedStart(); }
     return home();
   } catch (e) {
     if (e.status && e.status !== 401 && e.status !== 403) return fatal(e.message);
@@ -133,6 +155,7 @@ async function logout() {
 
 /** Sitzung abgelaufen o. ä. → zurück zur Kontoauswahl, Warenkorb bleibt erhalten. */
 function handle(e) {
+  if (e.status === 401 && S.link) { S.link = null; S.items = []; document.querySelector('.cam')?.remove(); closeSheet(); return linkEnded(e.message); }
   if (e.status === 401) { toast('Bitte Konto neu wählen.'); S.me = null; pick(); return; }
   toast(e.message, true);
 }
@@ -160,27 +183,29 @@ async function home() {
 
 // ---------------------------------------------------------------- Warenkorb
 function shop() {
-  const items = cart.all();
-  $app.innerHTML = `<header class="top"><button class="icon-btn" id="back" aria-label="Zurück">${icon('back')}</button>
-      <h1>Einkauf<span class="sub">${esc(S.me.display_name)}</span></h1></header>
+  const items = basket.all();
+  const L = S.link;
+  $app.innerHTML = `<header class="top">${L ? '' : `<button class="icon-btn" id="back" aria-label="Zurück">${icon('back')}</button>`}
+      <h1>${L ? `Liste ${esc(L.number)}` : 'Einkauf'}<span class="sub">${L ? `${icon('check', 'tiny')} Mit dem PC verbunden` : esc(S.me.display_name)}</span></h1></header>
     <div class="wrap">
       <button class="scan-cta" id="scan">${icon('scan')}Artikel scannen<small>${liveOk() ? 'Kamera an – Etiketten nacheinander scannen' : 'QR-Code am Regal fotografieren'}</small></button>
       <label class="search">${icon('search')}<input id="q" type="search" placeholder="Oder Artikel suchen …" autocomplete="off" enterkeyhint="search"></label>
       <div class="results" id="res"></div>
-      <div class="section-h"><span>Warenkorb</span><span>${items.length} Artikel</span></div>
+      <div class="section-h"><span>${L ? 'Auf der Liste am PC' : 'Warenkorb'}</span><span>${items.length} Artikel</span></div>
       <div class="lines">${items.length ? items.map((a) => `<div class="line" data-id="${a.id}">
           <button class="txt" data-edit><div class="name">${esc(a.name)}</div><div class="meta">${esc(a.location || '')}</div></button>
           <span class="qty">${esc(qtyText(a, a.qty))}</span>
           <button class="icon-btn" data-del aria-label="Entfernen">${icon('x')}</button></div>`).join('')
     : '<div class="empty">Noch leer. Ersten Artikel scannen.</div>'}</div>
     </div>
-    <div class="bar"><button class="btn btn-primary btn-big" id="confirm" ${items.length ? '' : 'disabled'}>${icon('check')}Bestätigen${items.length ? ` · ${items.length} Artikel` : ''}</button></div>`;
-  document.getElementById('back').onclick = home;
+    <div class="bar">${L ? `<button class="btn btn-primary btn-big" id="finish">${icon('check')}Fertig – am PC weiter${items.length ? ` · ${items.length} Artikel` : ''}</button>`
+    : `<button class="btn btn-primary btn-big" id="confirm" ${items.length ? '' : 'disabled'}>${icon('check')}Bestätigen${items.length ? ` · ${items.length} Artikel` : ''}</button>`}</div>`;
+  if (L) document.getElementById('finish').onclick = finishLinked;
+  else { document.getElementById('back').onclick = home; document.getElementById('confirm').onclick = confirmView; }
   document.getElementById('scan').onclick = scan;
-  document.getElementById('confirm').onclick = confirmView;
   $app.querySelectorAll('.line[data-id]').forEach((row) => {
     const id = Number(row.dataset.id);
-    row.querySelector('[data-del]').onclick = () => { cart.remove(id); buzz(); shop(); };
+    row.querySelector('[data-del]').onclick = async () => { try { await basket.remove(id); buzz(); shop(); } catch (e) { handle(e); } };
     row.querySelector('[data-edit]').onclick = async () => {
       try { qtySheet(await api('GET', `/api/mobile/article/${id}`)); } catch (e) { handle(e); }
     };
@@ -214,7 +239,7 @@ async function search(q) {
 function closeSheet() { $sheet.innerHTML = ''; }
 function qtySheet(a, { onClose = null } = {}) {
   $toast.className = '';
-  const inCart = cart.qtyOf(a.id);
+  const inCart = basket.qtyOf(a.id);
   const step = 1;
   const startBase = inCart || a.suggested || (a.order_unit ? a.units_per_order : 1);
   const facts = [
@@ -228,7 +253,7 @@ function qtySheet(a, { onClose = null } = {}) {
     <div class="muted small">${esc([a.location, a.order_unit ? `${a.order_unit} à ${fmt(a.units_per_order)} ${a.unit_plural || a.unit}` : ''].filter(Boolean).join(' · '))}</div>
     <div class="facts">${facts.map(([k, v]) => `<div class="fact"><span>${k}</span><b>${esc(v)}</b></div>`).join('')}</div>
     ${a.on_order > 0 ? `<div class="hint">${icon('alert')}<div>Schon bestellt bzw. auf einer offenen Liste: ${esc(qtyText(a, a.on_order))}</div></div>` : ''}
-    ${inCart ? `<div class="hint ok">${icon('check')}<div>Steht schon im Warenkorb – hier die neue Menge eingeben.</div></div>` : ''}
+    ${inCart ? `<div class="hint ok">${icon('check')}<div>Steht schon ${S.link ? 'auf der Liste' : 'im Warenkorb'} (${esc(qtyText(a, inCart))}) – hier die neue Menge eingeben.</div></div>` : ''}
     <div class="stepper"><button type="button" id="minus" aria-label="weniger">−</button>
       <input id="qty" inputmode="decimal" value="${fmt(shown(a, startBase))}" aria-label="Menge">
       <button type="button" id="plus" aria-label="mehr">+</button></div>
@@ -237,9 +262,9 @@ function qtySheet(a, { onClose = null } = {}) {
     ${a.suggested > 0 && a.suggested !== startBase ? `<button class="btn btn-ghost" id="sug">Vorschlag bis MAX: ${esc(qtyText(a, a.suggested))}</button>` : ''}
     <div class="row2" style="margin-top:8px">
       <button class="btn" id="cancel">Abbrechen</button>
-      <button class="btn btn-primary" id="ok">${inCart ? 'Ändern' : 'In den Warenkorb'}</button>
+      <button class="btn btn-primary" id="ok">${inCart ? 'Ändern' : S.link ? 'Auf die Liste' : 'In den Warenkorb'}</button>
     </div>
-    ${inCart ? `<button class="btn btn-ghost" id="rm" style="color:var(--danger);margin-top:6px">${icon('trash')}Aus dem Warenkorb</button>` : ''}
+    ${inCart ? `<button class="btn btn-ghost" id="rm" style="color:var(--danger);margin-top:6px">${icon('trash')}${S.link ? 'Von der Liste nehmen' : 'Aus dem Warenkorb'}</button>` : ''}
   </div></div>`;
   const inp = document.getElementById('qty');
   const toBase = (n) => (a.order_unit ? n * a.units_per_order : n);
@@ -262,15 +287,21 @@ function qtySheet(a, { onClose = null } = {}) {
   document.getElementById('cancel').onclick = cancel;
   document.getElementById('bg').addEventListener('click', (e) => { if (e.target.id === 'bg') cancel(); });
   const rm = document.getElementById('rm');
-  if (rm) rm.onclick = () => { cart.remove(a.id); closeSheet(); if (onClose) onClose(false); else shop(); };
-  document.getElementById('ok').onclick = () => {
+  if (rm) rm.onclick = async () => {
+    rm.disabled = true;
+    try { await basket.remove(a.id); } catch (e) { rm.disabled = false; return handle(e); }
+    closeSheet(); if (onClose) onClose(false); else shop();
+  };
+  const okBtn = document.getElementById('ok');
+  okBtn.onclick = async () => {
     const n = num(inp.value);
     if (!(n > 0)) { toast('Bitte eine Menge größer als 0 eingeben.', true); inp.focus(); return; }
-    cart.put(a, Math.round(toBase(n) * 1000) / 1000);
+    okBtn.disabled = true;
+    try { await basket.put(a, Math.round(toBase(n) * 1000) / 1000); } catch (e) { okBtn.disabled = false; return handle(e); }
     buzz(60);
     closeSheet();
     if (onClose) return onClose(true, `${a.name}: ${qtyText(a, toBase(n))}`);
-    toast(`${a.name}: ${qtyText(a, toBase(n))} im Warenkorb`);
+    toast(`${a.name}: ${qtyText(a, toBase(n))} ${S.link ? 'auf der Liste' : 'im Warenkorb'}`);
     shop();
   };
   check();
@@ -364,7 +395,7 @@ async function liveScan() {
   video.srcObject = stream;
   const track = stream.getVideoTracks()[0];
   let closed = false; let paused = false; let lastCode = ''; let lastAt = 0;
-  const count = () => { const n = cart.count(); box.querySelector('#camcount').textContent = n ? `Fertig · ${n} Artikel` : 'Fertig'; };
+  const count = () => { const n = basket.count(); box.querySelector('#camcount').textContent = n ? `Fertig · ${n} Artikel` : 'Fertig'; };
   count();
   const cam = {
     close() { if (closed) return; closed = true; stream.getTracks().forEach((t) => t.stop()); box.remove(); closeSheet(); shop(); },
@@ -447,5 +478,31 @@ function doneView(r) {
   };
 }
 
-window.addEventListener('hashchange', () => { if (location.hash.includes('k=')) boot(); });
+// ---------------------------------------------------------------- Gekoppelt mit dem PC
+function linkedStart() {
+  shop();
+  if (liveOk() && !S.items.length) scan();
+  else if (S.items.length) toast(`Verbunden mit Liste ${S.link.number}`);
+}
+
+async function finishLinked() {
+  const n = basket.count();
+  try { await api('POST', '/api/mobile/link/end'); } catch { /* egal – PC hat die Daten schon */ }
+  const listNo = S.link ? S.link.number : '';
+  S.link = null; S.items = []; S.me = null;
+  buzz([60, 60, 120]);
+  $app.innerHTML = `<header class="top"><h1>Fertig<span class="sub">Liste ${esc(listNo)}</span></h1></header>
+    <div class="wrap"><div class="card done"><span class="check">${icon('check')}</span>
+      <h2>Alles am PC</h2>
+      <p class="lead">${n} Artikel stehen auf der Liste <b>${esc(listNo)}</b>. Am PC kannst du sie jetzt prüfen und drucken.</p></div>
+      <p class="muted small center">Für den nächsten Rundgang am PC wieder „Handy verbinden“ öffnen und den QR-Code scannen.</p></div>`;
+}
+
+function linkEnded(msg) {
+  $app.innerHTML = `<header class="top"><h1>Verbindung beendet</h1></header>
+    <div class="wrap"><div class="card"><div class="hint">${icon('alert')}<div>${esc(msg || 'Die Verbindung zum PC wurde beendet.')}</div></div>
+      <p class="muted small">Was du gescannt hast, steht bereits am PC. Für einen neuen Rundgang am PC „Handy verbinden“ öffnen und den QR-Code neu scannen.</p></div></div>`;
+}
+
+window.addEventListener('hashchange', () => { if (location.hash.includes('k=') || location.hash.includes('p=')) boot(); });
 boot();

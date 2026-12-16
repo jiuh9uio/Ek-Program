@@ -180,6 +180,22 @@ Beim **Lieferanten** einmal einstellen, wie die Bestellung rausgeht (*Einstellun
 
 In der fertigen Einkaufsliste (oder auf der Startseite bei „Fertige Einkaufslisten“) auf **„📤 Bestellen“** tippen: Die Übersicht zeigt je Lieferant den Weg und mögliche Probleme (z. B. keine E-Mail-Adresse, kein Drucker, Mindestbestellwert). **„Jetzt bestellen“** schickt alles los. Sind alle Lieferanten erledigt, steht die Liste danach auf „Bestellt“; fehlgeschlagene lassen sich nach dem Beheben erneut schicken.
 
+## Rundgang mit dem Handy (Handy scannt, PC sammelt und druckt)
+
+Am schnellsten erfasst du einen Einkauf so: Du gehst mit dem Handy herum, und am PC entsteht dabei die Liste.
+1. Am PC **Einkauf starten → „Mit dem Handy scannen“** antippen. Das Programm legt eine neue Liste an und zeigt einen **QR-Code**. Bei einer offenen Liste geht das auch über den Knopf **„Handy verbinden“**.
+2. Das Handy muss im selben WLAN sein. Scanne mit der Kamera den QR-Code. Die Seite öffnet sich, und die Kamera scannt sofort am Stück. Eine Kontoauswahl oder ein Passwort braucht es nicht: Das Handy schreibt unter deinem Namen in genau diese Liste.
+3. Geh herum und scanne die Etiketten. Nach jedem Etikett fragt das Handy, wie viel. Die Menge steht sofort am PC, der live mitzählt („Verbunden: Pixel 7 · 12 Positionen“).
+4. Wenn du einen Artikel nochmal scannst, kannst du die Menge ändern. Sie wird nicht doppelt gezählt.
+5. Tippe auf dem Handy **„Fertig – am PC weiter“**. Am PC prüfst du die Liste und druckst sie als Bon, A4 oder PDF, oder du bestellst direkt.
+
+Gut zu wissen:
+- Der QR-Code gilt 15 Minuten, mehrere Handys können gleichzeitig mitscannen.
+- „Handy trennen“ meldet alle Handys sofort ab.
+- Sobald die Liste bestellt oder abgeschlossen ist, endet die Verbindung von selbst.
+- Dafür muss der Mitarbeiter-Handyzugang unten nicht eingeschaltet sein.
+- Beim ersten Mal warnt das Handy wegen des eigenen Zertifikats, siehe unten.
+
 ## Einkauf per Handy (Mitarbeiter scannen mit dem eigenen Handy)
 
 Mitarbeiter brauchen keine App und kein Passwort – nur das Handy im **selben WLAN** wie der PC.
@@ -383,7 +399,7 @@ windows/               Update-Datei, Installer-Ergänzungen
 npm install
 npm start                 # Programmfenster öffnen (Electron)
 npm run server            # nur Kern ohne Fenster: http://localhost:8080
-npm test                  # 92 Tests: Getränke-Katalog/Fass-Portionen/Gebinde, Artikel schnell anlegen, Handy-Einkauf, Bestellen je Lieferant, Runden, Berechnungen, Lager/MHD/Verbrauch, Bestandsbuchungen, Rechte, Druck (simulierte Drucker), PDF, Sicherung
+npm test                  # 94 Tests: Handy mit PC-Liste koppeln, Getränke-Katalog/Fass-Portionen/Gebinde, Artikel schnell anlegen, Handy-Einkauf, Bestellen je Lieferant, Runden, Berechnungen, Lager/MHD/Verbrauch, Bestandsbuchungen, Rechte, Druck (simulierte Drucker), PDF, Sicherung
 npm run build:win         # → dist-app/EK-Service-Setup-<Version>.exe (Installer, unter Windows bauen)
 npm run build:portable    # → dist-app/EK-Service-Programm-<Version>.zip (Programmordner, baubar unter Windows/Linux)
 node scripts/make-icon.js # Programmsymbol assets/icon.ico aus assets/icon.svg neu erzeugen (benötigt Playwright)
