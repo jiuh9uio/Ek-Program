@@ -259,6 +259,7 @@ export const DRINKS = [
   ['Heilbronn Trollinger Rosé lieblich', GKH, WEIN, [H075]],
   ['Heilbronn Schwarzriesling Rosé fruchtig', GKH, WEIN, [H075]],
   ['Heilbronn Edition Ursprung Trollinger Rosé trocken', GKH, WEIN, [H075]],
+  ['Heilbronn Grantschen Rosé trocken', GKH, WEIN, [H075, H10]],
   // Rot
   ['Heilbronn Rotwein', GKH, WEIN, [H10]],
   ['Heilbronn Trollinger trocken', GKH, WEIN, [H10, H075, H025]],
@@ -277,6 +278,9 @@ export const DRINKS = [
   ['Heilbronn Lemberger Edition S feinherb', GKH, WEIN, [H075]],
   ['Heilbronn Lemberger Kabinett trocken', GKH, WEIN, [H075]],
   ['Heilbronn Dornfelder lieblich', GKH, WEIN, [H075]],
+  ['Heilbronn Dornfelder trocken', GKH, WEIN, [H075, H10]],
+  ['Heilbronn Acolon feinherb', GKH, WEIN, [H075, H10]], // lila Etikett
+  ['Heilbronn Acolon fruchtig', GKH, WEIN, [H075, H10]], // oranges Etikett
   ['Heilbronn Spätburgunder feinherb', GKH, WEIN, [H075]],
   ['Heilbronn Schwarzriesling feinfruchtig', GKH, WEIN, [H10]],
   ['Heilbronn Schwarzriesling Edition S trocken', GKH, WEIN, [H10]],
@@ -289,6 +293,7 @@ export const DRINKS = [
   ['Heilbronn Levitage', GKH, WEIN, [HMW]],
   ['Heilbronner Bürgerwein Rotwein Cuvée', GKH, WEIN, [H075, ['1,5 l', 'Flasche', []]]],
   ['Heilbronn HEROS Lemberger trocken', GKH, WEIN, [H075]],
+  ['Heilbronn HEROS Acolon trocken', GKH, WEIN, [H075]],
   ['Heilbronn HEROS Spätburgunder trocken', GKH, WEIN, [H075]],
   ['Heilbronn HEROS Cuvée C trocken', GKH, WEIN, [H075]],
   ['Heilbronn HEROS Grauburgunder trocken', GKH, WEIN, [H075]],
