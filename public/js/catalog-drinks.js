@@ -246,6 +246,7 @@ export const DRINKS = [
   ['Heilbronn Muskateller fruchtig', GKH, WEIN, [H075]],
   ['Heilbronn Gewürztraminer fruchtig', GKH, WEIN, [H075]],
   ['Heilbronn Grauer Burgunder trocken', GKH, WEIN, [H075, HMW]],
+  ['Heilbronn Chardonnay trocken', GKH, WEIN, [H075, H10]],
   ['Heilbronn Blanc de Noir Lemberger feinherb', GKH, WEIN, [H075]],
   ['Heilbronn Sauvitage', GKH, WEIN, [HMW]],
   ['Heilbronn Mähwerk Riesling feinherb', GKH, WEIN, [HMW]],
