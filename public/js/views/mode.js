@@ -16,6 +16,7 @@ export async function render(el, { can, setActions }) {
   if (!can('stock.count')) prefs.mode = 'quick';
   let data = await get('/api/mode');
   let search = '';
+  const stepSingle = new Set(); // Artikel, bei denen −/+ einzeln statt in Kästen/Kartons zählt
   const byId = new Map(data.articles.map((a) => [a.id, a]));
   const seq = new Map();          // Änderungszähler je Artikel (veraltete Antworten ignorieren)
   const retryQueue = new Map();   // nicht gespeicherte Änderungen (Offline)
@@ -117,6 +118,7 @@ export async function render(el, { can, setActions }) {
             <button data-act="qty+" aria-label="Bestellmenge plus">+</button>
             <span class="stepper-unit">${esc(unit(qtyVal || 2))}</span>
           </div>
+          ${Number(a.units_per_order) > 1 && a.order_unit_name && a.order_unit_name !== 'Fass' ? `<div class="seg seg-xs step-mode">${qtyVal ? `<span class="small text-blue step-mixed">${esc(orderText(qtyVal, a).main)}</span>` : ''}<button data-act="sm-single" class="${stepSingle.has(a.id) ? 'on' : ''}">± 1 ${esc(a.unit_name || '')}</button><button data-act="sm-pack" class="${stepSingle.has(a.id) ? '' : 'on'}">± 1 ${esc(a.order_unit_name)}</button></div>` : ''}
           <div class="rec">${a.recommended > 0 ? `Empfehlung: <b>${fmtQty(a.recommended)}</b> ${esc(unit(a.recommended))}${orderText(a.recommended, a).base ? ` <span class="text-blue">(${esc(orderText(a.recommended, a).main)})</span>` : ''}` : a.current_stock === null && a.check_result !== 'ok' ? '<span class="muted">Empfehlung nach Bestandseingabe</span>' : '<span class="muted">kein Bedarf</span>'}${a.allowed_max !== null && !can('list.exceed_max') ? ` <span class="muted small">(max. ${fmtQty(a.allowed_max)})</span>` : ''}</div>` : ''}
         </div>
         <div class="mcard-actions">
@@ -226,8 +228,13 @@ export async function render(el, { can, setActions }) {
     const id = Number(card.dataset.id);
     const a = data.articles.find((x) => x.id === id);
     const act = btn.dataset.act;
-    const step = a.step > 0 ? a.step : (a.order_step > 0 ? a.order_step : 1);
+    const step = stepSingle.has(id) ? 1 : a.step > 0 ? a.step : (a.order_step > 0 ? a.order_step : 1);
 
+    if (act === 'sm-single' || act === 'sm-pack') {
+      if (act === 'sm-single') stepSingle.add(id); else stepSingle.delete(id);
+      card.querySelectorAll('[data-act^="sm-"]').forEach((x) => x.classList.toggle('on', x === btn));
+      return;
+    }
     if (act === 'toggle') {
       if (!a.item) { sound.pop(); haptic(12); } else sound.soft();
       if (a.item) { a.item = null; replaceCard(a); qtySavers.get(id)?.cancel(); send(`qty-${id}`, '/api/mode/item', { article_id: id, qty: null }, id); return; }

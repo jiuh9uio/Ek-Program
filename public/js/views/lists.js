@@ -63,6 +63,7 @@ async function renderOverview(el, { can, setActions }) {
 async function renderDetail(el, { can, setTitle, setActions }, id) {
   let list = await get(`/api/lists/${id}`);
   let groupBy = localStorage.getItem('ek.list.group') || 'supplier';
+  const stepSingle = new Set(); // Positionen, bei denen −/+ einzeln (Flaschen) statt in Kästen/Kartons zählt
   let tab = 'items';
   let suppliers = [];
   let printers = [];
@@ -144,7 +145,8 @@ async function renderDetail(el, { can, setTitle, setActions }, id) {
           <td><strong>${esc(i.article_name)}</strong>${i.is_free ? ' <span class="pill pill-extra">Sonderwunsch</span>' : ''}<br><small class="muted">${esc([i.article_no, i.pack_size].filter(Boolean).join(' · '))}</small>
             ${i.note ? `<div class="note-text">„${esc(i.note)}“</div>` : ''}${!i.is_free && !i.article_active ? '<div class="text-red small">Artikel inaktiv</div>' : ''}</td>
           <td class="num">${ed ? `<div class="stepper stepper-sm"><button data-i="qty-">−</button><input data-i="qty" inputmode="decimal" value="${fmtQty(i.qty)}"><button data-i="qty+">+</button></div>` : `<strong>${fmtQty(i.qty)}</strong>`}
-            <small>${esc(unitFor(i.qty, i.unit_name, i.unit_plural))}</small>${orderText(i.qty, i).base ? `<div class="small text-blue"><b>${esc(orderText(i.qty, i).main)}</b></div>` : ''}</td>
+            <small>${esc(unitFor(i.qty, i.unit_name, i.unit_plural))}</small>${orderText(i.qty, i).base ? `<div class="small text-blue"><b>${esc(orderText(i.qty, i).main)}</b></div>` : ''}
+            ${ed && hasPack(i) && i.order_unit_name !== 'Fass' ? `<div class="seg seg-xs step-mode" title="Was −/+ verändert"><button data-i="sm-single" class="${stepSingle.has(i.id) ? 'on' : ''}">± 1 ${esc(i.unit_name || '')}</button><button data-i="sm-pack" class="${stepSingle.has(i.id) ? '' : 'on'}">± 1 ${esc(i.order_unit_name)}</button></div>` : ''}</td>
           <td>${ed ? `<select data-i="supplier">${options(suppliers.filter((s) => s.active || s.id === i.supplier_id), i.supplier_id, { empty: 'Ohne Lieferant' })}</select>` : esc(i.supplier_name || '–')}</td>
           <td>${esc(i.location_name || '–')}</td>
           <td class="num">${ed && can('prices.manage') ? `<input class="input-sm num" data-i="price" inputmode="decimal" value="${Number(i.unit_price_est).toFixed(2).replace('.', ',')}">` : fmtEur(i.unit_price_est)}</td>
@@ -253,9 +255,12 @@ async function renderDetail(el, { can, setTitle, setActions }, id) {
           const { promptDialog } = await import('../ui.js');
           const n = await promptDialog('Bemerkung zur Position:', { title: item.article_name, value: item.note || '' });
           if (n !== null) reload(await put(`/api/lists/${id}/items/${itemId}`, { note: n }));
+        } else if (b.dataset.i === 'sm-single' || b.dataset.i === 'sm-pack') {
+          if (b.dataset.i === 'sm-single') stepSingle.add(itemId); else stepSingle.delete(itemId);
+          tr.querySelectorAll('[data-i^="sm-"]').forEach((x) => x.classList.toggle('on', x === b));
         } else if (b.dataset.i === 'qty-' || b.dataset.i === 'qty+') {
           const inp = tr.querySelector('[data-i="qty"]');
-          const step = item.units_per_order > 1 && item.order_unit_name ? item.units_per_order : (item.order_step > 0 ? item.order_step : 1);
+          const step = stepSingle.has(itemId) ? 1 : item.units_per_order > 1 && item.order_unit_name ? item.units_per_order : (item.order_step > 0 ? item.order_step : 1);
           const cur = parseNum(inp.value) || 0;
           const next = Math.round((cur + (b.dataset.i === 'qty+' ? step : -step)) * 1000) / 1000;
           if (next <= 0) { toast('Menge muss größer 0 sein – zum Entfernen den Papierkorb verwenden.', 'warn'); return; }

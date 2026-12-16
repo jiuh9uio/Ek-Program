@@ -1,4 +1,5 @@
 'use strict';
+const { packSplit, mixedText } = require('../services/packs');
 /**
  * Bon-Layout (geräteunabhängig) und Ausgabe als ESC/POS-Bytes, Epson ePOS-XML oder Text.
  *
@@ -71,6 +72,8 @@ function unitLabel(qty, unit, plural) {
 function orderQty(qty, i) {
   const base = `${fmtQty(qty)} ${unitLabel(qty, i.unit_name, i.unit_plural)}`.trim();
   const upo = Number(i.units_per_order) || 1;
+  const sp = packSplit(qty, i);
+  if (sp) return sp.packs ? { main: mixedText(qty, i), base: `= ${base}` } : { main: base, base: null };
   if (upo > 1 && i.order_unit_name) {
     const n = Math.round((qty / upo) * 1000) / 1000;
     return { main: `${fmtQty(n)} ${unitLabel(n, i.order_unit_name, i.order_unit_plural)}`, base: `= ${base}` };

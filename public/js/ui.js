@@ -178,6 +178,13 @@ export function orderText(qty, a) {
   const baseTxt = `${fmtQty(qty)} ${unitFor(qty, a.unit_name, a.unit_plural)}`.trim();
   if (upo > 1 && a.order_unit_name) {
     const n = Math.round((Number(qty) / upo) * 1000) / 1000;
+    // angebrochenes Gebinde: „1 Karton + 2 Flaschen“ statt „1,333 Kartons“ (Fässer bleiben „1,5 Fässer“)
+    if (a.order_unit_name !== 'Fass' && Math.abs(n - Math.round(n)) > 1e-6) {
+      const packs = Math.floor(Number(qty) / upo + 1e-9);
+      const rest = Math.round((Number(qty) - packs * upo) * 1000) / 1000;
+      const single = `${fmtQty(rest)} ${unitFor(rest, a.unit_name, a.unit_plural)}`.trim();
+      return { n, upo, mixed: true, main: packs ? `${fmtQty(packs)} ${unitFor(packs, a.order_unit_name, a.order_unit_plural)} + ${single}` : single, base: packs ? `= ${baseTxt}` : '', unit: (x) => unitFor(x, a.order_unit_name, a.order_unit_plural) };
+    }
     return { n, upo, main: `${fmtQty(n)} ${unitFor(n, a.order_unit_name, a.order_unit_plural)}`, base: `= ${baseTxt}`, unit: (x) => unitFor(x, a.order_unit_name, a.order_unit_plural) };
   }
   return { n: Number(qty), upo: 1, main: baseTxt, base: '', unit: (x) => unitFor(x, a.unit_name, a.unit_plural) };

@@ -86,6 +86,25 @@ function parseCsv(text) {
   return rows.filter((r) => r.some((x) => x.trim() !== ''));
 }
 
+// ---- Einheiten/Kategorien über den Namen finden oder anlegen (Schnell anlegen, Sammeländerung) ----
+const PLURAL = { Flasche: 'Flaschen', Dose: 'Dosen', Kasten: 'Kästen', Karton: 'Kartons', Fass: 'Fässer', Packung: 'Packungen', Rolle: 'Rollen', Glas: 'Gläser', Kanister: 'Kanister', Beutel: 'Beutel', Stück: 'Stück', Liter: 'Liter', Kilogramm: 'Kilogramm', Tray: 'Trays', Box: 'Boxen', Sack: 'Säcke', Eimer: 'Eimer', Bund: 'Bund', Tüte: 'Tüten', Sixpack: 'Sixpacks' };
+function unitByName(db, name, plural) {
+  const n = String(name || '').trim().slice(0, 40);
+  if (!n) return null;
+  const u = db.get('SELECT id FROM units WHERE name = ? COLLATE NOCASE OR plural = ? COLLATE NOCASE', n, n);
+  if (u) return u.id;
+  const pl = String(plural || '').trim().slice(0, 40) || PLURAL[n] || n.replace(/^Glas /, 'Gläser ');
+  return Number(db.run('INSERT INTO units(name, plural, sort_order) VALUES(?,?,999)', n, pl).lastInsertRowid);
+}
+function categoryByName(db, name) {
+  const n = String(name || '').trim().slice(0, 80);
+  if (!n) return null;
+  const c = db.get("SELECT id FROM categories WHERE department = 'service' AND name = ? COLLATE NOCASE", n);
+  if (c) return c.id;
+  const s = (db.get("SELECT MAX(sort_order) AS m FROM categories WHERE department = 'service'").m || 0) + 10;
+  return Number(db.run("INSERT INTO categories(department, name, sort_order) VALUES('service', ?, ?)", n, s).lastInsertRowid);
+}
+
 module.exports = function register(router) {
   router.get('/api/articles', {}, ({ db, query }) => loadArticles(db, {
     department: query.department || 'service',
@@ -224,23 +243,8 @@ module.exports = function register(router) {
     if (!Array.isArray(body.items) || !body.items.length) throw unprocessable('Keine Artikel angegeben.');
     if (body.items.length > 1000) throw unprocessable('Höchstens 1000 Artikel auf einmal.');
     const t = new Date().toISOString();
-    const PLURAL = { Flasche: 'Flaschen', Dose: 'Dosen', Kasten: 'Kästen', Karton: 'Kartons', Fass: 'Fässer', Packung: 'Packungen', Rolle: 'Rollen', Glas: 'Gläser', Kanister: 'Kanister', Beutel: 'Beutel', Stück: 'Stück', Liter: 'Liter', Kilogramm: 'Kilogramm', Tray: 'Trays', Box: 'Boxen', Sack: 'Säcke', Eimer: 'Eimer', Bund: 'Bund', Tüte: 'Tüten' };
-    const unitId = (name, plural) => {
-      const n = String(name || '').trim().slice(0, 40);
-      if (!n) return null;
-      const u = db.get('SELECT id FROM units WHERE name = ? COLLATE NOCASE OR plural = ? COLLATE NOCASE', n, n);
-      if (u) return u.id;
-      const pl = String(plural || '').trim().slice(0, 40) || PLURAL[n] || n.replace(/^Glas /, 'Gläser ');
-      return Number(db.run('INSERT INTO units(name, plural, sort_order) VALUES(?,?,999)', n, pl).lastInsertRowid);
-    };
-    const catId = (name) => {
-      const n = String(name || '').trim().slice(0, 80);
-      if (!n) return null;
-      const c = db.get("SELECT id FROM categories WHERE department = 'service' AND name = ? COLLATE NOCASE", n);
-      if (c) return c.id;
-      const s = (db.get("SELECT MAX(sort_order) AS m FROM categories WHERE department = 'service'").m || 0) + 10;
-      return Number(db.run("INSERT INTO categories(department, name, sort_order) VALUES('service', ?, ?)", n, s).lastInsertRowid);
-    };
+    const unitId = (name, plural) => unitByName(db, name, plural);
+    const catId = (name) => categoryByName(db, name);
     const created = []; const skipped = [];
     db.transaction(() => {
       for (const [i, it] of body.items.entries()) {
@@ -267,6 +271,40 @@ module.exports = function register(router) {
       if (created.length) audit(db, user, 'Artikel schnell angelegt', 'article', null, { anzahl: created.length, artikel: created.map((c) => c.name).slice(0, 50) });
     });
     return { created, skipped };
+  });
+
+  /**
+   * Sammeländerung: Kategorie, Lagerort, Lieferant und/oder Bestellart für viele Artikel auf einmal.
+   * order_unit: '' = einzeln bestellen, sonst Name der Bestelleinheit (z. B. „Karton“) mit units_per_order.
+   */
+  router.post('/api/articles/bulk', { perm: 'articles.manage' }, ({ db, user, body }) => {
+    const ids = [...new Set((Array.isArray(body.ids) ? body.ids : []).map(Number).filter((n) => Number.isInteger(n) && n > 0))];
+    if (!ids.length) throw unprocessable('Keine Artikel ausgewählt.');
+    if (ids.length > 2000) throw unprocessable('Zu viele Artikel auf einmal.');
+    const set = []; const vals = []; const what = {};
+    const ref = (key, table, label) => {
+      if (body[key] === undefined) return;
+      const v = body[key] === null || body[key] === '' ? null : Number(body[key]);
+      if (v !== null && !db.get(`SELECT id FROM ${table} WHERE id = ?`, v)) throw unprocessable(`${label} nicht gefunden.`);
+      set.push(`${key} = ?`); vals.push(v); what[label] = v;
+    };
+    ref('category_id', 'categories', 'Kategorie');
+    ref('location_id', 'locations', 'Lagerort');
+    ref('supplier_id', 'suppliers', 'Lieferant');
+    if (body.category !== undefined && body.category_id === undefined) { const c = categoryByName(db, body.category); set.push('category_id = ?'); vals.push(c); what.Kategorie = body.category; }
+    if (body.order_unit !== undefined) {
+      const ou = String(body.order_unit || '').trim();
+      const per = Number(String(body.units_per_order ?? '').replace(',', '.'));
+      if (ou && !(per > 1 && per <= 10000)) throw unprocessable('Bitte angeben, wie viele Einheiten in einer Bestelleinheit sind (mehr als 1).');
+      if (ou) { set.push('order_unit_id = ?', 'units_per_order = ?'); vals.push(unitByName(db, ou), per); what.Bestellart = `${ou} à ${per}`; } else { set.push('order_unit_id = NULL', 'units_per_order = 1'); what.Bestellart = 'einzeln'; }
+    }
+    if (!set.length) throw unprocessable('Nichts zu ändern.');
+    const t = new Date().toISOString();
+    db.transaction(() => {
+      for (const id of ids) db.run(`UPDATE articles SET ${set.join(', ')}, updated_at = ? WHERE id = ?`, ...vals, t, id);
+      audit(db, user, 'Artikel gesammelt geändert', 'article', null, { anzahl: ids.length, ...what });
+    });
+    return { updated: ids.length };
   });
 
   router.put('/api/articles/:id', { perm: ['articles.manage', 'minmax.manage', 'prices.manage'] }, (ctx) => {

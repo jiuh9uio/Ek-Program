@@ -9,12 +9,15 @@ const P = require('./printing');
 const receipt = require('../print/receipt');
 const { listPdf } = require('../print/pdf');
 const { audit } = require('./audit');
+const { mixedText } = require('./packs');
 const { unprocessable } = require('../http/core');
 
 const VIA_LABELS = { email: 'E-Mail', print: 'Bon drucken', none: 'Nicht senden' };
 const fmtN = (n) => String(Math.round(n * 1000) / 1000).replace('.', ',');
 
 function qtyText(i) {
+  const mixed = mixedText(i.qty, i);
+  if (mixed) return mixed;
   const upo = Number(i.units_per_order) || 1;
   if (upo > 1 && i.order_unit_name) return `${fmtN(i.qty / upo)} ${i.qty / upo === 1 ? i.order_unit_name : (i.order_unit_plural || i.order_unit_name)}`;
   return `${fmtN(i.qty)} ${(i.qty === 1 ? i.unit_name : i.unit_plural) || i.unit_name || i.free_unit || ''}`.trim();

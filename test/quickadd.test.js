@@ -59,3 +59,16 @@ test('Fassbier: Zähleinheit „Glas 0,4 l“ mit Mehrzahl, bestellt im Fass', a
   assert.equal(db.get("SELECT plural FROM units WHERE name = 'Glas 0,3 l'").plural, 'Gläser 0,3 l');
   assert.equal(db.get("SELECT plural FROM units WHERE name = 'Fass'").plural, 'Fässer');
 });
+
+test('Sammeländerung: Kategorie und Bestellart für mehrere Artikel', async () => {
+  const ids = db.all("SELECT id FROM articles WHERE name IN ('Coca-Cola 0,2 l', 'Strohhalme')").map((r) => r.id);
+  let r = await call('POST', '/api/articles/bulk', { ids, category: 'Bar-Bedarf', order_unit: 'Karton', units_per_order: 6 });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  const rows = db.all(`SELECT c.name AS cat, ou.name AS ou, a.units_per_order AS per FROM articles a JOIN categories c ON c.id = a.category_id LEFT JOIN units ou ON ou.id = a.order_unit_id WHERE a.id IN (${ids.join(',')})`);
+  assert.deepEqual(rows.map((x) => [x.cat, x.ou, x.per]), [['Bar-Bedarf', 'Karton', 6], ['Bar-Bedarf', 'Karton', 6]]);
+  r = await call('POST', '/api/articles/bulk', { ids: [ids[0]], order_unit: '' });
+  assert.equal(r.status, 200);
+  assert.deepEqual({ ...db.get('SELECT order_unit_id, units_per_order FROM articles WHERE id = ?', ids[0]) }, { order_unit_id: null, units_per_order: 1 });
+  r = await call('POST', '/api/articles/bulk', { ids, order_unit: 'Karton', units_per_order: 1 });
+  assert.equal(r.status, 422);
+});

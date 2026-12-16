@@ -131,6 +131,17 @@ Spalten werden über ihren Namen erkannt, z. B. *Artikel/Bezeichnung*, *MIN/Mind
 
 Pro Artikel lassen sich eine **Bestelleinheit** und ihr **Inhalt** hinterlegen, z. B. *Karton à 6 Flaschen*. Gezählt wird weiter in Flaschen. Vorgeschlagen werden aber immer ganze Kartons: *„Nachkaufen: 2 Kartons (= 12 Flaschen)“*. Mit −/+ änderst du die Menge kartonweise oder trägst sie selbst ein. Bon und PDF drucken „2 Kartons“, darunter „= 12 Flaschen“.
 
+**Einzeln oder im Gebinde – überall wählbar:**
+- **Handy:** Nach dem Scannen gibt es oben den Umschalter **Flaschen | Kartons à 6**. Bei *Flaschen* springt der Knopf **„+ 1 Karton (6 Flaschen)“** gleich um 6 weiter. Unter der Zahl steht z. B. „= 1 Karton + 2 Flaschen“.
+- **Liste am PC und Einkaufsmodus:** Unter der Menge wählst du, was −/+ verändert: **„± 1 Flasche“** oder **„± 1 Karton“**.
+- **Zählung:** Bei der Nachkaufmenge stellst du um zwischen **einzeln** und **Karton à 6**.
+- **Bon, PDF und E-Mail** drucken angebrochene Gebinde als **„1 Karton + 2 Flaschen“**, nicht als „1,333 Kartons“.
+
+**Bestellart und Kategorie schnell umstellen:**
+- In der **Artikelliste** gibt es die Spalten **Kategorie** und **„Bestellt in“** als Auswahl direkt in der Zeile, z. B. *einzeln*, *Karton à 6* oder *Kasten à 24*.
+- Mehrere Artikel änderst du auf einmal: links anhaken, dann oben Kategorie, Bestellart und/oder Lagerort wählen und **Übernehmen**.
+- **Spirituosen und Liköre** werden aus dem Katalog **einzeln** angelegt. Den Karton gibt es als Auswahl, er ist aber nicht vorgewählt. Softdrinks, Wasser und Bier kommen weiter im Kasten.
+
 Die Verpackung ist nur die Einkaufseinheit. **Der Bestand zählt immer in einzelnen Flaschen.**
 - **Zählen:** Die Taste **„+ 1 Kasten (20)“** zählt einen ganzen Kasten dazu. Unter der Zahl steht z. B. „= 2 Kästen + 7 Flaschen“.
 - **Wareneingang:** Du trägst ein, was geliefert wurde, z. B. **„2 Kästen + 3 Flaschen“**. Gebucht werden 43 Flaschen.
@@ -399,7 +410,7 @@ windows/               Update-Datei, Installer-Ergänzungen
 npm install
 npm start                 # Programmfenster öffnen (Electron)
 npm run server            # nur Kern ohne Fenster: http://localhost:8080
-npm test                  # 94 Tests: Handy mit PC-Liste koppeln, Getränke-Katalog/Fass-Portionen/Gebinde, Artikel schnell anlegen, Handy-Einkauf, Bestellen je Lieferant, Runden, Berechnungen, Lager/MHD/Verbrauch, Bestandsbuchungen, Rechte, Druck (simulierte Drucker), PDF, Sicherung
+npm test                  # 97 Tests: Sammeländerung/Bestellart, Gebinde-Aufteilung, Handy mit PC-Liste koppeln, Getränke-Katalog/Fass-Portionen/Gebinde, Artikel schnell anlegen, Handy-Einkauf, Bestellen je Lieferant, Runden, Berechnungen, Lager/MHD/Verbrauch, Bestandsbuchungen, Rechte, Druck (simulierte Drucker), PDF, Sicherung
 npm run build:win         # → dist-app/EK-Service-Setup-<Version>.exe (Installer, unter Windows bauen)
 npm run build:portable    # → dist-app/EK-Service-Programm-<Version>.zip (Programmordner, baubar unter Windows/Linux)
 node scripts/make-icon.js # Programmsymbol assets/icon.ico aus assets/icon.svg neu erzeugen (benötigt Playwright)

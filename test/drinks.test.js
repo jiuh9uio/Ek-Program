@@ -41,3 +41,21 @@ test('Gebinde: Kästen + einzelne Flaschen, Fass in Bruchteilen', async () => {
   assert.deepEqual(packSteps(fass).map((s) => s[1]), [15, 30, 45, 60]);
   assert.equal(hasPack({ units_per_order: 1, order_unit_name: 'Kasten' }), false);
 });
+
+test('Spirituosen werden einzeln vorgeschlagen, Karton nur als Auswahl', async () => {
+  const { CATALOG, defaultOrder, describe } = await load('catalog.js');
+  const gin = CATALOG.find((e) => e.category === 'Spirituosen' && e.orders.length);
+  assert.equal(defaultOrder(gin), null);
+  assert.match(describe(gin), /einzeln · auch Karton/);
+  const cola = CATALOG.find((e) => /^Coca-Cola/.test(e.name) && e.orders.length);
+  assert.equal(defaultOrder(cola).unit, cola.orders[0].unit);
+});
+
+test('Angebrochenes Gebinde: „1 Karton + 2 Flaschen“', async () => {
+  const { mixedText, packSplit } = require('../src/services/packs');
+  const i = { unit_name: 'Flasche', unit_plural: 'Flaschen', order_unit_name: 'Karton', order_unit_plural: 'Kartons', units_per_order: 6 };
+  assert.equal(mixedText(8, i), '1 Karton + 2 Flaschen');
+  assert.equal(mixedText(3, i), '3 Flaschen');
+  assert.equal(mixedText(12, i), null, 'ganze Kartons bleiben „2 Kartons“');
+  assert.equal(packSplit(45, { ...i, order_unit_name: 'Fass', units_per_order: 60 }), null, 'Fass wird nicht aufgeteilt');
+});

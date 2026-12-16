@@ -1,7 +1,7 @@
 // Artikel schnell anlegen: viele auf einmal – aus dem Katalog ankreuzen oder als Liste eintippen/einfügen.
 import { get, post } from '../api.js';
 import { esc, modal, toast, parseNum } from '../ui.js';
-import { CATALOG, describe, kegSetup, PORTIONS, defaultPortion, rememberPortion } from '../catalog.js';
+import { CATALOG, describe, defaultOrder, kegSetup, PORTIONS, defaultPortion, rememberPortion } from '../catalog.js';
 import { icon } from '../icons.js';
 
 const norm = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
@@ -11,7 +11,7 @@ const byName = new Map(CATALOG.map((e) => [norm(e.name), e]));
 let portion = defaultPortion();
 const fromCatalog = (e) => ({
   name: e.name, manufacturer: e.maker, category: e.category, pack_size: /^\d/.test(e.size) ? e.size : null, unit: e.unit,
-  order_unit: e.orders[0] ? e.orders[0].unit : null, units_per_order: e.orders[0] ? e.orders[0].per : 1,
+  order_unit: defaultOrder(e) ? defaultOrder(e).unit : null, units_per_order: defaultOrder(e) ? defaultOrder(e).per : 1,
   // Fass: gezählt wird in Gläsern (Portionen), bestellt im Fass
   ...(e.keg ? kegSetup(e.keg, portion) : {}),
 });

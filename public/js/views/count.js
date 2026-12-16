@@ -67,6 +67,7 @@ async function renderSession(el, { can, setTitle, setActions }, id) {
   let cur = null;           // aktueller Artikel (Zählposition)
   let entry = '';           // eingegebene Menge (Text)
   let orderOverride = null; // manuell angepasste Bestellmenge
+  let ordSingle = false;     // Nachkaufmenge einzeln (Flaschen) statt in Kästen/Kartons eingeben
   let showList = window.matchMedia('(min-width: 1100px)').matches;
   let summary = false;
   const coarse = window.matchMedia('(pointer: coarse)').matches;
@@ -76,7 +77,7 @@ async function renderSession(el, { can, setTitle, setActions }, id) {
   let scannedId = null;
   const select = (item, { keepResume = false } = {}) => {
     if (!keepResume) { resumeId = null; scannedId = null; }
-    cur = item; orderOverride = null;
+    cur = item; orderOverride = null; ordSingle = false;
     entry = item && item.counted_qty !== null ? fmtQty(item.counted_qty) : '';
     summary = !item;
     draw();
@@ -116,6 +117,8 @@ async function renderSession(el, { can, setTitle, setActions }, id) {
     const auto = valid ? suggest(i, counted) : (i.counted_qty !== null ? (i.order ? i.order.qty : 0) : 0);
     const order = orderOverride !== null ? orderOverride : (i.order && (i.order.source !== 'count' || !valid) ? i.order.qty : auto);
     const ot = orderText(order, i);
+    const packable = ot.upo > 1 && i.order_unit_name !== 'Fass';
+    const single = packable && (ordSingle || ot.mixed);
     const idx = c.items.indexOf(i) + 1;
     const ro = c.status !== 'open';
     return `<section class="count-card">
@@ -148,7 +151,8 @@ async function renderSession(el, { can, setTitle, setActions }, id) {
         ${!valid && i.counted_qty === null ? '<span class="muted">Menge eingeben – das System berechnet die Nachkaufmenge.</span>'
     : `<div class="cr-text">${order > 0 ? `${icon('cart', { size: 16 })} Nachkaufen: <b>${esc(ot.main)}</b> ${ot.base ? `<span class="muted">${esc(ot.base)}</span>` : ''} <small class="muted">${orderOverride !== null || (i.order && i.order.source === 'manual') ? '(manuell angepasst)' : `(auffüllen bis MAX ${fmtQty(i.max_stock)})`}</small>`
       : `✓ Genug da – kein Einkauf nötig${i.on_order > 0 ? ' (Nachschub ist bereits bestellt)' : ''}${!(i.max_stock > 0) ? ' <small class="muted">(kein MAX hinterlegt)</small>' : ''}`}</div>
-          ${can('list.create') && !ro ? `<div class="stepper stepper-order"><span class="stepper-label">Menge</span><button data-k="o-">−</button><input id="ord" inputmode="decimal" value="${order ? fmtQty(ot.n) : ''}" placeholder="0"><button data-k="o+">+</button><span class="stepper-unit">${esc(ot.unit(ot.n || 2))}</span></div>` : ''}`}
+          ${can('list.create') && !ro ? `<div class="stepper stepper-order"><span class="stepper-label">Menge</span><button data-k="o-">−</button><input id="ord" inputmode="decimal" value="${order ? fmtQty(single ? order : ot.n) : ''}" placeholder="0"><button data-k="o+">+</button><span class="stepper-unit">${esc(single ? unit(order || 2) : ot.unit(ot.n || 2))}</span></div>
+          ${packable ? `<div class="seg seg-sm order-mode"><button data-k="om-single" class="${single ? 'on' : ''}">einzeln (${esc(i.unit_plural || i.unit_name || '')})</button><button data-k="om-pack" class="${single ? '' : 'on'}">${esc(i.order_unit_plural || i.order_unit_name)} à ${fmtQty(ot.upo)}</button></div>` : ''}` : ''}`}
       </div>
       ${ro ? '' : `<div class="count-nav">
         <button class="btn btn-lg" data-k="prev">← Zurück</button>
@@ -293,7 +297,7 @@ async function renderSession(el, { can, setTitle, setActions }, id) {
   function bindResult() {
     const ord = el.querySelector('#ord');
     if (!ord) return;
-    const upo = orderText(1, cur).upo;
+    const upo = el.querySelector('[data-k="om-single"].on') ? 1 : orderText(1, cur).upo;
     ord.addEventListener('input', () => { const v = parseNum(ord.value); if (v !== null && !Number.isNaN(v) && v >= 0) orderOverride = Math.round(v * upo * 1000) / 1000; else if (ord.value.trim() === '') orderOverride = 0; });
     ord.addEventListener('change', () => { if (cur.state === 'counted' && orderOverride !== null && parseNum(entry) === cur.counted_qty) save({ order_qty: orderOverride }, false); });
   }
@@ -368,12 +372,21 @@ async function renderSession(el, { can, setTitle, setActions }, id) {
       else if (k === 'full') setEntry(fmtQty(cur.max_stock));
       else if (k === 'o-' || k === 'o+') {
         const o = el.querySelector('#ord');
-        const upo = orderText(1, cur).upo;
+        const one = !!el.querySelector('[data-k="om-single"].on');
+        const upo = one ? 1 : orderText(1, cur).upo;
         const v = (parseNum(o.value) || 0) * upo;
-        const st = cur.step > 0 ? cur.step : step;
+        const st = one ? 1 : (cur.step > 0 ? cur.step : step);
         orderOverride = Math.max(0, Math.round((v + (k === 'o+' ? st : -st)) * 1000) / 1000);
         refreshResult();
         if (cur.state === 'counted' && parseNum(entry) === cur.counted_qty) save({ order_qty: orderOverride }, false);
+      } else if (k === 'om-single' || k === 'om-pack') {
+        ordSingle = k === 'om-single';
+        if (!ordSingle) { // zurück auf ganze Gebinde: aufrunden
+          const o = el.querySelector('#ord'); const q = parseNum(o.value) || 0; const u = orderText(1, cur).upo;
+          if (q > 0) orderOverride = Math.ceil(q / u - 1e-9) * u;
+        }
+        refreshResult();
+        if (orderOverride !== null && cur.state === 'counted' && parseNum(entry) === cur.counted_qty) save({ order_qty: orderOverride }, false);
       } else if (k === 'skip') save({ skip: true }, true);
       else if (k === 'prev') {
         const i = c.items.indexOf(cur);

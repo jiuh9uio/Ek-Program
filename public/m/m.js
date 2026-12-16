@@ -86,7 +86,17 @@ const basket = {
 /** Menge in der Anzeigeeinheit (Kasten, falls vorhanden) – intern immer Grundeinheit. */
 const shown = (a, base) => (a.order_unit ? base / (a.upo || a.units_per_order || 1) : base);
 const unitWord = (a, n) => (a.order_unit ? (n === 1 ? a.order_unit : a.order_unit_plural || a.order_unit) : (n === 1 ? a.unit : a.unit_plural || a.unit)) || '';
-const qtyText = (a, base) => { const n = shown(a, base); return `${fmt(n)} ${unitWord(a, n)}`.trim(); };
+const baseWord = (a, n) => (n === 1 ? a.unit : a.unit_plural || a.unit) || '';
+const upoOf = (a) => a.upo || a.units_per_order || 1;
+/** „2 Kästen“, bei angebrochenem Gebinde „1 Karton + 2 Flaschen“ (Fass bleibt „1,5 Fässer“). */
+const qtyText = (a, base) => {
+  const n = shown(a, base);
+  if (a.order_unit && a.order_unit !== 'Fass' && Math.abs(n - Math.round(n)) > 1e-6) {
+    const packs = Math.floor(base / upoOf(a) + 1e-9); const rest = Math.round((base - packs * upoOf(a)) * 1000) / 1000;
+    return packs ? `${packs} ${packs === 1 ? a.order_unit : a.order_unit_plural || a.order_unit} + ${fmt(rest)} ${baseWord(a, rest)}` : `${fmt(rest)} ${baseWord(a, rest)}`;
+  }
+  return `${fmt(n)} ${unitWord(a, n)}`.trim();
+};
 
 // ---------------------------------------------------------------- Start
 async function boot() {
@@ -242,6 +252,10 @@ function qtySheet(a, { onClose = null } = {}) {
   const inCart = basket.qtyOf(a.id);
   const step = 1;
   const startBase = inCart || a.suggested || (a.order_unit ? a.units_per_order : 1);
+  const upo = upoOf(a);
+  // Gebinde-Artikel: umschaltbar zwischen einzeln (Flaschen) und ganzen Gebinden (Kästen/Kartons)
+  let mode = a.order_unit && Math.abs(startBase / upo - Math.round(startBase / upo)) < 1e-6 ? 'pack' : 'single';
+  const inMode = (base) => (mode === 'pack' ? base / upo : base);
   const facts = [
     ['MIN', a.min === null ? '–' : qtyText(a, a.min)],
     ['MAX', a.max === null ? '–' : qtyText(a, a.max)],
@@ -254,10 +268,12 @@ function qtySheet(a, { onClose = null } = {}) {
     <div class="facts">${facts.map(([k, v]) => `<div class="fact"><span>${k}</span><b>${esc(v)}</b></div>`).join('')}</div>
     ${a.on_order > 0 ? `<div class="hint">${icon('alert')}<div>Schon bestellt bzw. auf einer offenen Liste: ${esc(qtyText(a, a.on_order))}</div></div>` : ''}
     ${inCart ? `<div class="hint ok">${icon('check')}<div>Steht schon ${S.link ? 'auf der Liste' : 'im Warenkorb'} (${esc(qtyText(a, inCart))}) – hier die neue Menge eingeben.</div></div>` : ''}
+    ${a.order_unit ? `<div class="seg-toggle" role="tablist"><button type="button" data-mode="single">${esc(a.unit_plural || a.unit)}</button><button type="button" data-mode="pack">${esc(a.order_unit_plural || a.order_unit)} à ${fmt(upo)}</button></div>` : ''}
     <div class="stepper"><button type="button" id="minus" aria-label="weniger">−</button>
-      <input id="qty" inputmode="decimal" value="${fmt(shown(a, startBase))}" aria-label="Menge">
+      <input id="qty" inputmode="decimal" value="${fmt(inMode(startBase))}" aria-label="Menge">
       <button type="button" id="plus" aria-label="mehr">+</button></div>
-    <div class="unit-label" id="ul">${esc(unitWord(a, shown(a, startBase)))}</div>
+    <div class="unit-label" id="ul"></div>
+    ${a.order_unit ? `<div class="pack-quick" id="pq"><button type="button" class="btn" id="addpack">+ 1 ${esc(a.order_unit)} (${fmt(upo)} ${esc(a.unit_plural || a.unit)})</button></div>` : ''}
     <div id="warn"></div>
     ${a.suggested > 0 && a.suggested !== startBase ? `<button class="btn btn-ghost" id="sug">Vorschlag bis MAX: ${esc(qtyText(a, a.suggested))}</button>` : ''}
     <div class="row2" style="margin-top:8px">
@@ -267,22 +283,35 @@ function qtySheet(a, { onClose = null } = {}) {
     ${inCart ? `<button class="btn btn-ghost" id="rm" style="color:var(--danger);margin-top:6px">${icon('trash')}${S.link ? 'Von der Liste nehmen' : 'Aus dem Warenkorb'}</button>` : ''}
   </div></div>`;
   const inp = document.getElementById('qty');
-  const toBase = (n) => (a.order_unit ? n * a.units_per_order : n);
+  const toBase = (n) => (mode === 'pack' ? n * upo : n);
   const check = () => {
     const n = num(inp.value);
-    document.getElementById('ul').textContent = unitWord(a, n);
-    const w = document.getElementById('warn');
     const base = toBase(n);
+    const word = mode === 'pack' ? (n === 1 ? a.order_unit : a.order_unit_plural || a.order_unit) : baseWord(a, n);
+    const mixed = a.order_unit && mode === 'single' && base >= upo ? ` = ${qtyText(a, base)}` : '';
+    document.getElementById('ul').textContent = `${word}${mixed}`;
+    $sheet.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('on', b.dataset.mode === mode));
+    const pq = document.getElementById('pq'); if (pq) pq.hidden = mode !== 'single';
+    const w = document.getElementById('warn');
     const over = a.max !== null && a.stock !== null && a.stock !== undefined && base + a.stock + (a.on_order || 0) > a.max;
     w.innerHTML = over ? `<div class="hint">${icon('alert')}<div>Damit wäre mehr als MAX (${esc(qtyText(a, a.max))}) da. Trotzdem möglich.</div></div>` : '';
   };
   const set = (n) => { inp.value = fmt(Math.max(0, Math.round(n * 1000) / 1000)); check(); buzz(15); };
+  $sheet.querySelectorAll('[data-mode]').forEach((b) => { b.onclick = () => {
+    if (b.dataset.mode === mode) return;
+    const base = toBase(num(inp.value) || 0);
+    mode = b.dataset.mode;
+    // beim Wechsel auf Gebinde auf ganze Kästen/Kartons aufrunden
+    set(mode === 'pack' ? Math.max(1, Math.ceil(base / upo - 1e-9)) : base);
+  }; });
+  const ap = document.getElementById('addpack');
+  if (ap) ap.onclick = () => set((num(inp.value) || 0) + upo);
   document.getElementById('minus').onclick = () => set(num(inp.value) - step);
   document.getElementById('plus').onclick = () => set(num(inp.value) + step);
   inp.addEventListener('input', check);
   inp.addEventListener('focus', () => inp.select());
   const sug = document.getElementById('sug');
-  if (sug) sug.onclick = () => set(shown(a, a.suggested));
+  if (sug) sug.onclick = () => { if (a.order_unit && Math.abs(a.suggested / upo - Math.round(a.suggested / upo)) > 1e-6) mode = 'single'; set(inMode(a.suggested)); };
   const cancel = () => { closeSheet(); if (onClose) onClose(false); };
   document.getElementById('cancel').onclick = cancel;
   document.getElementById('bg').addEventListener('click', (e) => { if (e.target.id === 'bg') cancel(); });

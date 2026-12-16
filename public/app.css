@@ -626,3 +626,17 @@ input:focus, select:focus, textarea:focus { background: #fff; }
 .plink-list li:first-child { border-top: 0; }
 .plink-help { margin-top: 12px; }
 @media (max-width: 700px) { .plink { grid-template-columns: 1fr; } }
+/* Artikel: Sammeländerung + schnelles Umstellen */
+.bulk-bar { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 8px 0; padding: 10px 14px; border: 1px solid var(--primary); border-radius: 12px; background: var(--primary-bg); }
+.bulk-bar label { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: .9rem; }
+.bulk-bar select { min-height: 36px; }
+.sel-col { width: 36px; text-align: center; }
+.sel-col input { width: 18px; height: 18px; cursor: pointer; }
+.cell-sel { min-height: 34px; min-width: 118px; max-width: 170px; padding: 4px 8px; border: 1px solid transparent; border-radius: 8px; background: transparent; font: inherit; cursor: pointer; }
+.cell-sel:hover, .cell-sel:focus { border-color: var(--border); background: var(--surface); }
+/* Umschalter einzeln / Gebinde (Zählung, Liste) */
+.seg-sm button { min-height: 34px; padding: 4px 12px; font-size: .9rem; }
+.order-mode { margin-top: 8px; }
+.seg-xs { padding: 2px; border-radius: 8px; margin-top: 4px; }
+.seg-xs button { min-height: 26px; padding: 2px 8px; font-size: .78rem; border-radius: 6px; }
+.step-mixed { align-self: center; padding: 0 6px; font-weight: 700; }

@@ -266,8 +266,14 @@ export function searchCatalog(q, limit = 8) {
 /** Text wie „Flasche · Kasten à 24“ */
 export function describe(e) {
   if (e.keg) return `Fass ${fmtL(e.keg)} l · gezählt in Gläsern`;
+  if (e.orders.length && SINGLE_CATEGORIES.includes(e.category)) return `${e.unit} einzeln · auch ${e.orders.map((o) => `${o.unit} à ${o.per}`).join(' / ')}`;
   return [e.unit, ...e.orders.map((o) => `${o.unit} à ${o.per}`)].join(' · ');
 }
+
+/** Kategorien, die meist flaschenweise gekauft werden: Gebinde wird nur angeboten, nicht vorgewählt. */
+export const SINGLE_CATEGORIES = ['Spirituosen', 'Liköre'];
+/** Vorgewählte Bestellart eines Katalogeintrags (null = einzeln). */
+export function defaultOrder(e) { return !e.orders.length || SINGLE_CATEGORIES.includes(e.category) ? null : e.orders[0]; }
 
 /** Häufige Bestelleinheiten für Artikel außerhalb des Katalogs. */
 export const COMMON_ORDERS = [

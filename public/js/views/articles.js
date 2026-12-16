@@ -6,7 +6,7 @@ import { icon } from '../icons.js';
 import { pushScanHandler } from '../scanner.js';
 import { assignCodeDialog } from './scanhelp.js';
 import { svg as barcodeSvg } from '../code128.js';
-import { searchCatalog, describe as describeCat, COMMON_ORDERS, kegSetup, PORTIONS, portionUnit, portionOf, defaultPortion, rememberPortion } from '../catalog.js';
+import { searchCatalog, describe as describeCat, defaultOrder, COMMON_ORDERS, kegSetup, PORTIONS, portionUnit, portionOf, defaultPortion, rememberPortion } from '../catalog.js';
 import { esc, fmtQty, fmtEur, fmtDateTime, statusBadge, STATUS, toast, modal, confirmDialog, debounce, matches, options, parseNum, emptyState, download, formData } from '../ui.js';
 
 export async function render(el, { can, setActions }) {
@@ -15,6 +15,17 @@ export async function render(el, { can, setActions }) {
   let lastRows = [];
   const f = JSON.parse(sessionStorage.getItem('ek.art.filter') || '{"q":"","cat":"","sup":"","loc":"","status":"","view":"active","sort":"name","dir":1}');
   const saveF = () => sessionStorage.setItem('ek.art.filter', JSON.stringify(f));
+  const mg = can('articles.manage');
+  const sel = new Set(); // angehakte Artikel für die Sammeländerung
+  // Bestellart als Auswahl: „einzeln“ oder Gebinde (Wert „Einheit|Inhalt“)
+  const ordKey = (a) => (a.order_unit_name && Number(a.units_per_order) > 1 ? `${a.order_unit_name}|${Number(a.units_per_order)}` : '');
+  const ordLabel = (k) => { if (!k) return 'einzeln'; const [u, n] = k.split('|'); return `${u} à ${String(n).replace('.', ',')}`; };
+  const ordOptions = (cur) => {
+    const keys = ['', ...COMMON_ORDERS.map((o) => `${o.unit}|${o.per}`)];
+    if (cur && !keys.includes(cur)) keys.push(cur);
+    return keys.map((k) => `<option value="${esc(k)}" ${k === cur ? 'selected' : ''}>${esc(ordLabel(k))}</option>`).join('');
+  };
+  const ordBody = (k) => { if (!k) return { order_unit: '' }; const [u, n] = k.split('|'); return { order_unit: u, units_per_order: Number(n) }; };
 
   const acts = setActions(`${can('articles.manage') ? `<button class="btn" id="csv-exp">CSV-Export</button><button class="btn" id="csv-imp">CSV-Import</button><button class="btn" id="paste-imp">Tabelle einfügen (MIN/MAX)</button><button class="btn" id="labels">Etiketten</button><button class="btn" id="quick-art">${icon('zap')} Schnell anlegen</button><button class="btn btn-primary" id="new-art">${icon('plus')} Neuer Artikel</button>` : ''}`);
   acts.querySelector('#new-art')?.addEventListener('click', () => editDialog(null));
@@ -34,6 +45,14 @@ export async function render(el, { can, setActions }) {
       <div class="seg">${[['active', 'Aktiv'], ['inactive', 'Inaktiv'], ['archived', 'Archiv']].map(([k, l]) => `<button data-view="${k}" class="${f.view === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     </div>
     <div class="legend">${Object.values(STATUS).map((s) => `<span class="badge ${s.cls}">${s.label}</span>`).join('')}</div>
+    ${mg ? `<div class="bulk-bar" id="bulk" hidden>
+      <b id="bulk-n"></b>
+      <label>Kategorie <select id="b-cat"><option value="-">– so lassen –</option>${cats.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></label>
+      <label>Bestellt in <select id="b-ord"><option value="-">– so lassen –</option>${ordOptions(null)}</select></label>
+      <label>Lagerort <select id="b-loc"><option value="-">– so lassen –</option><option value="">ohne</option>${locs.map((l) => `<option value="${l.id}">${esc(l.name)}</option>`).join('')}</select></label>
+      <button class="btn btn-primary btn-sm" id="b-go">Übernehmen</button>
+      <button class="btn btn-sm" id="b-none">Auswahl aufheben</button>
+    </div>` : ''}
     <div id="tbl"></div>`;
   for (const k of ['cat', 'sup', 'loc', 'status']) { const s = el.querySelector('#' + k); s.value = f[k]; s.addEventListener('change', () => { f[k] = s.value; saveF(); draw(); }); }
   el.querySelector('#q').addEventListener('input', debounce((e) => { f.q = e.target.value; saveF(); draw(); }, 150));
@@ -45,7 +64,7 @@ export async function render(el, { can, setActions }) {
   async function load() { arts = await get(`/api/articles${f.view === 'archived' ? '?archived=1' : ''}`); draw(); }
 
   const COLS = [
-    ['sort_order', '#'], ['name', 'Artikel'], ['category_name', 'Kategorie'], ['supplier_name', 'Lieferant'], ['location_name', 'Lagerort'],
+    ['sort_order', '#'], ['name', 'Artikel'], ['category_name', 'Kategorie'], ['order_key', 'Bestellt in'], ['supplier_name', 'Lieferant'], ['location_name', 'Lagerort'],
     ['min_stock', 'MIN'], ['max_stock', 'MAX'], ['current_stock', 'Ist'], ['recommended', 'Empf.'], ['price_net', 'EK netto'], ['status', 'Status'],
   ];
 
@@ -54,21 +73,25 @@ export async function render(el, { can, setActions }) {
     rows = rows.filter((a) => (!f.cat || String(a.category_id) === f.cat) && (!f.sup || String(a.supplier_id) === f.sup) && (!f.loc || String(a.location_id) === f.loc) && (!f.status || a.status === f.status));
     if (f.q) rows = rows.filter((a) => matches(`${a.name} ${a.article_no} ${a.manufacturer || ''} ${a.notes || ''} ${a.pack_size || ''} ${a.codes.join(' ')}`, f.q));
     rows.sort((a, b) => {
-      const x = a[f.sort]; const y = b[f.sort];
+      const x = f.sort === 'order_key' ? ordLabel(ordKey(a)) : a[f.sort]; const y = f.sort === 'order_key' ? ordLabel(ordKey(b)) : b[f.sort];
       if (x === y) return a.name.localeCompare(b.name, 'de');
       if (x === null || x === undefined) return 1;
       if (y === null || y === undefined) return -1;
       return (typeof x === 'number' ? x - y : String(x).localeCompare(String(y), 'de')) * f.dir;
     });
     lastRows = rows;
+    syncBulk();
     if (!rows.length) { tbl.innerHTML = emptyState(arts.length ? 'Kein Artikel entspricht dem Filter.' : 'Noch keine Artikel vorhanden.'); return; }
     const manual = f.sort === 'sort_order' && can('articles.manage') && !f.q && !f.cat && !f.sup && !f.loc && !f.status;
     tbl.innerHTML = `<div class="muted small">${rows.length} Artikel${manual ? ' · Reihenfolge mit den Pfeilen ändern (wirkt im Einkaufsmodus)' : ' · Spaltenkopf antippen zum Sortieren'}</div>
-      <div class="table-wrap"><table class="table table-click"><thead><tr>${COLS.map(([k, l]) => `<th data-sort="${k}" class="${['min_stock', 'max_stock', 'current_stock', 'recommended', 'price_net'].includes(k) ? 'num' : ''} sortable">${l}${f.sort === k ? (f.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}<th></th></tr></thead>
+      <div class="table-wrap"><table class="table table-click"><thead><tr>${mg ? `<th class="sel-col"><input type="checkbox" id="sel-all" aria-label="alle auswählen" ${rows.every((a) => sel.has(a.id)) ? 'checked' : ''}></th>` : ''}${COLS.map(([k, l]) => `<th data-sort="${k}" class="${['min_stock', 'max_stock', 'current_stock', 'recommended', 'price_net'].includes(k) ? 'num' : ''} sortable">${l}${f.sort === k ? (f.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}<th></th></tr></thead>
       <tbody>${rows.map((a) => `<tr data-id="${a.id}" class="${a.active ? '' : 'row-muted'}">
+        ${mg ? `<td class="sel-col"><input type="checkbox" data-sel ${sel.has(a.id) ? 'checked' : ''} aria-label="auswählen"></td>` : ''}
         <td>${manual ? `<button class="btn-icon" data-mv="-1" title="nach oben" aria-label="nach oben">${icon('chevron-up')}</button><button class="btn-icon" data-mv="1" title="nach unten" aria-label="nach unten">${icon('chevron-down')}</button>` : `<small class="muted">${a.sort_order}</small>`}</td>
         <td><strong>${esc(a.name)}</strong><br><small class="muted">${esc([a.article_no, a.pack_size, a.manufacturer].filter(Boolean).join(' · '))}</small>${a.codes.length ? ` <span class="pill" title="${esc(a.codes.join(', '))}">${icon('tag', { size: 13 })} ${a.codes.length}</span>` : ''}${a.unavailable_since ? '<br><span class="pill pill-dark">nicht verfügbar</span>' : ''}</td>
-        <td>${esc(a.category_name || '–')}</td><td>${esc(a.supplier_name || '–')}</td><td>${esc(a.location_name || '–')}</td>
+        <td>${mg ? `<select class="cell-sel" data-cat aria-label="Kategorie"><option value="">–</option>${cats.map((c) => `<option value="${c.id}" ${c.id === a.category_id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>` : esc(a.category_name || '–')}</td>
+        <td>${mg ? `<select class="cell-sel" data-ord aria-label="Bestellt in">${ordOptions(ordKey(a))}</select>` : esc(ordLabel(ordKey(a)))}</td>
+        <td>${esc(a.supplier_name || '–')}</td><td>${esc(a.location_name || '–')}</td>
         <td class="num">${fmtQty(a.min_stock)}</td><td class="num">${fmtQty(a.max_stock)}</td>
         <td class="num">${a.current_stock === null ? '<span class="muted">?</span>' : fmtQty(a.current_stock)} <small>${esc(a.unit_plural || '')}</small></td>
         <td class="num">${a.recommended ? `<strong>${fmtQty(a.recommended)}</strong>` : '–'}</td>
@@ -80,7 +103,42 @@ export async function render(el, { can, setActions }) {
     }));
   }
 
+  // ---- Sammeländerung und schnelles Umstellen direkt in der Tabelle ----
+  function syncBulk() {
+    const bar = el.querySelector('#bulk');
+    if (!bar) return;
+    for (const id of [...sel]) if (!arts.some((a) => a.id === id)) sel.delete(id);
+    bar.hidden = !sel.size;
+    el.querySelector('#bulk-n').textContent = `${sel.size} Artikel ausgewählt:`;
+  }
+  const bulk = async (ids, data, msg) => {
+    try { await post('/api/articles/bulk', { ids, ...data }); toast(msg, 'success'); await load(); } catch (err) { toast(err.message, 'error'); }
+  };
+  tbl.addEventListener('change', (e) => {
+    const t = e.target;
+    if (t.id === 'sel-all') { lastRows.forEach((a) => (t.checked ? sel.add(a.id) : sel.delete(a.id))); draw(); return; }
+    const tr = t.closest('tr[data-id]');
+    if (!tr) return;
+    const id = Number(tr.dataset.id);
+    const a = arts.find((x) => x.id === id);
+    if (t.matches('[data-sel]')) { if (t.checked) sel.add(id); else sel.delete(id); syncBulk(); return; }
+    if (t.matches('[data-cat]')) bulk([id], { category_id: t.value || null }, `${a.name}: Kategorie geändert.`);
+    if (t.matches('[data-ord]')) bulk([id], ordBody(t.value), `${a.name}: bestellt ${t.value ? `in ${ordLabel(t.value)}` : 'einzeln'}.`);
+  });
+  el.querySelector('#b-none')?.addEventListener('click', () => { sel.clear(); draw(); });
+  el.querySelector('#b-go')?.addEventListener('click', () => {
+    const data = {};
+    const c = el.querySelector('#b-cat').value; const o = el.querySelector('#b-ord').value; const l = el.querySelector('#b-loc').value;
+    if (c !== '-') data.category_id = Number(c);
+    if (o !== '-') Object.assign(data, ordBody(o));
+    if (l !== '-') data.location_id = l ? Number(l) : null;
+    if (!Object.keys(data).length) return toast('Bitte mindestens eine Änderung wählen.', 'error');
+    const ids = [...sel];
+    bulk(ids, data, `${ids.length} Artikel geändert.`).then(() => { sel.clear(); ['#b-cat', '#b-ord', '#b-loc'].forEach((q) => { el.querySelector(q).value = '-'; }); draw(); });
+  });
+
   tbl.addEventListener('click', async (e) => {
+    if (e.target.closest('select, input, label, .sel-col')) return;
     const tr = e.target.closest('tr[data-id]');
     if (!tr) return;
     const id = Number(tr.dataset.id);
@@ -260,9 +318,9 @@ export async function render(el, { can, setActions }) {
         if (e.keg) { await applyKeg(e.keg, defaultPortion()); } else {
         const u = await ensureUnit(e.unit);
         form.unit_id.value = String(u.id);
-        if (e.orders.length) {
-          const ou = await ensureUnit(e.orders[0].unit);
-          form.order_unit_id.value = String(ou.id); form.units_per_order.value = String(e.orders[0].per);
+        if (defaultOrder(e)) {
+          const ou = await ensureUnit(defaultOrder(e).unit);
+          form.order_unit_id.value = String(ou.id); form.units_per_order.value = String(defaultOrder(e).per);
         } else { form.order_unit_id.value = ''; form.units_per_order.value = '1'; }
         }
         sug.hidden = true;

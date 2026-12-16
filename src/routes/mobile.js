@@ -212,13 +212,15 @@ module.exports = function register(router, { runtime = {} } = {}) {
     return { ok: true };
   });
 
-  const articleInfo = (db, id) => {
+  const articleInfo = (db, id, ownListId = null) => {
     const a = db.get(`SELECT a.*, u.name AS unit_name, u.plural AS unit_plural, ou.name AS order_unit_name, ou.plural AS order_unit_plural, l.name AS location_name
       FROM articles a LEFT JOIN units u ON u.id = a.unit_id LEFT JOIN units ou ON ou.id = a.order_unit_id LEFT JOIN locations l ON l.id = a.location_id
       WHERE a.id = ?`, id);
     if (!a) throw notFound('Artikel nicht gefunden.');
     const open = S.openQuantities(db, { department: a.department, articleId: a.id }).get(a.id);
-    const onOrder = open ? open.qty : 0;
+    // gekoppelt: die Menge auf der eigenen Liste zählt nicht als „schon bestellt“
+    const own = ownListId ? (db.get('SELECT SUM(qty) AS q FROM purchase_items WHERE list_id = ? AND article_id = ?', ownListId, a.id).q || 0) : 0;
+    const onOrder = Math.max(0, (open ? open.qty : 0) - own);
     const ev = S.evaluate(a, onOrder, Number(db.getSetting('check_valid_days', 7)) || 7);
     const upo = Number(a.units_per_order) || 1;
     return {
@@ -235,14 +237,14 @@ module.exports = function register(router, { runtime = {} } = {}) {
   router.get('/api/mobile/lookup', { auth: true }, ({ db, user, query }) => {
     guard(db, user);
     const r = C.lookup(db, String(query.code || '').slice(0, 200));
-    const info = articleInfo(db, r.article.id);
+    const info = articleInfo(db, r.article.id, user.session_list_id);
     if (!info.active) throw unprocessable(`„${info.name}“ ist inaktiv und kann nicht bestellt werden.`);
     return info;
   });
 
   router.get('/api/mobile/article/:id', { auth: true }, ({ db, user, params }) => {
     guard(db, user);
-    return articleInfo(db, Number(params.id));
+    return articleInfo(db, Number(params.id), user.session_list_id);
   });
 
   router.get('/api/mobile/search', { auth: true }, ({ db, user, query }) => {
@@ -251,7 +253,7 @@ module.exports = function register(router, { runtime = {} } = {}) {
     if (q.length < 2) return [];
     const like = `%${q.replace(/[%_]/g, '')}%`;
     return db.all(`SELECT a.id FROM articles a WHERE a.active = 1 AND a.archived = 0 AND a.department = 'service' AND (a.name LIKE ? OR a.article_no LIKE ?)
-      ORDER BY (a.name LIKE ?) DESC, a.name COLLATE NOCASE LIMIT 20`, like, like, `${q.replace(/[%_]/g, '')}%`).map((r) => articleInfo(db, r.id));
+      ORDER BY (a.name LIKE ?) DESC, a.name COLLATE NOCASE LIMIT 20`, like, like, `${q.replace(/[%_]/g, '')}%`).map((r) => articleInfo(db, r.id, user.session_list_id));
   });
 
   router.post('/api/mobile/submit', { auth: true }, ({ db, user, body, perms }) => {

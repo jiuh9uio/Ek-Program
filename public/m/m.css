@@ -102,3 +102,10 @@ textarea { width: 100%; min-height: 70px; border: 1px solid var(--line); border-
 .cam-light[hidden] { display: none; }
 .ico.tiny { width: 14px; height: 14px; vertical-align: -2px; color: var(--ok); }
 .center { text-align: center; }
+/* Flaschen | Kasten umschalten */
+.seg-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-top: 6px; border-radius: 14px; background: var(--bg); }
+.seg-toggle button { min-height: 46px; border: 0; border-radius: 11px; background: transparent; font-weight: 600; color: var(--muted); }
+.seg-toggle button.on { background: var(--surface); color: var(--primary); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.pack-quick { display: flex; justify-content: center; margin: -4px 0 10px; }
+.pack-quick .btn { width: auto; min-height: 44px; padding: 8px 16px; }
+.pack-quick[hidden] { display: none; }
