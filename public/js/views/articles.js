@@ -38,7 +38,7 @@ export async function render(el, { can, setActions }) {
   el.innerHTML = `
     <div class="toolbar toolbar-wrap">
       <input type="search" class="search" id="q" placeholder="Name, Nummer, Hersteller …" value="${esc(f.q)}">
-      <select id="cat"><option value="">Alle Kategorien</option>${cats.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select>
+      <select id="cat"><option value="">Kategorien-Übersicht</option><option value="all">Alle Artikel</option><option value="none">Ohne Kategorie</option>${cats.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select>
       <select id="sup"><option value="">Alle Lieferanten</option>${sups.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select>
       <select id="loc"><option value="">Alle Lagerorte</option>${locs.map((l) => `<option value="${l.id}">${esc(l.name)}</option>`).join('')}</select>
       <select id="status"><option value="">Jeder Status</option>${Object.entries(STATUS).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('')}</select>
@@ -70,7 +70,10 @@ export async function render(el, { can, setActions }) {
 
   function draw() {
     let rows = arts.filter((a) => (f.view === 'inactive' ? !a.active : f.view === 'active' ? a.active : true));
-    rows = rows.filter((a) => (!f.cat || String(a.category_id) === f.cat) && (!f.sup || String(a.supplier_id) === f.sup) && (!f.loc || String(a.location_id) === f.loc) && (!f.status || a.status === f.status));
+    const catOk = (a) => !f.cat || f.cat === 'all' || (f.cat === 'none' ? !a.category_id : String(a.category_id) === f.cat);
+    // Übersicht: erst die Kategorien als Kacheln, dann per Antippen hinein
+    if (!f.cat && !f.q && !f.sup && !f.loc && !f.status) { lastRows = rows; syncBulk(); drawOverview(rows); return; }
+    rows = rows.filter((a) => catOk(a) && (!f.sup || String(a.supplier_id) === f.sup) && (!f.loc || String(a.location_id) === f.loc) && (!f.status || a.status === f.status));
     if (f.q) rows = rows.filter((a) => matches(`${a.name} ${a.article_no} ${a.manufacturer || ''} ${a.notes || ''} ${a.pack_size || ''} ${a.codes.join(' ')}`, f.q));
     rows.sort((a, b) => {
       const x = f.sort === 'order_key' ? ordLabel(ordKey(a)) : a[f.sort]; const y = f.sort === 'order_key' ? ordLabel(ordKey(b)) : b[f.sort];
@@ -81,9 +84,11 @@ export async function render(el, { can, setActions }) {
     });
     lastRows = rows;
     syncBulk();
-    if (!rows.length) { tbl.innerHTML = emptyState(arts.length ? 'Kein Artikel entspricht dem Filter.' : 'Noch keine Artikel vorhanden.'); return; }
-    const manual = f.sort === 'sort_order' && can('articles.manage') && !f.q && !f.cat && !f.sup && !f.loc && !f.status;
-    tbl.innerHTML = `<div class="muted small">${rows.length} Artikel${manual ? ' · Reihenfolge mit den Pfeilen ändern (wirkt im Einkaufsmodus)' : ' · Spaltenkopf antippen zum Sortieren'}</div>
+    const catName = f.cat === 'all' ? 'Alle Artikel' : f.cat === 'none' ? 'Ohne Kategorie' : f.cat ? (cats.find((c) => String(c.id) === f.cat)?.name || 'Kategorie') : '';
+    const crumb = catName ? `<div class="cat-crumb"><button class="btn btn-sm" id="to-overview">${icon('arrow-left', { size: 15 })} Alle Kategorien</button><h2>${esc(catName)}</h2></div>` : '';
+    if (!rows.length) { tbl.innerHTML = crumb + emptyState(arts.length ? 'Kein Artikel entspricht dem Filter.' : 'Noch keine Artikel vorhanden.'); return; }
+    const manual = f.sort === 'sort_order' && can('articles.manage') && !f.q && (!f.cat || f.cat === 'all') && !f.sup && !f.loc && !f.status;
+    tbl.innerHTML = `${crumb}<div class="muted small">${rows.length} Artikel${manual ? ' · Reihenfolge mit den Pfeilen ändern (wirkt im Einkaufsmodus)' : ' · Spaltenkopf antippen zum Sortieren'}</div>
       <div class="table-wrap"><table class="table table-click"><thead><tr>${mg ? `<th class="sel-col"><input type="checkbox" id="sel-all" aria-label="alle auswählen" ${rows.every((a) => sel.has(a.id)) ? 'checked' : ''}></th>` : ''}${COLS.map(([k, l]) => `<th data-sort="${k}" class="${['min_stock', 'max_stock', 'current_stock', 'recommended', 'price_net'].includes(k) ? 'num' : ''} sortable">${l}${f.sort === k ? (f.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}<th></th></tr></thead>
       <tbody>${rows.map((a) => `<tr data-id="${a.id}" class="${a.active ? '' : 'row-muted'}">
         ${mg ? `<td class="sel-col"><input type="checkbox" data-sel ${sel.has(a.id) ? 'checked' : ''} aria-label="auswählen"></td>` : ''}
@@ -101,6 +106,53 @@ export async function render(el, { can, setActions }) {
       if (f.sort === th.dataset.sort) f.dir = -f.dir; else { f.sort = th.dataset.sort; f.dir = 1; }
       saveF(); draw();
     }));
+  }
+
+  function setCat(v) { f.cat = v; saveF(); el.querySelector('#cat').value = v; draw(); window.scrollTo(0, 0); }
+  function drawOverview(rows) {
+    const groups = [...cats.map((c) => ({ key: String(c.id), name: c.name, list: rows.filter((a) => a.category_id === c.id) })),
+      { key: 'none', name: 'Ohne Kategorie', list: rows.filter((a) => !a.category_id) }].filter((g) => g.list.length || g.key !== 'none');
+    const tile = (g) => {
+      const low = g.list.filter((a) => a.status === 'below' || a.status === 'at_min').length;
+      return `<button class="cat-tile${g.list.length ? '' : ' empty'}" data-cat-open="${g.key}"><strong>${esc(g.name)}</strong><small>${g.list.length} Artikel${low ? ` · <span class="cat-low">${low} nachkaufen</span>` : ''}</small></button>`;
+    };
+    tbl.innerHTML = `${rows.length || arts.length ? `<div class="cat-grid">
+        <button class="cat-tile cat-all" data-cat-open="all"><strong>Alle Artikel</strong><small>${rows.length} Artikel</small></button>
+        ${groups.map(tile).join('')}
+      </div>` : emptyState('Noch keine Artikel vorhanden.')}
+      ${can('system.manage') && arts.length ? `<div class="reset-row"><button class="btn btn-sm btn-danger-ghost" id="art-reset">${icon('trash', { size: 15 })} Alle Artikel zurücksetzen …</button></div>` : ''}`;
+  }
+  async function resetDialog() {
+    const m = modal({
+      title: 'Alle Artikel zurücksetzen',
+      body: `<p>Damit fängst du mit der Artikelliste von vorne an. <strong>Gelöscht werden:</strong> alle Artikel (auch archivierte) mit ihren Barcodes, alle Einkaufslisten, Zählungen und die Bestandshistorie.</p>
+        <p><strong>Bleiben erhalten:</strong> Kategorien, Lieferanten, Lagerorte, Benutzer, Drucker und Einstellungen.</p>
+        <p class="hint">Vorher wird automatisch eine Sicherung angelegt. Du kannst es danach mit einem Klick rückgängig machen.<br>Wenn du nur ein paar Änderungen zurückholen willst: <a href="#/settings">Einstellungen → Datensicherung</a> hat die Sicherungen der letzten Tage.</p>
+        <label class="field"><span>Zur Bestätigung <b>ZURÜCKSETZEN</b> eintippen</span><input id="rs-confirm" autocomplete="off"></label>`,
+      actions: [{ label: 'Abbrechen' }, { label: 'Alle Artikel löschen', cls: 'btn-danger', onClick: () => false }],
+    });
+    const inp = m.el.querySelector('#rs-confirm'); const go = m.el.querySelector('.modal-foot .btn-danger');
+    go.disabled = true;
+    inp.addEventListener('input', () => { go.disabled = inp.value.trim().toUpperCase() !== 'ZURÜCKSETZEN'; });
+    m.el.querySelector('a[href="#/settings"]').addEventListener('click', () => m.close());
+    go.addEventListener('click', async () => {
+      if (inp.value.trim().toUpperCase() !== 'ZURÜCKSETZEN') return;
+      try {
+        const r = await post('/api/articles-reset', { confirm: inp.value });
+        m.close(); sel.clear(); await load();
+        undoDialog(r);
+      } catch (err) { toast(err.message, 'error'); go.disabled = false; }
+    });
+  }
+  function undoDialog(r) {
+    const m = modal({
+      title: 'Artikel zurückgesetzt',
+      body: `<p>${r.deleted} Artikel wurden gelöscht. Die Artikelliste ist jetzt leer – du kannst mit <b>Schnell anlegen</b> neu starten.</p><p class="muted small">Sicherung vom vorherigen Stand: ${esc(r.backup)}</p>`,
+      actions: [
+        { label: 'Rückgängig machen', onClick: async () => { await post(`/api/backups/${encodeURIComponent(r.backup)}/restore`, {}); toast('Alter Stand wiederhergestellt.', 'success'); setTimeout(() => location.reload(), 600); } },
+        { label: 'Fertig', cls: 'btn-primary' },
+      ],
+    });
   }
 
   // ---- Sammeländerung und schnelles Umstellen direkt in der Tabelle ----
@@ -138,6 +190,10 @@ export async function render(el, { can, setActions }) {
   });
 
   tbl.addEventListener('click', async (e) => {
+    const open = e.target.closest('[data-cat-open]');
+    if (open) return setCat(open.dataset.catOpen);
+    if (e.target.closest('#to-overview')) return setCat('');
+    if (e.target.closest('#art-reset')) return resetDialog();
     if (e.target.closest('select, input, label, .sel-col')) return;
     const tr = e.target.closest('tr[data-id]');
     if (!tr) return;

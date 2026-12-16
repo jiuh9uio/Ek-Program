@@ -187,6 +187,24 @@ module.exports = function register(router, { config, log }) {
   });
 
   // ---------- Datensicherung ----------
+  // Alle Artikel zurücksetzen (Neustart der Artikelliste). Vorher immer eine Sicherung – damit ist es rückgängig zu machen.
+  router.post('/api/articles-reset', { perm: 'system.manage' }, ({ db, user, body }) => {
+    if (String(body.confirm || '').trim().toUpperCase() !== 'ZURÜCKSETZEN') throw unprocessable('Bitte zur Bestätigung ZURÜCKSETZEN eintippen.');
+    const n = db.get('SELECT COUNT(*) AS n FROM articles').n;
+    const b = B.createBackup(db, config.backupDir, 'vor-artikel-reset');
+    db.transaction(() => {
+      // Alles, was an Artikeln hängt: Listen (inkl. Positionen, Verlauf), Zählungen, Bestandsbewegungen, Codes, Chargen
+      db.run('DELETE FROM purchase_lists');
+      db.run('DELETE FROM stock_counts');
+      db.run('DELETE FROM stock_movements');
+      db.run('DELETE FROM purchase_items WHERE article_id IS NOT NULL');
+      db.run('DELETE FROM stock_count_items');
+      db.run('DELETE FROM articles');
+    });
+    audit(db, user, 'Alle Artikel zurückgesetzt', 'system', null, { artikel: n, sicherung: b.name });
+    return { ok: true, deleted: n, backup: b.name };
+  });
+
   router.get('/api/backups', { perm: 'system.manage' }, () => ({ dir: config.backupDir, backups: B.listBackups(config.backupDir) }));
   router.post('/api/backups', { perm: 'system.manage' }, ({ db, user }) => {
     const b = B.createBackup(db, config.backupDir, 'manuell');

@@ -84,6 +84,12 @@ Der Ablauf funktioniert wie in Inventursystemen großer Firmen:
 
 Mit Tastatur geht es noch schneller: Zahl tippen und *Enter* drücken. Alle Zählbelege bleiben unter **Bestandszählungen** nachvollziehbar und lassen sich als CSV exportieren.
 
+## Artikel nach Kategorien
+
+Unter **Artikel** erscheinen zuerst die Kategorien als Kacheln (Alkoholfreie Getränke, Bier, Wein, Spirituosen …). Jede Kachel zeigt, wie viele Artikel darin sind und wie viele nachgekauft werden müssen. Wenn du eine Kachel antippst, siehst du nur diese Artikel. **← Alle Kategorien** bringt dich zurück. Die Suche und die Filter durchsuchen weiterhin alle Artikel. Über *Alle Artikel* bekommst du die komplette Liste.
+
+**Alle Artikel zurücksetzen** steht unten in der Übersicht und ist nur für Administratoren. Damit fängst du mit der Artikelliste von vorne an. Gelöscht werden alle Artikel mit Barcodes, Einkaufslisten, Zählungen und Bestandshistorie. Kategorien, Lieferanten, Lagerorte, Benutzer, Drucker und Einstellungen bleiben erhalten. Vorher legt das Programm automatisch eine Sicherung an. Nach dem Löschen kannst du es mit **Rückgängig machen** sofort wiederherstellen, und später geht das über *Einstellungen → Datensicherung*. Willst du nur einzelne Fehler zurückholen, stellst du dort eine Sicherung von vorher wieder her.
+
 ## Artikel schnell anlegen (viele auf einmal)
 
 *Artikel →* **„Schnell anlegen“** – für die Ersteinrichtung oder wenn viel Neues dazukommt. Oben einmal **Bereich (Lagerort)** und **Lieferant** für alle wählen (oder leer lassen), dann:
@@ -417,7 +423,7 @@ windows/               Update-Datei, Installer-Ergänzungen
 npm install
 npm start                 # Programmfenster öffnen (Electron)
 npm run server            # nur Kern ohne Fenster: http://localhost:8080
-npm test                  # 97 Tests: Sammeländerung/Bestellart, Gebinde-Aufteilung, Handy mit PC-Liste koppeln, Getränke-Katalog/Fass-Portionen/Gebinde, Artikel schnell anlegen, Handy-Einkauf, Bestellen je Lieferant, Runden, Berechnungen, Lager/MHD/Verbrauch, Bestandsbuchungen, Rechte, Druck (simulierte Drucker), PDF, Sicherung
+npm test                  # 98 Tests: Sammeländerung/Bestellart, Gebinde-Aufteilung, Handy mit PC-Liste koppeln, Getränke-Katalog/Fass-Portionen/Gebinde, Artikel schnell anlegen, Handy-Einkauf, Bestellen je Lieferant, Runden, Berechnungen, Lager/MHD/Verbrauch, Bestandsbuchungen, Rechte, Druck (simulierte Drucker), PDF, Sicherung
 npm run build:win         # → dist-app/EK-Service-Setup-<Version>.exe (Installer, unter Windows bauen)
 npm run build:portable    # → dist-app/EK-Service-Programm-<Version>.zip (Programmordner, baubar unter Windows/Linux)
 node scripts/make-icon.js # Programmsymbol assets/icon.ico aus assets/icon.svg neu erzeugen (benötigt Playwright)
