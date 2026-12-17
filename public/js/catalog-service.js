@@ -112,6 +112,13 @@ export const SERVICE = [
   ['Silberzwiebeln', '', COCK, [['Glas', 'Stück', []]]],
   ['Eiweiß (pasteurisiert)', '', COCK, [['1 l', 'Packung', []]]],
   ['Klareis-Würfel (groß)', '', COCK, [['Beutel', 'Beutel', []]]],
+  // Günstige Mixer der Marke „London“ (1-Liter-Flaschen, Pack à 6 – Gebinde bitte prüfen)
+  ...['Tonic Water', 'Bitter Lemon', 'Ginger Ale', 'Wild Berry']
+    .map((s) => [`London ${s}`, 'London', AFG, [['1,0 l', 'Flasche', [['Karton', 6]]]]]),
+  ['Schweppes Russian Wild Berry', 'Schweppes', AFG, [['0,2 l', 'Flasche', [['Kasten', 24]]], ['1,0 l', 'Flasche', [['Karton', 6]]]]],
+  ['Fever-Tree Premium Wild Berry', 'Fever-Tree', AFG, [['0,2 l', 'Flasche', [['Karton', 24]]]]],
+  ['Fever-Tree Premium Ginger Ale', 'Fever-Tree', AFG, [['0,2 l', 'Flasche', [['Karton', 24]]]]],
+  ['Thomas Henry Wild Berry', 'Thomas Henry', AFG, [['0,2 l', 'Flasche', [['Kasten', 24]]], ['0,75 l', 'Flasche', [['Kasten', 6]]]]],
   // Aperitif alkoholfrei
   ['Crodino', 'Campari', AFG, [['0,1 l', 'Flasche', [['Karton', 24]]]]],
   ['Sanbitter Rosso', 'Sanpellegrino', AFG, [['0,1 l', 'Flasche', [['Karton', 24]]]]],
