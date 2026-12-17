@@ -61,10 +61,12 @@ export function autoLength(labels, tape, { showMinMax = true, showArea = true, t
     if (mm) nameW += 2 + textMm(mm, z.mm, 800);
     text = Math.max(text, nameW, textMm(subText(l, { showArea }), z.sub, 400));
   }
-  if (labels.some((l) => l.code2)) text += z.ph + 2.5; // zweiter QR-Code
-  if (tight) return Math.min(100, Math.max(15, Math.ceil(z.pad + z.ph + 2.5 + text * 1.03 + z.pad)));
+  const two = labels.some((l) => l.code2);
+  if (two) text += z.ph + 2.5; // zweiter QR-Code
+  const max = two ? 150 : 100;
+  if (tight) return Math.min(max, Math.max(15, Math.ceil(z.pad + z.ph + 2.5 + text * 1.03 + z.pad)));
   const len = z.pad + z.ph + 2.5 + text * 1.04 + z.pad + 1;
-  return Math.min(100, Math.max(30, Math.ceil(len / 5) * 5));
+  return Math.min(max, Math.max(30, Math.ceil(len / 5) * 5));
 }
 
 /** Ein Etikett als HTML (Breite = Länge auf dem Band, Höhe = Bandbreite). */

@@ -27,14 +27,19 @@ export async function ptouchDialog(ids, { title = 'Etiketten drucken – Brother
   let data;
   let locations = [];
   let peer = null; let peerErr = ''; let who = 'self';
+  let names = ['', ''];
   const mkLogin = (n, t) => (who === 'peer' ? loginLabels(peer.url, n, t)
-    : who === 'both' ? loginLabels(login.url, n, t, { url2: peer.url, names: [login.device_name, peer.name] })
+    : who === 'both' ? loginLabels(login.url, n, t, { url2: peer.url, names })
       : loginLabels(login.url, n, t));
   if (login) {
     locations = await get('/api/locations').catch(() => []);
     if (login.peer_set) {
       try { peer = await get('/api/mobile/admin/peer'); who = 'both'; } catch (e) { peerErr = e.message; }
     }
+    // Namen auf dem Etikett (z. B. „Tablet“, „Kasse“) – statt der Windows-Namen wie DESKTOP-QS29E5K
+    let kept = {};
+    try { kept = JSON.parse(localStorage.getItem('ek.loginNames') || '{}'); } catch { kept = {}; }
+    names = [kept.self || login.device_name || 'dieses Gerät', (peer && (kept[peer.url] || peer.name)) || 'anderes Gerät'];
     data = mkLogin(1, []);
   } else {
     try { data = await post('/api/labels/data', { article_ids: ids }); } catch (e) { return toast(e.message, 'error'); }
@@ -58,7 +63,10 @@ export async function ptouchDialog(ids, { title = 'Etiketten drucken – Brother
           <button type="button" data-who="self" class="${who === 'self' ? 'on' : ''}">Nur ${esc(login.device_name || 'dieses Gerät')}</button>
           <button type="button" data-who="peer" ${peer ? '' : 'disabled'}>Nur ${esc(peer ? peer.name : 'anderes Gerät')}</button>
           <button type="button" data-who="both" class="${who === 'both' ? 'on' : ''}" ${peer ? '' : 'disabled'}>Beide (2 QR-Codes)</button></div>
-          ${peerErr ? `<p class="muted small">Das andere Gerät ist gerade nicht erreichbar: ${esc(peerErr)}</p>` : '<p class="muted small">Mit „Beide“ hat jedes Etikett zwei QR-Codes. Das Handy scannt den Code des Geräts, das gerade an ist. Der Einkauf landet auf diesem Gerät.</p>'}</div>` : ''}
+          <div class="form-2col form-grid" id="names" style="margin-top:8px;${who === 'both' ? '' : 'display:none'}">
+            <label class="field"><span>Name links auf dem Etikett</span><input name="n1" maxlength="20" value="${esc(names[0])}"></label>
+            <label class="field"><span>Name rechts auf dem Etikett</span><input name="n2" maxlength="20" value="${esc(names[1])}"></label></div>
+          ${peerErr ? `<p class="muted small">Das andere Gerät ist gerade nicht erreichbar: ${esc(peerErr)}</p>` : '<p class="muted small">Mit „Beide“ hat jedes Etikett zwei QR-Codes. Das Handy scannt den Code des Geräts, das gerade an ist. Der Einkauf landet auf diesem Gerät. Kurze Namen wie „Tablet“ und „Kasse“ passen am besten.</p>'}</div>` : ''}
         ${login ? `<label class="field"><span>Wie viele Login-Codes?</span><input name="count" type="number" min="1" max="50" inputmode="numeric" value="1"></label>
         <div class="field" style="grid-column:1/-1"><span>Beschriftung je Etikett (freiwillig, eine Zeile = ein Etikett, z. B. „Regal Bar“)</span>
           <textarea name="texts" rows="4" placeholder="leer lassen = alle Etiketten „Einkauf per Handy“"></textarea>
@@ -94,7 +102,7 @@ export async function ptouchDialog(ids, { title = 'Etiketten drucken – Brother
   const fillLen = () => {
     const sel = f.len.value;
     const auto = autoLength(data, tape, opts());
-    const choices = [[0, `Automatisch (${auto} mm)`], ...[20, 25, 30, 40, 50, 60, 70, 80, 100].map((v) => [v, `${v} mm`])];
+    const choices = [[0, `Automatisch (${auto} mm)`], ...[20, 25, 30, 40, 50, 60, 70, 80, 100, 120, 150].map((v) => [v, `${v} mm`])];
     f.len.innerHTML = choices.map(([v, l]) => `<option value="${v}" ${String(v) === (sel || String(p.len || 0)) ? 'selected' : ''}>${l}</option>`).join('');
   };
   const curLen = () => Number(f.len.value) || autoLength(data, tape, opts());
@@ -123,8 +131,17 @@ export async function ptouchDialog(ids, { title = 'Etiketten drucken – Brother
       data = mkLogin(f.count.value, t);
       fillLen(); draw();
     };
+    if (f.n1) {
+      const rename = () => {
+        names = [f.n1.value.trim() || 'Gerät 1', f.n2.value.trim() || 'Gerät 2'];
+        try { localStorage.setItem('ek.loginNames', JSON.stringify({ self: f.n1.value.trim(), [peer ? peer.url : '-']: f.n2.value.trim() })); } catch { /* egal */ }
+        sync();
+      };
+      f.n1.addEventListener('input', rename); f.n2.addEventListener('input', rename);
+    }
     m.body.querySelectorAll('[data-who]').forEach((b) => b.addEventListener('click', () => {
       who = b.dataset.who;
+      m.body.querySelector('#names').style.display = who === 'both' ? '' : 'none';
       m.body.querySelectorAll('[data-who]').forEach((x) => x.classList.toggle('on', x === b));
       sync();
     }));
@@ -143,7 +160,7 @@ export async function ptouchDialog(ids, { title = 'Etiketten drucken – Brother
     if (login) {
       const t = test ? texts().slice(0, 1) : texts();
       const n = test ? 1 : Math.max(1, Math.min(50, Number(f.count.value) || 1));
-      url = `/labels.html#login=1&addr=${Number(login.addr) || 0}&n=${n}&who=${who}&t=${encodeURIComponent(JSON.stringify(t))}&layout=tape&tape=${tape}&len=${len}&edge=${edge}`;
+      url = `/labels.html#login=1&addr=${Number(login.addr) || 0}&n=${n}&who=${who}&n1=${encodeURIComponent(names[0])}&n2=${encodeURIComponent(names[1])}&t=${encodeURIComponent(JSON.stringify(t))}&layout=tape&tape=${tape}&len=${len}&edge=${edge}`;
     } else {
       const copies = test ? 1 : Math.max(1, Math.min(20, Number(f.copies.value) || 1));
       const useIds = test ? [data[0].id] : data.map((d) => d.id);
