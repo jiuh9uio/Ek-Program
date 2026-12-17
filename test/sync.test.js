@@ -80,3 +80,21 @@ test('Abgleich: holen, schieben, Code und Erlaubnis werden geprüft', async () =
   // A bleibt angemeldet
   await ok(A.call('GET', '/api/sync'));
 });
+
+test('Login-Codes für das andere Gerät: Adresse aus dem Abgleich, Port und Schlüssel von dort', async () => {
+  // B ist mit A verbunden (aus dem Test oben). Handy-Zugang auf A noch aus → verständlicher Fehler
+  let r = await B.call('GET', '/api/mobile/admin/peer');
+  assert.equal(r.status, 409); assert.match(r.data.error, /ausgeschaltet/);
+  A.db.setSetting('mobile_https_port', 20000 + Math.floor(Math.random() * 20000));
+  await ok(A.call('PUT', '/api/mobile/admin', { enabled: true }));
+  const st = await ok(A.call('GET', '/api/mobile/admin'));
+  assert.ok(st.running);
+  const p = await ok(B.call('GET', '/api/mobile/admin/peer'));
+  assert.equal(p.name, 'Dell Lager');
+  assert.equal(p.url, `https://127.0.0.1:${st.port}/m/#k=${A.db.getSetting('mobile_key')}`);
+  const mine = await ok(B.call('GET', '/api/mobile/admin'));
+  assert.equal(mine.peer_set, true); assert.equal(mine.device_name, 'Büro-PC');
+  // ohne Abgleich-Code gibt A nichts heraus
+  const raw = await fetch(`https://127.0.0.1:${A.lan.address().port}/api/sync/remote/mobile`, { headers: { 'X-EK-Client': '1' } });
+  assert.notEqual(raw.status, 200);
+});

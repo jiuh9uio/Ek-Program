@@ -63,7 +63,7 @@ export async function render(el) {
     });
     const poster = el.querySelector('#poster');
     if (poster) poster.addEventListener('click', () => printPoster(url));
-    el.querySelector('#ptlogin')?.addEventListener('click', () => ptouchDialog([], { title: 'Login-Codes drucken – Brother P-touch', login: { url, addr: urlIdx } }));
+    el.querySelector('#ptlogin')?.addEventListener('click', () => ptouchDialog([], { title: 'Login-Codes drucken – Brother P-touch', login: { url, addr: urlIdx, device_name: s.device_name, peer_set: s.peer_set } }));
   };
 
   async function save(patch) {

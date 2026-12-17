@@ -61,6 +61,7 @@ export function autoLength(labels, tape, { showMinMax = true, showArea = true, t
     if (mm) nameW += 2 + textMm(mm, z.mm, 800);
     text = Math.max(text, nameW, textMm(subText(l, { showArea }), z.sub, 400));
   }
+  if (labels.some((l) => l.code2)) text += z.ph + 2.5; // zweiter QR-Code
   if (tight) return Math.min(100, Math.max(15, Math.ceil(z.pad + z.ph + 2.5 + text * 1.03 + z.pad)));
   const len = z.pad + z.ph + 2.5 + text * 1.04 + z.pad + 1;
   return Math.min(100, Math.max(30, Math.ceil(len / 5) * 5));
@@ -71,11 +72,13 @@ export function tapeLabelHtml(l, { tape = DEFAULT_TAPE, len = 50, showMinMax = t
   const z = sizes(tape, tight);
   let qr = '';
   try { qr = qrSvg(l.code, { size: `${z.ph}mm`, quiet: 1 }); } catch { qr = ''; }
+  let qr2 = '';
+  if (l.code2) { try { qr2 = `<div class="tape-qr" style="width:${z.ph}mm;height:${z.ph}mm">${qrSvg(l.code2, { size: `${z.ph}mm`, quiet: 1 })}</div>`; } catch { qr2 = ''; } }
   const sub = subText(l, { showArea });
   const mm = showMinMax ? minMaxText(l) : '';
   return `<div class="tape" style="width:${len}mm;height:${tape}mm">
     <div class="tape-in" style="height:${z.ph}mm;padding:0 ${z.pad}mm">
-      <div class="tape-qr" style="width:${z.ph}mm;height:${z.ph}mm">${qr}</div>
+      <div class="tape-qr" style="width:${z.ph}mm;height:${z.ph}mm">${qr}</div>${qr2}
       <div class="tape-txt">
         <div class="tape-row"><div class="tape-name" style="font-size:${z.name.toFixed(2)}mm">${esc(l.name)}</div>${mm ? `<div class="tape-mm" style="font-size:${z.mm.toFixed(2)}mm">${esc(mm)}</div>` : ''}</div>
         ${sub ? `<div class="tape-sub" style="font-size:${z.sub.toFixed(2)}mm">${esc(sub)}</div>` : ''}
@@ -83,10 +86,17 @@ export function tapeLabelHtml(l, { tape = DEFAULT_TAPE, len = 50, showMinMax = t
     </div></div>`;
 }
 
-/** Login-Etiketten: gleicher QR-Code (Handy-Zugang), Beschriftung je Etikett z. B. der Regalname. */
-export function loginLabels(url, count, texts) {
+/**
+ * Login-Etiketten: gleicher QR-Code (Handy-Zugang), Beschriftung je Etikett z. B. der Regalname.
+ * Mit url2 (zweites Gerät) bekommt jedes Etikett zwei QR-Codes: links dieses Gerät, rechts das andere.
+ */
+export function loginLabels(url, count, texts, { url2 = '', names = [] } = {}) {
   const lines = texts.map((t) => t.trim()).filter(Boolean).slice(0, 50);
   const list = lines.length ? lines : Array(Math.max(1, Math.min(50, Number(count) || 1))).fill('');
+  if (url2) {
+    const who = `links ${names[0] || 'Gerät 1'} · rechts ${names[1] || 'Gerät 2'}`;
+    return list.map((t, i) => ({ id: i + 1, code: url, code2: url2, name: t || 'Handy-Login', location_name: who }));
+  }
   return list.map((t, i) => ({ id: i + 1, code: url, name: 'Handy-Login', location_name: t || 'Einkauf per Handy' }));
 }
 

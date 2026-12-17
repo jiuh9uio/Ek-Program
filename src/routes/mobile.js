@@ -9,6 +9,7 @@ const C = require('../services/codes');
 const P = require('../services/printing');
 const S = require('../services/stock');
 const MO = require('../services/mobile');
+const SY = require('../services/sync');
 
 const round3 = (n) => Math.round(n * 1000) / 1000;
 
@@ -19,8 +20,26 @@ module.exports = function register(router, { runtime = {} } = {}) {
     const st = control() ? control().status() : { enabled: s.enabled, running: false, urls: [], addresses: MO.lanAddresses().map((a) => a.address), port: s.port, error: null };
     const users = db.all('SELECT id, username, display_name, role FROM users WHERE active = 1 ORDER BY display_name COLLATE NOCASE')
       .map((u) => ({ ...u, selected: s.user_ids.includes(u.id) }));
-    return { ...st, user_ids: s.user_ids, users, show_minmax: !!db.getSetting('mobile_show_minmax', false) };
+    return { ...st, user_ids: s.user_ids, users, show_minmax: !!db.getSetting('mobile_show_minmax', false),
+      device_name: SY.deviceName(db), peer_set: !!(db.getSetting('sync_peer_url', '') && db.getSetting('sync_peer_key', '')) };
   };
+
+  // ---------------- Login-Codes für das andere Gerät (über den Abgleich) ----------------
+  // Das andere Gerät fragt mit dem Abgleich-Code nach Port und Schlüssel des Handy-Zugangs hier.
+  router.get('/api/sync/remote/mobile', { auth: false }, ({ db, req }) => {
+    SY.keyOk(db, req.headers['x-ek-sync']);
+    const s = MO.settings(db);
+    const st = control() ? control().status() : { running: false };
+    return { name: SY.deviceName(db), enabled: !!s.enabled, running: !!st.running, port: st.port || s.port, key: s.key };
+  });
+  // Login-Adresse des anderen Geräts (Adresse aus dem Abgleich, Port/Schlüssel von dort)
+  router.get('/api/mobile/admin/peer', { perm: 'users.manage' }, async ({ db }) => {
+    const { buf } = await SY.peerRequest(db, 'GET', '/api/sync/remote/mobile', { timeout: 8000 });
+    const r = JSON.parse(buf.toString('utf8'));
+    if (!r.enabled || !r.running) throw new HttpError(409, `Auf „${r.name}“ ist „Einkauf per Handy“ ausgeschaltet. Dort unter Einstellungen → Handy-Zugang einschalten.`);
+    const host = new URL(db.getSetting('sync_peer_url', '')).hostname;
+    return { name: r.name, url: `https://${host}:${r.port}/m/#k=${r.key}` };
+  });
 
   // ---------------- Einrichtung (Einstellungen → Handy-Zugang) ----------------
   router.get('/api/mobile/admin', { perm: 'users.manage' }, ({ db }) => adminState(db));

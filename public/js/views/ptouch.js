@@ -20,15 +20,22 @@ function ensureCss() {
   document.head.appendChild(st);
 }
 
-/** Dialog öffnen; ids = Artikel-IDs. Mit login = { url, addr } stattdessen Login-Codes für den Handy-Zugang. */
+/** Dialog öffnen; ids = Artikel-IDs. Mit login = { url, addr, device_name, peer_set } stattdessen Login-Codes für den Handy-Zugang. */
 export async function ptouchDialog(ids, { title = 'Etiketten drucken – Brother P-touch', login = null } = {}) {
   if (!login && !ids.length) return toast('Keine Artikel ausgewählt.', 'info');
   ensureCss();
   let data;
   let locations = [];
+  let peer = null; let peerErr = ''; let who = 'self';
+  const mkLogin = (n, t) => (who === 'peer' ? loginLabels(peer.url, n, t)
+    : who === 'both' ? loginLabels(login.url, n, t, { url2: peer.url, names: [login.device_name, peer.name] })
+      : loginLabels(login.url, n, t));
   if (login) {
-    data = loginLabels(login.url, 1, []);
     locations = await get('/api/locations').catch(() => []);
+    if (login.peer_set) {
+      try { peer = await get('/api/mobile/admin/peer'); who = 'both'; } catch (e) { peerErr = e.message; }
+    }
+    data = mkLogin(1, []);
   } else {
     try { data = await post('/api/labels/data', { article_ids: ids }); } catch (e) { return toast(e.message, 'error'); }
   }
@@ -47,6 +54,11 @@ export async function ptouchDialog(ids, { title = 'Etiketten drucken – Brother
       <div class="form-2col form-grid">
         <div class="field"><span>Bandbreite (steht auf der Bandkassette)</span><div class="seg" id="tapes">${Object.keys(TAPES).map((t) => `<button type="button" data-tape="${t}" class="${Number(t) === p.tape ? 'on' : ''}">${t} mm</button>`).join('')}</div></div>
         <label class="field"><span>Etikettenlänge</span><select name="len"></select></label>
+        ${login && login.peer_set ? `<div class="field" style="grid-column:1/-1"><span>Für welches Gerät?</span><div class="seg" id="who">
+          <button type="button" data-who="self" class="${who === 'self' ? 'on' : ''}">Nur ${esc(login.device_name || 'dieses Gerät')}</button>
+          <button type="button" data-who="peer" ${peer ? '' : 'disabled'}>Nur ${esc(peer ? peer.name : 'anderes Gerät')}</button>
+          <button type="button" data-who="both" class="${who === 'both' ? 'on' : ''}" ${peer ? '' : 'disabled'}>Beide (2 QR-Codes)</button></div>
+          ${peerErr ? `<p class="muted small">Das andere Gerät ist gerade nicht erreichbar: ${esc(peerErr)}</p>` : '<p class="muted small">Mit „Beide“ hat jedes Etikett zwei QR-Codes. Das Handy scannt den Code des Geräts, das gerade an ist. Der Einkauf landet auf diesem Gerät.</p>'}</div>` : ''}
         ${login ? `<label class="field"><span>Wie viele Login-Codes?</span><input name="count" type="number" min="1" max="50" inputmode="numeric" value="1"></label>
         <div class="field" style="grid-column:1/-1"><span>Beschriftung je Etikett (freiwillig, eine Zeile = ein Etikett, z. B. „Regal Bar“)</span>
           <textarea name="texts" rows="4" placeholder="leer lassen = alle Etiketten „Einkauf per Handy“"></textarea>
@@ -108,9 +120,14 @@ export async function ptouchDialog(ids, { title = 'Etiketten drucken – Brother
       const t = texts();
       f.count.disabled = t.length > 0;
       if (t.length) f.count.value = String(Math.min(50, t.length));
-      data = loginLabels(login.url, f.count.value, t);
+      data = mkLogin(f.count.value, t);
       fillLen(); draw();
     };
+    m.body.querySelectorAll('[data-who]').forEach((b) => b.addEventListener('click', () => {
+      who = b.dataset.who;
+      m.body.querySelectorAll('[data-who]').forEach((x) => x.classList.toggle('on', x === b));
+      sync();
+    }));
     f.count.addEventListener('input', sync);
     f.texts.addEventListener('input', sync);
     m.body.querySelector('#locs')?.addEventListener('click', () => { f.texts.value = locations.map((l) => l.name).join('\n'); sync(); });
@@ -126,7 +143,7 @@ export async function ptouchDialog(ids, { title = 'Etiketten drucken – Brother
     if (login) {
       const t = test ? texts().slice(0, 1) : texts();
       const n = test ? 1 : Math.max(1, Math.min(50, Number(f.count.value) || 1));
-      url = `/labels.html#login=1&addr=${Number(login.addr) || 0}&n=${n}&t=${encodeURIComponent(JSON.stringify(t))}&layout=tape&tape=${tape}&len=${len}&edge=${edge}`;
+      url = `/labels.html#login=1&addr=${Number(login.addr) || 0}&n=${n}&who=${who}&t=${encodeURIComponent(JSON.stringify(t))}&layout=tape&tape=${tape}&len=${len}&edge=${edge}`;
     } else {
       const copies = test ? 1 : Math.max(1, Math.min(20, Number(f.copies.value) || 1));
       const useIds = test ? [data[0].id] : data.map((d) => d.id);

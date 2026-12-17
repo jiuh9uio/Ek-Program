@@ -30,7 +30,12 @@ document.getElementById('btn-close').addEventListener('click', () => window.clos
       if (!url) throw new Error('Einkauf per Handy ist nicht eingeschaltet oder der PC hat kein Netzwerk.');
       let texts = [];
       try { texts = JSON.parse(params.get('t') || '[]'); } catch { texts = []; }
-      data = loginLabels(url, params.get('n'), Array.isArray(texts) ? texts.map(String) : []);
+      const who = params.get('who') || 'self';
+      const peer = who === 'self' ? null : await get('/api/mobile/admin/peer');
+      const t = Array.isArray(texts) ? texts.map(String) : [];
+      data = who === 'peer' ? loginLabels(peer.url, params.get('n'), t)
+        : who === 'both' ? loginLabels(url, params.get('n'), t, { url2: peer.url, names: [s.device_name, peer.name] })
+          : loginLabels(url, params.get('n'), t);
     } catch (e) { root.innerHTML = `<p style="padding:20px">${esc(e.message)}</p>`; window.__labelsError = e.message; return; }
     return renderTape(root, data, { showMinMax: false, showArea: true });
   }
