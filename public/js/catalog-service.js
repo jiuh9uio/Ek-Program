@@ -35,6 +35,12 @@ export const SERVICE = [
   ['Segafredo Intermezzo Bohnen', 'Segafredo', KAF, [BOHNE]],
   ['Melitta Café Crème Bohnen', 'Melitta', KAF, [BOHNE]],
   ['J.J. Darboven Caffè Crema Bohnen', 'J.J. Darboven', KAF, [BOHNE]],
+  // Nespresso Professional (Gastro-Maschinen, Box à 50 Kapseln)
+  ...['Ristretto Intense', 'Espresso Forte', 'Espresso Leggero', 'Espresso Decaffeinato', 'Lungo Forte', 'Lungo Leggero', 'Lungo Decaffeinato', 'Origin Brazil', 'Origin Guatemala', 'Origin India']
+    .map((s) => [`Nespresso Professional ${s}`, 'Nespresso', KAF, [['50 Kapseln', 'Box', []]]]),
+  // Nespresso Original (Haushaltsmaschinen, Stange à 10 Kapseln)
+  ...['Ristretto', 'Arpeggio', 'Roma', 'Livanto', 'Volluto', 'Capriccio', 'Cosi', 'Arpeggio Decaffeinato', 'Volluto Decaffeinato', 'Vivalto Lungo', 'Fortissio Lungo']
+    .map((s) => [`Nespresso ${s}`, 'Nespresso', KAF, [['10 Kapseln', 'Packung', [['Karton', 10]]]]]),
   ['Jacobs Krönung Filterkaffee gemahlen', 'Jacobs', KAF, [['500 g', 'Packung', [['Karton', 12]]]]],
   ['Filterkaffee Portionsbeutel (Kanne)', '', KAF, [['Karton', 'Karton', []]]],
   ['Kaffeefilter Rundfilter', '', KAF, [['250 Stk.', 'Packung', []]]],
@@ -44,6 +50,8 @@ export const SERVICE = [
     .map((s) => [`Ronnefeldt Teavelope ${s}`, 'Ronnefeldt', KAF, [TEE25]]),
   ...['Schwarzer Tee', 'Pfefferminze', 'Kamille', 'Grüner Tee', 'Früchtetee', 'Kräutertee', 'Fenchel', 'Rooibos']
     .map((s) => [`Teekanne Gastro ${s}`, 'Teekanne', KAF, [TEE100]]),
+  ...['Earl Grey', 'English Breakfast', 'Darjeeling', 'Assam', 'Pfefferminze', 'Kamille', 'Grüner Tee', 'Grüner Tee Jasmin', 'Rooibos Vanille', 'Früchtetee Beeren', 'Kräutertee', 'Ingwer-Zitrone', 'Fenchel-Anis']
+    .map((s) => [`Teekanne Premium ${s}`, 'Teekanne', KAF, [['20 Stk.', 'Packung', [['Karton', 12]]]]]),
   ...['Ostfriesen', 'Pfefferminze', 'Kamille', 'Früchte', 'Grüner Tee']
     .map((s) => [`Meßmer ${s}`, 'Meßmer', KAF, [TEE100]]),
   ['Loser Tee (Schwarz)', '', KAF, [['250 g', 'Packung', []]]],
