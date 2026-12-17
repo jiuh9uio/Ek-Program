@@ -3,6 +3,7 @@ import { get, post, put } from '../api.js';
 import { esc, toast, confirmDialog } from '../ui.js';
 import { qrSvg } from '../qrcode.js';
 import { icon } from '../icons.js';
+import { ptouchDialog } from './ptouch.js';
 
 export async function render(el) {
   let s = await get('/api/mobile/admin');
@@ -25,9 +26,10 @@ export async function render(el) {
             <select id="addr">${s.urls.map((u, i) => `<option value="${i}" ${i === urlIdx ? 'selected' : ''}>${esc(s.addresses[i])}</option>`).join('')}</select></label>` : ''}
           <div class="btn-row">
             <button class="btn btn-primary" id="poster">${icon('printer')} Aushang drucken</button>
+            <button class="btn" id="ptlogin">${icon('printer')} Login-Codes für P-touch</button>
             <button class="btn" id="reset">${icon('refresh')} Neuen QR-Code erzeugen</button>
           </div>
-          <p class="muted small">Tipp: Aushang im Lager aufhängen. Wer den QR-Code hat, kann eines der freigegebenen Konten wählen – „Neuen QR-Code erzeugen“ macht den alten ungültig.</p>`
+          <p class="muted small">Tipp: Aushang im Lager aufhängen oder mit „Login-Codes für P-touch“ kleine Etiketten für jedes Regal drucken. Wer den QR-Code hat, kann eines der freigegebenen Konten wählen – „Neuen QR-Code erzeugen“ macht den alten ungültig.</p>`
     : s.enabled && !url && !s.error ? `<p class="banner-warn">${icon('alert')} Dieser PC hat gerade keine WLAN-/Netzwerk-Verbindung.</p>` : ''}
         ${s.enabled ? '' : '<p class="muted">Eingeschaltet erscheint hier ein QR-Code. Mitarbeiter scannen ihn, wählen ihr Konto, scannen die Artikel-Etiketten, geben die Menge ein und schicken den Warenkorb ab. Die Einkaufsliste landet hier unter „Einkaufen“.</p>'}
         ${s.enabled ? `<div class="mobile-steps muted small"><b>Beim ersten Mal auf jedem Handy:</b> Der Browser warnt vor der Verbindung („nicht privat“), weil das Programm sein eigenes Sicherheitszertifikat benutzt.
@@ -61,6 +63,7 @@ export async function render(el) {
     });
     const poster = el.querySelector('#poster');
     if (poster) poster.addEventListener('click', () => printPoster(url));
+    el.querySelector('#ptlogin')?.addEventListener('click', () => ptouchDialog([], { title: 'Login-Codes drucken – Brother P-touch', login: { url, addr: urlIdx } }));
   };
 
   async function save(patch) {

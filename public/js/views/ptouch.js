@@ -1,7 +1,7 @@
 // Bandetiketten mit QR-Code für Brother P-touch (z. B. PT-E560BT): Vorschau, Drucker, Bandbreite, Probedruck.
-import { post } from '../api.js';
+import { get, post } from '../api.js';
 import { esc, modal, toast } from '../ui.js';
-import { tapeLabelHtml, autoLength, TAPE_CSS, TAPES, DEFAULT_TAPE } from '../tapelabel.js';
+import { tapeLabelHtml, autoLength, loginLabels, TAPE_CSS, TAPES, DEFAULT_TAPE } from '../tapelabel.js';
 
 const KEY = 'ek.ptouch';
 const load = () => { try { return { tape: DEFAULT_TAPE, len: 0, printer: '', flip: false, mm: true, area: true, edge: 'normal', ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { tape: DEFAULT_TAPE, len: 0, printer: '', flip: false, mm: true, area: true, edge: 'normal' }; } };
@@ -20,12 +20,18 @@ function ensureCss() {
   document.head.appendChild(st);
 }
 
-/** Dialog öffnen; ids = Artikel-IDs. */
-export async function ptouchDialog(ids, { title = 'Etiketten drucken – Brother P-touch' } = {}) {
-  if (!ids.length) return toast('Keine Artikel ausgewählt.', 'info');
+/** Dialog öffnen; ids = Artikel-IDs. Mit login = { url, addr } stattdessen Login-Codes für den Handy-Zugang. */
+export async function ptouchDialog(ids, { title = 'Etiketten drucken – Brother P-touch', login = null } = {}) {
+  if (!login && !ids.length) return toast('Keine Artikel ausgewählt.', 'info');
   ensureCss();
   let data;
-  try { data = await post('/api/labels/data', { article_ids: ids }); } catch (e) { return toast(e.message, 'error'); }
+  let locations = [];
+  if (login) {
+    data = loginLabels(login.url, 1, []);
+    locations = await get('/api/locations').catch(() => []);
+  } else {
+    try { data = await post('/api/labels/data', { article_ids: ids }); } catch (e) { return toast(e.message, 'error'); }
+  }
   const p = load();
   let printers = [];
   if (desk && desk.printers) printers = await desk.printers();
@@ -41,10 +47,14 @@ export async function ptouchDialog(ids, { title = 'Etiketten drucken – Brother
       <div class="form-2col form-grid">
         <div class="field"><span>Bandbreite (steht auf der Bandkassette)</span><div class="seg" id="tapes">${Object.keys(TAPES).map((t) => `<button type="button" data-tape="${t}" class="${Number(t) === p.tape ? 'on' : ''}">${t} mm</button>`).join('')}</div></div>
         <label class="field"><span>Etikettenlänge</span><select name="len"></select></label>
-        <label class="field"><span>Exemplare je Artikel</span><input name="copies" inputmode="numeric" value="1"></label>
+        ${login ? `<label class="field"><span>Wie viele Login-Codes?</span><input name="count" type="number" min="1" max="50" inputmode="numeric" value="1"></label>
+        <div class="field" style="grid-column:1/-1"><span>Beschriftung je Etikett (freiwillig, eine Zeile = ein Etikett, z. B. „Regal Bar“)</span>
+          <textarea name="texts" rows="4" placeholder="leer lassen = alle Etiketten „Einkauf per Handy“"></textarea>
+          ${locations.length ? '<button type="button" class="btn btn-sm" id="locs">Lagerorte übernehmen (ein Etikett je Regal)</button>' : ''}</div>`
+    : `<label class="field"><span>Exemplare je Artikel</span><input name="copies" inputmode="numeric" value="1"></label>
         <div class="field"><span>Auf dem Etikett</span>
           <label class="check"><input type="checkbox" name="mm" ${p.mm ? 'checked' : ''}> MIN / MAX hinter dem Artikel</label>
-          <label class="check"><input type="checkbox" name="area" ${p.area ? 'checked' : ''}> Bereich (Lagerort) darunter</label></div>
+          <label class="check"><input type="checkbox" name="area" ${p.area ? 'checked' : ''}> Bereich (Lagerort) darunter</label></div>`}
         <div class="field"><span>Leerer Rand an den Enden</span><div class="seg" id="edges">
           <button type="button" data-edge="normal" class="${p.edge === 'tight' ? '' : 'on'}">Normal</button>
           <button type="button" data-edge="tight" class="${p.edge === 'tight' ? 'on' : ''}">Knapp (spart Band)</button></div></div>
@@ -57,17 +67,18 @@ export async function ptouchDialog(ids, { title = 'Etiketten drucken – Brother
       ${desk && desk.printTape ? `<details class="art-simple-more"><summary>Erweitert (falls das Etikett quer oder abgeschnitten herauskommt)</summary>
         <label class="check"><input type="checkbox" name="flip" ${p.flip ? 'checked' : ''}> Ausrichtung umkehren</label>
         <label class="check"><input type="checkbox" name="dialog"> Windows-Druckdialog anzeigen</label></details>` : ''}
-      <p class="muted small">Der QR-Code enthält den Artikel-Code (z. B. EK000012). Scannen springt beim Zählen und in der Artikelliste direkt zum Artikel. Am besten liest sich 18- oder 24-mm-Band.</p>
+      ${login ? `<p class="muted small">Der QR-Code meldet das Handy beim Einkauf per Handy an (wie der Aushang). Danach wählt man den eigenen Namen. Am besten 18- oder 24-mm-Band nehmen, auf schmalerem Band wird der Code zu klein zum Scannen. „Neuen QR-Code erzeugen“ macht auch diese Etiketten ungültig.</p>` : `<p class="muted small">Der QR-Code enthält den Artikel-Code (z. B. EK000012). Scannen springt beim Zählen und in der Artikelliste direkt zum Artikel. Am besten liest sich 18- oder 24-mm-Band.</p>`}
     </form>`,
     actions: [{ label: 'Abbrechen' },
       { label: 'Probedruck (1 Etikett)', onClick: () => run(true).then(() => false) },
-      { label: `${data.length === 1 ? 'Etikett' : `${data.length} Etiketten`} drucken`, icon: 'printer', cls: 'btn-primary', onClick: () => run(false) }],
+      { label: login ? 'Login-Codes drucken' : `${data.length === 1 ? 'Etikett' : `${data.length} Etiketten`} drucken`, icon: 'printer', cls: 'btn-primary', onClick: () => run(false) }],
   });
   const f = m.body.querySelector('#pt');
   let tape = TAPES[p.tape] ? p.tape : DEFAULT_TAPE;
 
   let edge = p.edge === 'tight' ? 'tight' : 'normal';
-  const opts = () => ({ showMinMax: f.mm.checked, showArea: f.area.checked, tight: edge === 'tight' });
+  const opts = () => (login ? { showMinMax: false, showArea: true, tight: edge === 'tight' } : { showMinMax: f.mm.checked, showArea: f.area.checked, tight: edge === 'tight' });
+  const texts = () => (login ? f.texts.value.split('\n').map((t) => t.trim()).filter(Boolean) : []);
   const fillLen = () => {
     const sel = f.len.value;
     const auto = autoLength(data, tape, opts());
@@ -77,7 +88,7 @@ export async function ptouchDialog(ids, { title = 'Etiketten drucken – Brother
   const curLen = () => Number(f.len.value) || autoLength(data, tape, opts());
   const draw = () => {
     const len = curLen();
-    const show = data.slice(0, 3);
+    const show = data.slice(0, login && !texts().length ? 1 : 3);
     m.body.querySelector('#prev').innerHTML = show.map((l) => tapeLabelHtml(l, { tape, len, ...opts() })).join('')
       + (data.length > show.length ? `<div class="tape-more">… und ${data.length - show.length} weitere</div>` : '');
   };
@@ -92,16 +103,35 @@ export async function ptouchDialog(ids, { title = 'Etiketten drucken – Brother
     fillLen(); draw();
   }));
   f.len.addEventListener('change', draw);
-  [f.mm, f.area].forEach((c) => c.addEventListener('change', () => { fillLen(); draw(); }));
+  if (login) {
+    const sync = () => {
+      const t = texts();
+      f.count.disabled = t.length > 0;
+      if (t.length) f.count.value = String(Math.min(50, t.length));
+      data = loginLabels(login.url, f.count.value, t);
+      fillLen(); draw();
+    };
+    f.count.addEventListener('input', sync);
+    f.texts.addEventListener('input', sync);
+    m.body.querySelector('#locs')?.addEventListener('click', () => { f.texts.value = locations.map((l) => l.name).join('\n'); sync(); });
+  } else [f.mm, f.area].forEach((c) => c.addEventListener('change', () => { fillLen(); draw(); }));
   fillLen(); draw();
 
   async function run(test) {
     const len = curLen();
-    const copies = test ? 1 : Math.max(1, Math.min(20, Number(f.copies.value) || 1));
-    const useIds = test ? [data[0].id] : data.map((d) => d.id);
-    const settings = { tape, len: Number(f.len.value) || 0, printer: f.printer ? f.printer.value : '', flip: f.flip ? f.flip.checked : false, mm: f.mm.checked, area: f.area.checked, edge };
+    const settings = { ...p, tape, len: Number(f.len.value) || 0, printer: f.printer ? f.printer.value : '', flip: f.flip ? f.flip.checked : false, edge };
+    if (!login) Object.assign(settings, { mm: f.mm.checked, area: f.area.checked });
     save(settings);
-    const url = `/labels.html#ids=${useIds.join(',')}&layout=tape&tape=${tape}&len=${len}&copies=${copies}&mm=${f.mm.checked ? 1 : 0}&area=${f.area.checked ? 1 : 0}&edge=${edge}`;
+    let url;
+    if (login) {
+      const t = test ? texts().slice(0, 1) : texts();
+      const n = test ? 1 : Math.max(1, Math.min(50, Number(f.count.value) || 1));
+      url = `/labels.html#login=1&addr=${Number(login.addr) || 0}&n=${n}&t=${encodeURIComponent(JSON.stringify(t))}&layout=tape&tape=${tape}&len=${len}&edge=${edge}`;
+    } else {
+      const copies = test ? 1 : Math.max(1, Math.min(20, Number(f.copies.value) || 1));
+      const useIds = test ? [data[0].id] : data.map((d) => d.id);
+      url = `/labels.html#ids=${useIds.join(',')}&layout=tape&tape=${tape}&len=${len}&copies=${copies}&mm=${f.mm.checked ? 1 : 0}&area=${f.area.checked ? 1 : 0}&edge=${edge}`;
+    }
     if (!(desk && desk.printTape)) { // Browser: Druckfenster mit Dialog
       const w = window.open(url, '_blank', 'width=700,height=600');
       if (!w) toast('Das Druckfenster wurde blockiert – bitte Pop-ups erlauben.', 'error');

@@ -1,9 +1,9 @@
 // A4-Etikettenbögen mit Code-128-Barcode (Avery Zweckform L7159 3×8, L7163 2×7)
 // und Bandetiketten mit QR-Code für Brother P-touch (layout=tape).
-import { post } from './api.js';
+import { get, post } from './api.js';
 import { esc } from './ui.js';
 import { svg } from './code128.js';
-import { tapeLabelHtml, autoLength, TAPE_CSS, TAPES, DEFAULT_TAPE } from './tapelabel.js';
+import { tapeLabelHtml, autoLength, loginLabels, TAPE_CSS, TAPES, DEFAULT_TAPE } from './tapelabel.js';
 
 const LAYOUTS = {
   '3x8': { cols: 3, rows: 8, w: 63.5, h: 33.9, left: 7.2, top: 12.9, gapX: 2.5, gapY: 0 },
@@ -13,7 +13,7 @@ const params = new URLSearchParams(location.hash.replace(/^#/, ''));
 const ids = (params.get('ids') || '').split(',').map(Number).filter(Boolean);
 const L = LAYOUTS[params.get('layout')] || LAYOUTS['3x8'];
 const layoutKey = LAYOUTS[params.get('layout')] ? params.get('layout') : '3x8';
-const copies = Math.max(1, Math.min(50, Number(params.get('copies')) || 1));
+const copiesN = Math.max(1, Math.min(50, Number(params.get('copies')) || 1));
 const skip = Math.max(0, Number(params.get('skip')) || 0);
 const showMinMax = params.get('minmax') === '1';
 
@@ -23,9 +23,20 @@ document.getElementById('btn-close').addEventListener('click', () => window.clos
 (async () => {
   const root = document.getElementById('sheets');
   let data;
+  if (params.get('login') === '1') { // Login-Codes für den Handy-Zugang (gleicher QR-Code, Beschriftung je Etikett)
+    try {
+      const s = await get('/api/mobile/admin');
+      const url = s.enabled && s.running ? (s.urls[Number(params.get('addr')) || 0] || s.urls[0]) : '';
+      if (!url) throw new Error('Einkauf per Handy ist nicht eingeschaltet oder der PC hat kein Netzwerk.');
+      let texts = [];
+      try { texts = JSON.parse(params.get('t') || '[]'); } catch { texts = []; }
+      data = loginLabels(url, params.get('n'), Array.isArray(texts) ? texts.map(String) : []);
+    } catch (e) { root.innerHTML = `<p style="padding:20px">${esc(e.message)}</p>`; window.__labelsError = e.message; return; }
+    return renderTape(root, data, { showMinMax: false, showArea: true });
+  }
   try { data = await post('/api/labels/data', { article_ids: ids }); } catch (e) { root.innerHTML = `<p style="padding:20px">${esc(e.message)}</p>`; window.__labelsError = e.message; return; }
   if (params.get('layout') === 'tape') return renderTape(root, data);
-  const labels = [...Array(skip).fill(null), ...data.flatMap((d) => Array(copies).fill(d))];
+  const labels = [...Array(skip).fill(null), ...data.flatMap((d) => Array(copiesN).fill(d))];
   const perSheet = L.cols * L.rows;
   const sheets = Math.ceil(labels.length / perSheet);
   document.getElementById('info').textContent = `${data.length} Artikel · ${labels.length - skip} Etiketten · ${sheets} Bogen (${layoutKey === '3x8' ? 'L7159, 3×8' : 'L7163, 2×7'})`;
@@ -49,9 +60,10 @@ document.getElementById('btn-close').addEventListener('click', () => window.clos
 })();
 
 /** Brother P-touch: ein Etikett je Seite, Seitengröße = Länge × Bandbreite. */
-function renderTape(root, data) {
+function renderTape(root, data, fixed = null) {
   const tape = TAPES[Number(params.get('tape'))] ? Number(params.get('tape')) : DEFAULT_TAPE;
-  const opts = { showMinMax: params.get('mm') !== '0', showArea: params.get('area') !== '0', tight: params.get('edge') === 'tight' };
+  const opts = { showMinMax: params.get('mm') !== '0', showArea: params.get('area') !== '0', ...(fixed || {}), tight: params.get('edge') === 'tight' };
+  const copies = fixed ? 1 : copiesN;
   const len = Number(params.get('len')) || autoLength(data, tape, opts);
   const labels = data.flatMap((d) => Array(copies).fill(d));
   const st = document.createElement('style');
@@ -61,7 +73,7 @@ function renderTape(root, data) {
     @media print { .tape { margin: 0; box-shadow: none; page-break-after: always; break-after: page; } .tape:last-child { page-break-after: auto; break-after: auto; } }`;
   document.head.appendChild(st);
   document.querySelector('.hint').textContent = `Brother P-touch: Band ${tape} mm, Etikettenlänge ${len} mm. Im Druckdialog den P-touch-Drucker wählen und „Ränder: Keine“.`;
-  document.getElementById('info').textContent = `${data.length} Artikel · ${labels.length} Bandetikett${labels.length === 1 ? '' : 'en'} (${tape} mm × ${len} mm)`;
+  document.getElementById('info').textContent = `${fixed ? 'Login-Codes' : `${data.length} Artikel`} · ${labels.length} Bandetikett${labels.length === 1 ? '' : 'en'} (${tape} mm × ${len} mm)`;
   root.innerHTML = labels.map((l) => tapeLabelHtml(l, { tape, len, ...opts })).join('');
   window.__labelsReady = { count: labels.length, tape, len };
   if (params.get('auto') !== '0') setTimeout(() => window.print(), 500);

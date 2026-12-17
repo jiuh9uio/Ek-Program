@@ -83,6 +83,13 @@ export function tapeLabelHtml(l, { tape = DEFAULT_TAPE, len = 50, showMinMax = t
     </div></div>`;
 }
 
+/** Login-Etiketten: gleicher QR-Code (Handy-Zugang), Beschriftung je Etikett z. B. der Regalname. */
+export function loginLabels(url, count, texts) {
+  const lines = texts.map((t) => t.trim()).filter(Boolean).slice(0, 50);
+  const list = lines.length ? lines : Array(Math.max(1, Math.min(50, Number(count) || 1))).fill('');
+  return list.map((t, i) => ({ id: i + 1, code: url, name: 'Handy-Login', location_name: t || 'Einkauf per Handy' }));
+}
+
 /** Styles für Bildschirm-Vorschau und Druck (auch im Druckfenster genutzt). */
 export const TAPE_CSS = `
 .tape { position: relative; background: #fff; color: #000; overflow: hidden; display: flex; align-items: center; font-family: "Segoe UI", Arial, sans-serif; }
