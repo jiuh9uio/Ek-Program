@@ -4,6 +4,7 @@
 // Format: [Name, Hersteller, Kategorie, [[Größe, Einheit, [[Bestelleinheit, Inhalt], …]], …]]
 
 import { DRINKS } from './catalog-drinks.js';
+import { SERVICE } from './catalog-service.js';
 
 const B05 = ['0,5 l', 'Flasche', [['Kasten', 20]]];
 const B033 = ['0,33 l', 'Flasche', [['Kasten', 24]]];
@@ -211,7 +212,7 @@ const norm = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-
 
 /** Alle Einträge als flache Liste (eine Zeile je Größe); doppelte Namen nur einmal. */
 const seen = new Set();
-export const CATALOG = [...RAW, ...DRINKS].flatMap(([name, maker, category, variants]) => variants.map(([size, unit, orders]) => ({
+export const CATALOG = [...RAW, ...DRINKS, ...SERVICE].flatMap(([name, maker, category, variants]) => variants.map(([size, unit, orders]) => ({
   name: unit === 'Fass' ? `${name} Fass ${size}` : /^(\d|Glas$|Packung$|Karton$|Stück$|Rolle$|1 Bund)/.test(size) && !/^\d/.test(size) ? name : `${name} ${size}`,
   base: name, maker, category, size, unit,
   keg: unit === 'Fass' ? kegLiters(size) : null,

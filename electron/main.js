@@ -17,11 +17,26 @@ const argFile = (flag) => { const i = process.argv.indexOf(flag); return i > 0 ?
 const selftestFile = argFile('--selbsttest');
 const updateTestFile = argFile('--update-test'); // CI: Update prüfen + herunterladen, Ergebnis als JSON
 const { createUpdater } = require('./updater');
+// Version des laufenden Programmteils (bei einem Update-Paket dessen Version, nicht die installierte)
+const VERSION = require('../package.json').version;
 
 let win = null;
 let core = null; // { db, server, port }
 const send = (msg) => { if (win && !win.isDestroyed()) win.webContents.send('ek:update', msg); };
-const updater = createUpdater({ dataDir: () => dataDir(), send });
+const updater = createUpdater({
+  dataDir: () => dataDir(),
+  send,
+  version: VERSION,
+  // Pakete gehen nur, wenn das installierte Programm den Startlader (boot.js) hat
+  canPatch: global.__ekBoot === true,
+  // vor dem Wechsel auf ein Update-Paket die Datenbank sichern
+  beforePaket: () => {
+    if (!core) return null;
+    const { createBackup } = require(path.join(ROOT, 'src', 'services', 'backup.js'));
+    return createBackup(core.db, path.join(core.dir, 'backups'), 'vorupdate');
+  },
+  restart: () => { app.relaunch(); app.quit(); },
+});
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -157,7 +172,7 @@ async function startCore() {
   }
   startScheduler(db, config.backupDir);
   mobile.apply().catch((e) => console.error('Handy-Zugang:', e.message));
-  console.log(`EK-Service ${app.getVersion()} (Programm) bereit auf ${config.host}:${port}, Daten: ${dir}`);
+  console.log(`EK-Service ${VERSION}${global.__ekPaket ? ' (Update-Paket)' : ''} (Programm) bereit auf ${config.host}:${port}, Daten: ${dir}`);
   core = { db, server, port, dir, mobile, lanServer };
 }
 
@@ -210,6 +225,8 @@ function createWindow() {
 
   win.once('ready-to-show', () => { win.maximize(); win.show(); });
   win.on('page-title-updated', (e) => { e.preventDefault(); win.setTitle('EK-Service'); });
+  // Start erfolgreich → ein frisch eingespieltes Update-Paket gilt als in Ordnung
+  wc.once('did-finish-load', () => { try { global.__ekPaket && global.__ekPaket.ok(); } catch { /* egal */ } });
   win.loadURL(origin + '/');
 
   if (selftestFile) {
@@ -223,7 +240,7 @@ function createWindow() {
           if (page.login || page.start) break;
         }
         const health = await (await fetch(`${origin}/api/health`)).json();
-        fs.writeFileSync(selftestFile, JSON.stringify({ ok: (page.login || page.start) && health.ok, version: app.getVersion(), page, health, dataDir: core.dir, node: process.versions.node, electron: process.versions.electron }, null, 2));
+        fs.writeFileSync(selftestFile, JSON.stringify({ ok: (page.login || page.start) && health.ok, version: VERSION, paket: global.__ekPaket ? global.__ekPaket.version : null, installed: app.getVersion(), page, health, dataDir: core.dir, node: process.versions.node, electron: process.versions.electron }, null, 2));
       } catch (e) {
         fs.writeFileSync(selftestFile, JSON.stringify({ ok: false, error: String(e && e.stack || e) }));
       }
@@ -349,6 +366,7 @@ async function runUpdateTest(file) {
   try {
     out.check = await updater.check();
     if (out.check.available) out.download = await updater.download(out.check, () => {});
+    if (out.check.available && out.check.kind === 'paket' && process.argv.includes('--paket-anwenden')) out.applied = updater.activatePaket(out.check, out.download);
     out.ok = true;
   } catch (e) { out.ok = false; out.error = e.message; }
   fs.writeFileSync(file, JSON.stringify(out, null, 2));

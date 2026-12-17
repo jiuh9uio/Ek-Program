@@ -40,13 +40,27 @@ function normalizeRelease(json) {
       date: json.published_at || null,
       setup: files.find((f) => /^EK-Service-Setup.*\.exe$/i.test(f.name)) || null,
       zip: files.find((f) => /^EK-Service-Programm.*\.zip$/i.test(f.name)) || null,
+      paket: paketOf(files),
     };
   }
   if (json.version) {
     const f = (o, name) => (o && o.url ? { name: o.name || name, url: o.url, size: o.size || 0, sha256: o.sha256 ? String(o.sha256).toLowerCase() : null } : null);
-    return { version: String(json.version).replace(/^v/i, ''), notes: String(json.notes || ''), page: json.page || null, date: json.date || null, setup: f(json.setup, 'EK-Service-Setup.exe'), zip: f(json.zip, 'EK-Service-Programm.zip') };
+    const pk = f(json.paket, 'EK-Service-Paket.asar');
+    return { version: String(json.version).replace(/^v/i, ''), notes: String(json.notes || ''), page: json.page || null, date: json.date || null, setup: f(json.setup, 'EK-Service-Setup.exe'), zip: f(json.zip, 'EK-Service-Programm.zip'), paket: pk && json.paket.electron ? { ...pk, electron: String(json.paket.electron) } : null };
   }
   throw new Error('Die Update-Quelle enthält keine Versionsangabe.');
+}
+
+/**
+ * Kleines Update-Paket: nur der Programmteil (app.asar, wenige hundert KB) ohne Electron/Chromium.
+ * Dateiname: EK-Service-Paket-<Version>-e<Electron-Version>.asar – passt nur zur gleichen Electron-Version.
+ */
+function paketOf(files) {
+  for (const f of files) {
+    const m = /^EK-Service-Paket-.+-e(\d+\.\d+\.\d+)\.asar$/i.exec(f.name || '');
+    if (m) return { ...f, electron: m[1] };
+  }
+  return null;
 }
 
 /** Welche Datei passt zu dieser Installation? installed = per Installer installiert */
@@ -58,15 +72,19 @@ function pickAsset(release, installed) {
 }
 
 /** Ergebnis der Prüfung für die Oberfläche */
-function evaluate(current, json, installed) {
+function evaluate(current, json, installed, opts = {}) {
   const release = normalizeRelease(json);
-  const asset = pickAsset(release, installed);
+  // Kleines Paket, wenn das Programm es laden kann, die Electron-Version passt und es nicht schon einmal scheiterte
+  const pk = release.paket;
+  const usePaket = !!(opts.canPatch && pk && /^https?:\/\//i.test(pk.url || '') && pk.electron === opts.electron && opts.failedPatch !== release.version);
+  const asset = usePaket ? pk : pickAsset(release, installed);
   const newer = compareVersions(release.version, current) > 0;
   return {
     current, latest: release.version, available: newer && !!asset,
     notes: release.notes.slice(0, 4000), page: release.page, date: release.date,
     asset: asset ? { name: asset.name, url: asset.url, size: asset.size, sha256: asset.sha256 } : null,
-    kind: asset ? (/\.zip$/i.test(asset.name) ? 'ordner' : 'setup') : null,
+    kind: asset ? (usePaket ? 'paket' : /\.zip$/i.test(asset.name) ? 'ordner' : 'setup') : null,
+    full_size: usePaket ? (pickAsset(release, installed) || {}).size || null : null,
     reason: !newer ? 'aktuell' : (!asset ? 'keine-datei' : null),
   };
 }

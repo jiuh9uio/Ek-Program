@@ -119,6 +119,48 @@ jobs:
           if (-not $j.download.verified -or $j.download.sha256 -ne $sha) { throw 'Download/Prüfsumme fehlerhaft' }
           Write-Host 'Eingebauter Updater OK.'
 
+      - name: Kleines Update-Paket bauen und prüfen (Laden, Neustart mit Paket)
+        shell: pwsh
+        run: |
+          $ev = (node -p "require('electron/package.json').version")
+          $paket = "dist-app\EK-Service-Paket-$env:EK_VERSION-e$ev.asar"
+          Copy-Item dist-app\win-unpacked\resources\app.asar $paket
+          Write-Host "Update-Paket: $paket ($([math]::Round((Get-Item $paket).Length / 1MB, 2)) MB)"
+          "EK_PAKET=$paket" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          # Test: Version 99 als Paket anbieten, laden, aktivieren und damit starten
+          $www = "$env:RUNNER_TEMP\paket-www"
+          New-Item -ItemType Directory -Force $www | Out-Null
+          $name = "EK-Service-Paket-99.0.0-e$ev.asar"
+          node scripts/make-test-paket.js dist-app\win-unpacked\resources\app.asar "$www\$name" 99.0.0
+          if ($LASTEXITCODE -ne 0) { throw 'Test-Paket konnte nicht gebaut werden' }
+          $sha = (Get-FileHash "$www\$name" -Algorithm SHA256).Hash.ToLower()
+          @{ tag_name = 'v99.0.0'; body = 'Test'; assets = @(@{ name = $name; browser_download_url = "http://127.0.0.1:18160/$name"; size = (Get-Item "$www\$name").Length; digest = "sha256:$sha" }) } | ConvertTo-Json -Depth 5 | Set-Content "$www\latest.json" -Encoding UTF8
+          $web = Start-Process python -ArgumentList '-m', 'http.server', '18160', '--bind', '127.0.0.1', '--directory', $www -PassThru -WindowStyle Hidden
+          $up = $false
+          for ($i = 0; $i -lt 30 -and -not $up; $i++) { Start-Sleep 1; try { Invoke-WebRequest http://127.0.0.1:18160/latest.json -UseBasicParsing -TimeoutSec 2 | Out-Null; $up = $true } catch {} }
+          if (-not $up) { throw 'Test-Webserver startet nicht' }
+          $env:EK_UPDATE_URL = 'http://127.0.0.1:18160/latest.json'
+          $env:EK_DATA_DIR = "$env:RUNNER_TEMP\ek-daten-paket"
+          $res = "$env:RUNNER_TEMP\paket-test.json"
+          $run = Start-Process "dist-app\win-unpacked\EK-Service.exe" -ArgumentList '--update-test', $res, '--paket-anwenden' -PassThru
+          if (-not $run.WaitForExit(180000)) { Stop-Process -Id $run.Id -Force; throw 'Paket-Test hängt' }
+          Stop-Process -Id $web.Id
+          Get-Content $res
+          $j = Get-Content $res -Raw | ConvertFrom-Json
+          if (-not $j.ok -or $j.check.kind -ne 'paket' -or -not $j.download.verified -or -not $j.applied) { throw 'Update-Paket wurde nicht geladen/aktiviert' }
+          Remove-Item Env:EK_UPDATE_URL
+          $res2 = "$env:RUNNER_TEMP\paket-start.json"
+          $run = Start-Process "dist-app\win-unpacked\EK-Service.exe" -ArgumentList '--selbsttest', $res2 -PassThru
+          if (-not $run.WaitForExit(90000)) { Stop-Process -Id $run.Id -Force; throw 'Start mit Paket hängt' }
+          Get-Content $res2
+          $k = Get-Content $res2 -Raw | ConvertFrom-Json
+          if (-not $k.ok -or $k.version -ne '99.0.0' -or $k.paket -ne '99.0.0') { throw 'Programm startet nicht mit dem Update-Paket' }
+          $st = Get-Content "$env:APPDATA\EK-Service\update-pakete\aktiv.json" -Raw | ConvertFrom-Json
+          if ($st.state -ne 'ok') { throw "Paket nicht als in Ordnung markiert ($($st.state))" }
+          # aufräumen, damit spätere Schritte das echte Programm testen
+          Remove-Item "$env:APPDATA\EK-Service\update-pakete" -Recurse -Force
+          Write-Host 'Update-Paket OK.'
+
       - name: Update-Datei (EK-Service-Update.bat) prüfen
         shell: pwsh
         run: |
@@ -183,7 +225,7 @@ jobs:
           $notes = ($notes -replace "(`n\s*){3,}", "`n`n").Trim()
           if (-not $notes) { $notes = "EK-Service $v" }
           Set-Content "$env:RUNNER_TEMP\notes.txt" $notes.Trim() -Encoding UTF8
-          gh release create "v$v" "dist-app\EK-Service-Setup-$v.exe" "dist-app\EK-Service-Programm-$v.zip" windows\EK-Service-Update.bat --title "EK-Service $v" --notes-file "$env:RUNNER_TEMP\notes.txt" --target $env:GITHUB_SHA --latest
+          gh release create "v$v" "dist-app\EK-Service-Setup-$v.exe" "dist-app\EK-Service-Programm-$v.zip" $env:EK_PAKET windows\EK-Service-Update.bat --title "EK-Service $v" --notes-file "$env:RUNNER_TEMP\notes.txt" --target $env:GITHUB_SHA --latest
           if ($LASTEXITCODE -ne 0) { throw 'Veröffentlichen fehlgeschlagen' }
           # Nur die 3 neuesten Versionen behalten
           $old = gh release list --limit 100 --json tagName,createdAt | ConvertFrom-Json | Sort-Object createdAt -Descending | Select-Object -Skip 3

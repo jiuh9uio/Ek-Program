@@ -48,3 +48,20 @@ test('Eigene Update-Quelle (einfache JSON-Datei)', () => {
   assert.strictEqual(r.asset.sha256, 'aa');
   assert.throws(() => normalizeRelease({ foo: 1 }), /Versionsangabe/);
 });
+
+test('Kleines Update-Paket: nur bei gleicher Electron-Version und Startlader, sonst großes Update', () => {
+  const json = gh('v1.5.60', ['EK-Service-Setup-1.5.60.exe', 'EK-Service-Programm-1.5.60.zip', 'EK-Service-Paket-1.5.60-e45.3.1.asar']);
+  json.assets.find((a) => a.name.endsWith('.exe')).size = 113000000;
+  const ok = evaluate('1.5.50', json, true, { canPatch: true, electron: '45.3.1' });
+  assert.strictEqual(ok.kind, 'paket');
+  assert.match(ok.asset.name, /Paket-1\.5\.60-e45\.3\.1\.asar$/);
+  assert.strictEqual(ok.full_size, 113000000);
+  // andere Electron-Version → großes Update
+  assert.strictEqual(evaluate('1.5.50', json, true, { canPatch: true, electron: '46.0.0' }).kind, 'setup');
+  // altes Programm ohne Startlader → großes Update
+  assert.strictEqual(evaluate('1.5.50', json, false, { canPatch: false, electron: '45.3.1' }).kind, 'ordner');
+  // Paket ist schon einmal gescheitert → großes Update statt Endlosschleife
+  assert.strictEqual(evaluate('1.5.50', json, true, { canPatch: true, electron: '45.3.1', failedPatch: '1.5.60' }).kind, 'setup');
+  // ohne Optionen (alte Aufrufer) unverändert
+  assert.strictEqual(evaluate('1.5.50', json, true).kind, 'setup');
+});

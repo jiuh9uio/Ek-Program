@@ -2,7 +2,7 @@
   "name": "ek-service",
   "version": "1.5.0",
   "description": "EK-Service – Einkaufs- und Bestandsmanagement für den Servicebereich (Hotel/Restaurant)",
-  "main": "electron/main.js",
+  "main": "electron/boot.js",
   "private": true,
   "license": "UNLICENSED",
   "engines": {

@@ -35,7 +35,10 @@ function hideOverlay() { if (overlay) { overlay.remove(); overlay = null; } }
 export async function startUpdate(info) {
   const notes = info.notes ? `<details class="upd-notes"><summary>Was ist neu?</summary><pre>${esc(info.notes)}</pre></details>` : '';
   const size = info.asset && info.asset.size ? ` (${mb(info.asset.size)} MB)` : '';
-  const ok = await confirmDialog(`Version ${info.latest} jetzt installieren${size}? EK-Service wird dafür kurz beendet und startet danach von selbst neu. Datenbank und alte Version werden vorher gesichert – deine Daten bleiben erhalten.`, { ok: 'Jetzt aktualisieren', html: notes });
+  const text = info.kind === 'paket'
+    ? `Version ${info.latest} jetzt installieren? Es ist nur ein kleines Update-Paket${size}${info.full_size ? ` statt ${mb(info.full_size)} MB` : ''}. EK-Service startet danach kurz neu. Die Datenbank wird vorher gesichert, das installierte Programm bleibt als Rückfall erhalten.`
+    : `Version ${info.latest} jetzt installieren${size}? EK-Service wird dafür kurz beendet und startet danach von selbst neu. Datenbank und alte Version werden vorher gesichert – deine Daten bleiben erhalten.`;
+  const ok = await confirmDialog(text, { ok: 'Jetzt aktualisieren', html: notes });
   if (!ok) return;
   showOverlay(`<h2>Update auf ${esc(info.latest)}</h2><p id="upd-txt">Verbinde …</p><div class="upd-bar"><div id="upd-fill"></div></div><p class="muted small">Bitte warten – das Fenster nicht schließen.</p>`);
   const r = await desk.installUpdate();
