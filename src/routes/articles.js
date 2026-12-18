@@ -195,6 +195,9 @@ module.exports = function register(router) {
     return { markdown: [head, sep, ...lines].join('\n'), count: rows.length };
   });
 
+  const VA = require('../services/variants');
+  router.get('/api/articles/:id/sizes', {}, ({ db, params }) => VA.sizes(db, Number(params.id)));
+  router.put('/api/articles/:id/sizes', { perm: ['articles.manage', 'prices.manage'] }, ({ db, user, params, body }) => VA.save(db, user, Number(params.id), body));
   router.get('/api/articles/:id', {}, ({ db, params }) => {
     const a = loadArticle(db, Number(params.id));
     if (!a) throw notFound('Artikel nicht gefunden.');

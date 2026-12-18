@@ -262,6 +262,7 @@ export async function render(el, { can, setActions }) {
             <button type="button" class="btn btn-sm" id="code-add">Hinzufügen</button>${id ? '<button type="button" class="btn btn-sm" id="code-gen">Eigenen Code erzeugen</button>' : ''}</div>`}
           ${id ? '<div class="btn-row mt"><button type="button" class="btn btn-sm" id="lbl-a4">Etikett A4</button><button type="button" class="btn btn-sm" id="lbl-bon">Etikett Bondrucker</button></div>' : ''}
         </div>
+        ${id ? '<div class="field span2 sizes-box" id="sizes-box"><span>Flaschengrößen &amp; Regel</span><div class="muted small">Lädt …</div></div>' : ''}
         </div></details>
       </form>
       ${id && a.movements?.length ? `<details class="mt"><summary>Bestandsbewegungen (${a.movements.length})</summary><div class="table-wrap"><table class="table table-sm"><thead><tr><th>Zeit</th><th>Art</th><th class="num">Vorher</th><th class="num">Nachher</th><th class="num">Änderung</th><th>Benutzer</th><th>Bemerkung</th></tr></thead>
@@ -421,6 +422,7 @@ export async function render(el, { can, setActions }) {
       try { await post(`/api/articles/${id}/codes`, { code: v }); inp.value = ''; codes = await get(`/api/articles/${id}/codes`); drawCodes(); toast('Code gespeichert.', 'success'); } catch (e) { toast(e.message, 'error'); }
     };
     m.body.querySelector('#code-add')?.addEventListener('click', addCode);
+    if (id) mountSizes(m.body.querySelector('#sizes-box'), a, !can('articles.manage') && !can('prices.manage'));
     m.body.querySelector('#code-in')?.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === 'Tab') { if (id) { e.preventDefault(); addCode(); } else if (e.key === 'Enter') e.preventDefault(); } });
     m.body.querySelector('#code-gen')?.addEventListener('click', async () => { try { await post(`/api/articles/${id}/codes/generate`); codes = await get(`/api/articles/${id}/codes`); drawCodes(); } catch (e) { toast(e.message, 'error'); } });
     m.body.querySelector('#lbl-a4')?.addEventListener('click', () => openA4Labels([id], {}));
@@ -627,4 +629,54 @@ function resizeImage(file, max) {
     img.onerror = reject;
     img.src = url;
   });
+}
+
+// ---------- Flaschengrößen je Artikel (gleicher QR-Code, im Laden gibt es z. B. 0,7 / 1 / 1,5 l) ----------
+async function mountSizes(box, a, ro) {
+  if (!box) return;
+  let st;
+  try { st = await get(`/api/articles/${a.id}/sizes`); } catch (e) { box.innerHTML = `<span>Flaschengrößen &amp; Regel</span><div class="muted small">${esc(e.message)}</div>`; return; }
+  let rows = st.sizes.filter((x) => !x.main).map((x) => ({ id: x.id, label: x.label, price_net: x.price || '', content: '' }));
+  let rule = st.rule;
+  const fmtP = (n) => (n ? String(n).replace('.', ',') : '');
+  const draw = () => {
+    box.innerHTML = `<span>Flaschengrößen &amp; Regel</span>
+      <p class="muted small">Dieselbe Ware in mehreren Größen, z. B. Aperol 0,7 / 1 / 1,5 l. Der QR-Code bleibt gleich; beim Einkauf am Handy wählst du die Größe. Die Hauptgröße ist die oben unter „Gebindegröße“ mit dem Einkaufspreis.</p>
+      <table class="table table-sm"><thead><tr><th>Größe</th><th class="num">Preis netto €</th><th></th></tr></thead><tbody>
+        <tr class="muted"><td>${esc(a.pack_size || 'Hauptgröße')} <small>(Hauptgröße)</small></td><td class="num">${fmtP(a.price_net) || '–'}</td><td></td></tr>
+        ${rows.map((r, i) => `<tr><td><input data-f="label" data-i="${i}" value="${esc(r.label)}" placeholder="z. B. 1,5 l" ${ro ? 'disabled' : ''}></td>
+          <td class="num"><input data-f="price_net" data-i="${i}" inputmode="decimal" value="${esc(fmtP(r.price_net))}" placeholder="leer = Hauptpreis" ${ro ? 'disabled' : ''}></td>
+          <td>${ro ? '' : `<button type="button" class="btn btn-sm" data-del="${i}" aria-label="Größe entfernen">${icon('trash', { size: 15 })}</button>`}</td></tr>`).join('')}
+      </tbody></table>
+      ${ro ? '' : `<div class="btn-row mt"><button type="button" class="btn btn-sm" id="sz-add">${icon('plus', { size: 15 })} Größe hinzufügen</button><button type="button" class="btn btn-sm" id="sz-cat">Größen aus dem Katalog übernehmen</button></div>
+      <label class="field mt"><span>Welche Größe wird vorgewählt?</span><select id="sz-rule"><option value="main" ${rule === 'main' ? 'selected' : ''}>Immer die Hauptgröße</option>
+        <option value="cheapest" ${rule === 'cheapest' ? 'selected' : ''}>Die günstigste (niedrigster Preis je Liter)</option></select>
+        <small class="muted">„Günstigste“ rechnet nur mit Größen, bei denen ein Preis eingetragen ist (mindestens zwei, sonst gilt die Hauptgröße). Beim Einkauf kann man immer frei wählen.</small></label>
+      <div class="btn-row mt"><button type="button" class="btn btn-primary btn-sm" id="sz-save">Größen speichern</button></div>`}`;
+    box.querySelectorAll('input[data-f]').forEach((inp) => inp.addEventListener('input', () => { rows[Number(inp.dataset.i)][inp.dataset.f] = inp.value; }));
+    box.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => { rows.splice(Number(b.dataset.del), 1); draw(); }));
+    box.querySelector('#sz-add')?.addEventListener('click', () => { rows.push({ id: 0, label: '', price_net: '' }); draw(); box.querySelector(`input[data-f="label"][data-i="${rows.length - 1}"]`)?.focus(); });
+    box.querySelector('#sz-rule')?.addEventListener('change', (e) => { rule = e.target.value; });
+    box.querySelector('#sz-cat')?.addEventListener('click', () => {
+      const n = (s) => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+      const have = new Set([n(a.pack_size), ...rows.map((r) => n(r.label))]);
+      // Katalogeintrag des Artikels finden (Name oder Basisname), dann dessen Geschwister-Größen
+      const hit = searchCatalog(a.name, 40).find((e) => n(e.name) === n(a.name)) || searchCatalog(a.name, 40).find((e) => n(e.base) === n(a.name));
+      const found = hit ? searchCatalog(hit.base, 80).filter((e) => e.base === hit.base && e.category === hit.category && !e.keg && /^\d/.test(e.size || '')).map((e) => e.size) : [];
+      const add = [...new Set(found)].filter((s) => !have.has(n(s)));
+      if (!add.length) return toast(found.length ? 'Alle Katalog-Größen sind schon eingetragen.' : 'Im Katalog gibt es zu diesem Artikel keine weiteren Größen.', 'info');
+      add.forEach((s) => rows.push({ id: 0, label: s, price_net: '' }));
+      draw(); toast(`${add.length} Größe${add.length === 1 ? '' : 'n'} übernommen – bitte Preise ergänzen und speichern.`, 'success');
+    });
+    box.querySelector('#sz-save')?.addEventListener('click', async (e) => {
+      e.currentTarget.disabled = true;
+      try {
+        st = await put(`/api/articles/${a.id}/sizes`, { rule, variants: rows.filter((r) => String(r.label).trim()).map((r) => ({ id: r.id, label: r.label, price_net: r.price_net })) });
+        rows = st.sizes.filter((x) => !x.main).map((x) => ({ id: x.id, label: x.label, price_net: x.price || '' })); rule = st.rule;
+        toast('Größen gespeichert.', 'success');
+      } catch (err) { toast(err.message, 'error'); }
+      draw();
+    });
+  };
+  draw();
 }

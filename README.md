@@ -175,6 +175,17 @@ Wurden auf beiden Geräten neue Artikel angelegt, ohne dazwischen abzugleichen, 
 - Strichcodes vom Hersteller (EAN), die auf dem anderen Gerät schon zu einem anderen Artikel gehören, werden nicht übernommen, nur gemeldet.
 - Vorher wird auf beiden Geräten automatisch gesichert. Beide Geräte brauchen mindestens Version 1.5.57.
 
+## Mehrere Flaschengrößen je Artikel (Aperol, Lillet …)
+
+Manche Ware gibt es im Laden in mehreren Größen, z. B. Aperol 0,7 / 1 / 1,5 l. Der Artikel und sein QR-Code bleiben **einer**, die Größe wählst du erst beim Einkauf.
+
+- **Einrichten:** Artikel öffnen → *Weitere Angaben* → **Flaschengrößen & Regel**. Die Hauptgröße ist die „Gebindegröße“ mit dem Einkaufspreis des Artikels. Weitere Größen mit Preis dazu eintragen, oder *Größen aus dem Katalog übernehmen*.
+- **Regel:** *Immer die Hauptgröße* oder *Die günstigste* (niedrigster Preis je Liter). „Günstigste“ rechnet nur mit Größen, bei denen ein Preis steht (mindestens zwei, sonst gilt die Hauptgröße). Der Inhalt wird aus der Bezeichnung gelesen („1,5 l“, „700 ml“).
+- **Am Handy:** Nach dem Scannen stehen die Größen mit Preis und Preis je Liter zur Wahl. Die Regel wählt eine vor, der günstigste hat eine Markierung. Frei umwählen geht immer.
+- **Auf der Liste:** Die gewählte Größe steht beim Artikel (statt der Hauptgröße) und der Preis ist der dieser Größe, auch in PDF, A4 und Bon. Pro Artikel gilt **eine Größe je Liste**: Wählst du eine andere, ersetzt sie die alte.
+- **Mengen:** Die Menge zählt Flaschen, egal welche Größe. Bestand, MIN/MAX und „schon bestellt“ rechnen nicht auf Liter um. Bei Größen außer der Hauptgröße gibt es keine Karton-Umschaltung.
+- *Artikel zusammenführen* nimmt Größen und Regel mit.
+
 ## Updates – automatisch im Programm
 
 EK-Service sucht **beim Start und alle 6 Stunden** selbst nach einer neuen Version. Ein Link ist nicht nötig. Gibt es eine, erscheint oben ein blauer Hinweis:
@@ -470,7 +481,7 @@ windows/               Update-Datei, Installer-Ergänzungen
 npm install
 npm start                 # Programmfenster öffnen (Electron)
 npm run server            # nur Kern ohne Fenster: http://localhost:8080
-npm test                  # 108 Tests: Artikel zweier Geräte zusammenführen, Nachfüllen (Housekeeping), Zertifikate fürs Handy, Abgleich zwischen zwei Geräten, WLAN per https, Artikel zurücksetzen, Sammeländerung/Bestellart, Gebinde-Aufteilung, Handy mit PC-Liste koppeln, Getränke-Katalog/Fass-Portionen/Gebinde, Artikel schnell anlegen, Handy-Einkauf, Bestellen je Lieferant, Runden, Berechnungen, Lager/MHD/Verbrauch, Bestandsbuchungen, Rechte, Druck (simulierte Drucker), PDF, Sicherung
+npm test                  # 112 Tests: Flaschengrößen, Artikel zweier Geräte zusammenführen, Nachfüllen (Housekeeping), Zertifikate fürs Handy, Abgleich zwischen zwei Geräten, WLAN per https, Artikel zurücksetzen, Sammeländerung/Bestellart, Gebinde-Aufteilung, Handy mit PC-Liste koppeln, Getränke-Katalog/Fass-Portionen/Gebinde, Artikel schnell anlegen, Handy-Einkauf, Bestellen je Lieferant, Runden, Berechnungen, Lager/MHD/Verbrauch, Bestandsbuchungen, Rechte, Druck (simulierte Drucker), PDF, Sicherung
 npm run build:win         # → dist-app/EK-Service-Setup-<Version>.exe (Installer, unter Windows bauen)
 npm run build:portable    # → dist-app/EK-Service-Programm-<Version>.zip (Programmordner, baubar unter Windows/Linux)
 node scripts/make-icon.js # Programmsymbol assets/icon.ico aus assets/icon.svg neu erzeugen (benötigt Playwright)

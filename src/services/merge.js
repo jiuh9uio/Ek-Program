@@ -20,7 +20,7 @@ const up = (s) => String(s ?? '').trim().toUpperCase();
 /** Alle aktiven (nicht archivierten) Artikel mit Stammdaten als Namen und ihren Codes. */
 function exportArticles(db) {
   const rows = db.all(`SELECT a.id, a.article_no, a.name, a.manufacturer, a.pack_size, a.price_net, a.min_stock, a.max_stock, a.min_order_qty, a.order_step,
-      a.units_per_order, a.notes, a.active, c.name AS category, l.name AS location, u.name AS unit, u.plural AS unit_plural,
+      a.units_per_order, a.notes, a.active, a.size_rule, c.name AS category, l.name AS location, u.name AS unit, u.plural AS unit_plural,
       ou.name AS order_unit, ou.plural AS order_unit_plural, s.name AS supplier
     FROM articles a LEFT JOIN categories c ON c.id = a.category_id LEFT JOIN locations l ON l.id = a.location_id
     LEFT JOIN units u ON u.id = a.unit_id LEFT JOIN units ou ON ou.id = a.order_unit_id LEFT JOIN suppliers s ON s.id = a.supplier_id
@@ -33,7 +33,12 @@ function exportArticles(db) {
   // auch archivierte Artikel belegen Nummern und Codes
   const taken = db.all(`SELECT article_no AS v FROM articles WHERE department = 'service'
     UNION SELECT code FROM article_codes`).map((r) => up(r.v));
-  return { articles: rows.map(({ id, ...r }) => ({ ...r, codes: codes.get(id) || [] })), taken };
+  const vars = new Map();
+  for (const x of db.all("SELECT av.article_id, av.label, av.content, av.price_net FROM article_variants av JOIN articles a ON a.id = av.article_id WHERE a.department = 'service' ORDER BY av.sort_order, av.id")) {
+    if (!vars.has(x.article_id)) vars.set(x.article_id, []);
+    vars.get(x.article_id).push({ label: x.label, content: x.content, price_net: x.price_net });
+  }
+  return { articles: rows.map(({ id, ...r }) => ({ ...r, codes: codes.get(id) || [], variants: vars.get(id) || [] })), taken };
 }
 
 /** Wem gehört ein Code bzw. eine Artikelnummer auf dieser Seite? → normierter Artikelname */
@@ -174,6 +179,15 @@ function apply(db, user, { articles = [], alias = [], recodes = [] }) {
       refId(db, 'locations', a.location), a.pack_size || null, refId(db, 'units', a.unit, { plural: a.unit_plural }), refId(db, 'units', a.order_unit, { plural: a.order_unit_plural }),
       num(a.units_per_order, 1) || 1, num(a.price_net), minS === Infinity ? 0 : minS, maxS, num(a.min_order_qty), num(a.order_step, 1) || 1, a.notes || null, a.active === 0 ? 0 : 1, t, t).lastInsertRowid);
       addCodes(id, a.codes);
+      // weitere Flaschengrößen und Regel mitnehmen
+      if (a.size_rule === 'cheapest') db.run("UPDATE articles SET size_rule = 'cheapest' WHERE id = ?", id);
+      (Array.isArray(a.variants) ? a.variants : []).slice(0, 12).forEach((x, i) => {
+        const label = String(x && x.label || '').trim().slice(0, 40);
+        if (!label) return;
+        const pos = (n) => (Number.isFinite(Number(n)) && Number(n) > 0 ? Number(n) : null);
+        db.run('INSERT INTO article_variants(article_id, label, content, price_net, sort_order, created_at) VALUES(?,?,?,?,?,?)', id, label, pos(x.content),
+          x.price_net === null || x.price_net === undefined ? null : Math.max(0, Number(x.price_net) || 0), i, t);
+      });
       res.added++;
       names = byName();
     }

@@ -407,4 +407,21 @@ module.exports = [
   ALTER TABLE article_codes ADD COLUMN printed_at TEXT;
   UPDATE article_codes SET printed_at = created_at WHERE kind = 'own';
   `,
+  // ---------- Migration 13: Mehrere Flaschengrößen je Artikel (z. B. Aperol 0,7 / 1 / 1,5 l) mit Auswahl-Regel ----------
+  // Der Artikel (und sein QR-Code) bleibt derselbe; die Größe wird erst beim Einkauf gewählt.
+  `
+  CREATE TABLE article_variants (
+    id         INTEGER PRIMARY KEY,
+    article_id INTEGER NOT NULL REFERENCES articles(id) ON DELETE CASCADE,
+    label      TEXT NOT NULL,
+    content    REAL CHECK (content IS NULL OR content > 0),   -- Liter bzw. kg je Gebinde (für den Preis je Liter)
+    price_net  REAL CHECK (price_net IS NULL OR price_net >= 0),
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX idx_variants_article ON article_variants(article_id);
+  ALTER TABLE articles ADD COLUMN size_rule TEXT NOT NULL DEFAULT 'main' CHECK (size_rule IN ('main','cheapest'));
+  ALTER TABLE purchase_items ADD COLUMN variant_id INTEGER REFERENCES article_variants(id) ON DELETE SET NULL;
+  ALTER TABLE purchase_items ADD COLUMN variant_label TEXT;
+  `,
 ];

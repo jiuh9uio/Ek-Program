@@ -75,9 +75,9 @@ const cart = {
   all: () => store.get(cartKey(), []),
   save: (items) => store.set(cartKey(), items),
   count: () => cart.all().length,
-  put(a, qty) {
+  put(a, qty, v = null) {
     const items = cart.all().filter((x) => x.id !== a.id);
-    items.unshift({ id: a.id, name: a.name, qty, unit: a.unit, unit_plural: a.unit_plural, order_unit: a.order_unit, order_unit_plural: a.order_unit_plural, upo: a.units_per_order, location: a.location, max: a.max });
+    items.unshift({ id: a.id, name: a.name, qty, vid: v ? v.id : 0, vlabel: v && !v.main ? v.label : '', unit: a.unit, unit_plural: a.unit_plural, order_unit: a.order_unit, order_unit_plural: a.order_unit_plural, upo: a.units_per_order, location: a.location, max: a.max });
     cart.save(items);
   },
   remove(id) { cart.save(cart.all().filter((x) => x.id !== id)); },
@@ -88,9 +88,9 @@ const basket = {
   all: () => (S.link ? S.items : cart.all()),
   count: () => basket.all().length,
   qtyOf: (id) => { const x = basket.all().find((i) => i.id === id); return x ? x.qty : 0; },
-  async put(a, qty) {
-    if (!S.link) return cart.put(a, qty);
-    S.items = (await api('POST', '/api/mobile/link/set', { article_id: a.id, qty })).items;
+  async put(a, qty, v = null) {
+    if (!S.link) return cart.put(a, qty, v);
+    S.items = (await api('POST', '/api/mobile/link/set', { article_id: a.id, qty, ...(v ? { variant_id: v.id } : {}) })).items;
   },
   async remove(id) {
     if (!S.link) return cart.remove(id);
@@ -255,7 +255,7 @@ function shop() {
       <div class="results" id="res"></div>
       <div class="section-h"><span>${L ? 'Auf der Liste am PC' : 'Warenkorb'}</span><span>${items.length} Artikel</span></div>
       <div class="lines">${items.length ? items.map((a) => `<div class="line" data-id="${a.id}">
-          <button class="txt" data-edit><div class="name">${esc(a.name)}</div><div class="meta">${esc(a.location || '')}</div></button>
+          <button class="txt" data-edit><div class="name">${esc(a.name)}</div><div class="meta">${esc([a.vlabel, a.location].filter(Boolean).join(' · '))}</div></button>
           <span class="qty">${esc(qtyText(a, a.qty))}</span>
           <button class="icon-btn" data-del aria-label="Entfernen">${icon('x')}</button></div>`).join('')
     : '<div class="empty">Noch leer. Ersten Artikel scannen.</div>'}</div>
@@ -325,6 +325,7 @@ function qtySheet(a, { onClose = null } = {}) {
     ${mm ? '' : '<div style="height:10px"></div>'}<div class="facts" ${mm ? '' : 'hidden'}>${facts.map(([k, v]) => `<div class="fact"><span>${k}</span><b>${esc(v)}</b></div>`).join('')}</div>
     ${a.on_order > 0 ? `<div class="hint">${icon('alert')}<div>Schon bestellt bzw. auf einer offenen Liste: ${esc(qtyText(a, a.on_order))}</div></div>` : ''}
     ${inCart ? `<div class="hint ok">${icon('check')}<div>Steht schon ${S.link ? 'auf der Liste' : 'im Warenkorb'} (${esc(qtyText(a, inCart))}) – hier die neue Menge eingeben.</div></div>` : ''}
+    ${a.sizes ? `<div class="sizes" id="sizes"><div class="section-h"><span>Flaschengröße</span><span>${a.size_rule === 'cheapest' ? 'Regel: günstigste' : ''}</span></div><div class="size-row"></div></div>` : ''}
     ${a.order_unit ? `<div class="seg-toggle" role="tablist"><button type="button" data-mode="single">${esc(a.unit_plural || a.unit)}</button><button type="button" data-mode="pack">${esc(a.order_unit_plural || a.order_unit)} à ${fmt(upo)}</button></div>` : ''}
     <div class="qchips" id="qchips" aria-label="Schnellwahl"></div>
     <div class="stepper"><button type="button" id="minus" aria-label="weniger">−</button>
@@ -342,6 +343,20 @@ function qtySheet(a, { onClose = null } = {}) {
     ${inCart ? `<button class="btn btn-ghost" id="rm" style="color:var(--danger);margin-top:6px">${icon('trash')}${S.link ? 'Von der Liste nehmen' : 'Aus dem Warenkorb'}</button>` : ''}
   </div></div>`;
   const inp = document.getElementById('qty');
+  // Flaschengröße: bereits gewählte (Warenkorb), sonst nach Regel vorgewählt
+  let chosen = null;
+  if (a.sizes) {
+    const inItem = basket.all().find((i) => i.id === a.id);
+    chosen = a.sizes.find((z) => z.id === (inItem && inItem.vid !== undefined ? Number(inItem.vid) || 0 : a.size_pick)) || a.sizes[0];
+    const row = $sheet.querySelector('.size-row');
+    const drawSizes = () => {
+      row.innerHTML = a.sizes.map((z) => `<button type="button" class="size ${z.id === chosen.id ? 'on' : ''}" data-z="${z.id}"><b>${esc(z.label)}</b>
+        <span>${z.price > 0 ? `${fmt(z.price)} €` : 'kein Preis'}</span>${z.per_liter ? `<span>${fmt(z.per_liter)} €/l</span>` : ''}${z.id === a.size_cheapest ? '<em>günstigster</em>' : ''}</button>`).join('');
+      row.querySelectorAll('[data-z]').forEach((b) => { b.onclick = () => { chosen = a.sizes.find((z) => z.id === Number(b.dataset.z)); drawSizes(); sizeChanged(); buzz(15); }; });
+    };
+    var sizeChanged = () => { const pq = document.getElementById('pq'); const tg = $sheet.querySelector('.seg-toggle'); const non = !chosen.main; if (pq) pq.style.display = non ? 'none' : ''; if (tg) tg.style.display = non ? 'none' : ''; if (non && mode === 'pack') { mode = 'single'; } check(); };
+    drawSizes();
+  }
   const toBase = (n) => (mode === 'pack' ? n * upo : n);
   const check = () => {
     const n = num(inp.value);
@@ -403,15 +418,16 @@ function qtySheet(a, { onClose = null } = {}) {
     const n = num(inp.value);
     if (!(n > 0)) { toast('Bitte eine Menge größer als 0 eingeben.', true); inp.focus(); return; }
     okBtn.disabled = true;
-    try { await basket.put(a, Math.round(toBase(n) * 1000) / 1000); } catch (e) { okBtn.disabled = false; return handle(e); }
+    try { await basket.put(a, Math.round(toBase(n) * 1000) / 1000, chosen); } catch (e) { okBtn.disabled = false; return handle(e); }
     store.set(`qty.${a.id}`, Math.round(toBase(n) * 1000) / 1000);
     buzz(60);
     closeSheet();
-    if (onClose) return onClose(true, `${a.name}: ${qtyText(a, toBase(n))}`);
+    if (onClose) return onClose(true, `${a.name}${chosen && !chosen.main ? ` (${chosen.label})` : ''}: ${qtyText(a, toBase(n))}`);
     toast(`${a.name}: ${qtyText(a, toBase(n))} ${S.link ? 'auf der Liste' : 'im Warenkorb'}`);
     shop();
   };
   check(); drawChips();
+  if (a.sizes) sizeChanged();
 }
 
 // ---------------------------------------------------------------- Scannen
@@ -638,7 +654,7 @@ function confirmView() {
   if (!items.length) return shop();
   $app.innerHTML = `<header class="top"><button class="icon-btn" id="back" aria-label="Zurück">${icon('back')}</button><h1>Bestätigen<span class="sub">${items.length} Artikel</span></h1></header>
     <div class="wrap">
-      <div class="lines">${items.map((a) => `<div class="line"><div class="txt"><div class="name">${esc(a.name)}</div><div class="meta">${esc(a.location || '')}</div></div><span class="qty">${esc(qtyText(a, a.qty))}</span></div>`).join('')}</div>
+      <div class="lines">${items.map((a) => `<div class="line"><div class="txt"><div class="name">${esc(a.name)}</div><div class="meta">${esc([a.vlabel, a.location].filter(Boolean).join(' · '))}</div></div><span class="qty">${esc(qtyText(a, a.qty))}</span></div>`).join('')}</div>
       <label><div class="section-h" style="margin-bottom:8px">Hinweis (optional)</div><textarea id="note" maxlength="1000" placeholder="z. B. dringend bis Freitag"></textarea></label>
     </div>
     <div class="bar"><button class="btn btn-primary btn-big" id="send">${icon('check')}Jetzt abschicken</button></div>`;
@@ -647,7 +663,7 @@ function confirmView() {
     const b = e.currentTarget;
     b.disabled = true;
     try {
-      const r = await api('POST', '/api/mobile/submit', { items: items.map((a) => ({ article_id: a.id, qty: a.qty })), note: document.getElementById('note').value.trim() || null });
+      const r = await api('POST', '/api/mobile/submit', { items: items.map((a) => ({ article_id: a.id, qty: a.qty, ...(a.vid !== undefined ? { variant_id: a.vid || 0 } : {}) })), note: document.getElementById('note').value.trim() || null });
       cart.save([]);
       buzz([60, 60, 120]);
       doneView(r);

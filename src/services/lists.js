@@ -78,7 +78,7 @@ const fmt = (n) => String(round3(n)).replace('.', ',');
  * Artikel zur Liste hinzufügen oder Menge setzen.
  * mode 'set' = Menge ersetzen (Einkaufsmodus), 'add' = addieren (Zusammenführen).
  */
-function upsertItem(db, user, can, listId, articleId, { qty, mode = 'set', note, source = 'manual', supplier_id } = {}) {
+function upsertItem(db, user, can, listId, articleId, { qty, mode = 'set', note, source = 'manual', supplier_id, variant_id } = {}) {
   return db.transaction(() => {
     const list = getListRow(db, listId);
     assertEditable(list, can);
@@ -88,6 +88,8 @@ function upsertItem(db, user, can, listId, articleId, { qty, mode = 'set', note,
     if (!(qty > 0)) throw unprocessable('Die Bestellmenge muss größer als 0 sein.');
 
     const existing = db.get('SELECT * FROM purchase_items WHERE list_id = ? AND article_id = ?', listId, articleId);
+    // gewählte Flaschengröße (undefined = nichts ändern; 0/null = Hauptgröße)
+    const pick = variant_id === undefined ? undefined : require('./variants').resolve(db, articleId, variant_id || 0);
     const newQty = round3(mode === 'add' && existing ? existing.qty + qty : qty);
     checkQtyAllowed(db, list, article, newQty, can);
     const t = now();
@@ -95,11 +97,13 @@ function upsertItem(db, user, can, listId, articleId, { qty, mode = 'set', note,
     if (existing) {
       db.run(`UPDATE purchase_items SET qty = ?, note = COALESCE(?, note), supplier_id = COALESCE(?, supplier_id), updated_at = ? WHERE id = ?`,
         newQty, note === undefined ? null : note, supplier_id || null, t, existing.id);
+      if (pick) db.run('UPDATE purchase_items SET variant_id = ?, variant_label = ?, unit_price_est = ? WHERE id = ?', pick.id, pick.label, pick.price ?? article.price_net, existing.id);
       itemId = existing.id;
       if (existing.qty !== newQty) logEvent(db, listId, user, mode === 'add' ? 'Position zusammengeführt' : 'Menge geändert', { artikel: article.name, von: existing.qty, nach: newQty });
     } else {
-      itemId = Number(db.run(`INSERT INTO purchase_items(list_id, article_id, qty, unit_price_est, supplier_id, note, source, added_by, created_at, updated_at)
-        VALUES(?,?,?,?,?,?,?,?,?,?)`, listId, articleId, newQty, article.price_net, supplier_id || article.supplier_id, note || null, source, user.id, t, t).lastInsertRowid);
+      itemId = Number(db.run(`INSERT INTO purchase_items(list_id, article_id, qty, unit_price_est, supplier_id, note, source, added_by, variant_id, variant_label, created_at, updated_at)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`, listId, articleId, newQty, (pick && pick.price) ?? article.price_net, supplier_id || article.supplier_id, note || null, source, user.id,
+      pick ? pick.id : null, pick ? pick.label : null, t, t).lastInsertRowid);
       logEvent(db, listId, user, 'Position hinzugefügt', { artikel: article.name, menge: newQty });
     }
     touch(db, listId);
@@ -176,7 +180,7 @@ function loadList(db, id) {
     LEFT JOIN users cb ON cb.id = pl.closed_by WHERE pl.id = ?`, id);
   if (!list) throw notFound('Einkaufsliste nicht gefunden.');
   const items = db.all(`
-    SELECT pi.*, COALESCE(a.name, pi.free_name) AS article_name, (pi.article_id IS NULL) AS is_free, a.article_no, a.pack_size, a.current_stock, a.min_stock, a.max_stock,
+    SELECT pi.*, COALESCE(a.name, pi.free_name) AS article_name, (pi.article_id IS NULL) AS is_free, a.article_no, COALESCE(pi.variant_label, a.pack_size) AS pack_size, a.current_stock, a.min_stock, a.max_stock,
            a.order_step, a.min_order_qty, a.stock_checked_at, a.check_result, a.price_net, a.active AS article_active,
            COALESCE(u.name, pi.free_unit) AS unit_name, COALESCE(u.plural, pi.free_unit) AS unit_plural, a.units_per_order, ou.name AS order_unit_name, ou.plural AS order_unit_plural, CASE WHEN pi.article_id IS NULL THEN 'Sonderwünsche' ELSE c.name END AS category_name,
            CASE WHEN pi.article_id IS NULL THEN 100000 ELSE c.sort_order END AS category_sort,

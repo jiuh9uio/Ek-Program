@@ -11,6 +11,7 @@ const S = require('../services/stock');
 const MO = require('../services/mobile');
 const SY = require('../services/sync');
 const RF = require('../services/refills');
+const VA = require('../services/variants');
 
 const round3 = (n) => Math.round(n * 1000) / 1000;
 
@@ -223,7 +224,7 @@ module.exports = function register(router, { runtime = {} } = {}) {
     if (!user.session_list_id) throw unprocessable('Dieses Handy ist mit keiner Liste am PC verbunden.');
     return user.session_list_id;
   };
-  const linkItems = (db, listId) => db.all(`SELECT pi.article_id AS id, a.name, pi.qty, u.name AS unit, u.plural AS unit_plural, ou.name AS order_unit, ou.plural AS order_unit_plural,
+  const linkItems = (db, listId) => db.all(`SELECT pi.article_id AS id, a.name, pi.qty, pi.variant_id AS vid, pi.variant_label AS vlabel, u.name AS unit, u.plural AS unit_plural, ou.name AS order_unit, ou.plural AS order_unit_plural,
       a.units_per_order AS upo, l.name AS location, CASE WHEN a.max_stock > 0 THEN a.max_stock END AS max
     FROM purchase_items pi JOIN articles a ON a.id = pi.article_id LEFT JOIN units u ON u.id = a.unit_id LEFT JOIN units ou ON ou.id = a.order_unit_id LEFT JOIN locations l ON l.id = a.location_id
     WHERE pi.list_id = ? ORDER BY pi.updated_at DESC, pi.id DESC`, listId)
@@ -243,7 +244,7 @@ module.exports = function register(router, { runtime = {} } = {}) {
     if (qty === 0) {
       const it = db.get('SELECT id FROM purchase_items WHERE list_id = ? AND article_id = ?', listId, articleId);
       if (it) L.removeItem(db, user, can, listId, it.id);
-    } else L.upsertItem(db, user, can, listId, articleId, { qty, mode: 'set', source: 'mobile' });
+    } else L.upsertItem(db, user, can, listId, articleId, { qty, mode: 'set', source: 'mobile', variant_id: body.variant_id === undefined ? undefined : Number(body.variant_id) || 0 });
     return { items: linkItems(db, listId) };
   });
 
@@ -267,13 +268,14 @@ module.exports = function register(router, { runtime = {} } = {}) {
     const ev = S.evaluate(a, onOrder, Number(db.getSetting('check_valid_days', 7)) || 7);
     const upo = Number(a.units_per_order) || 1;
     return {
-      id: a.id, name: a.name, article_no: a.article_no, active: !!a.active && !a.archived,
+      id: a.id, name: a.name, article_no: a.article_no, price_net: a.price_net, active: !!a.active && !a.archived,
       unit: a.unit_name || '', unit_plural: a.unit_plural || a.unit_name || '',
       order_unit: upo > 1 && a.order_unit_name ? a.order_unit_name : null, order_unit_plural: upo > 1 ? (a.order_unit_plural || a.order_unit_name) : null,
       units_per_order: upo, location: a.location_name || '',
       min: a.max_stock > 0 ? a.min_stock : null, max: a.max_stock > 0 ? a.max_stock : null,
       stock: a.current_stock, stock_checked_at: a.stock_checked_at, on_order: round3(onOrder),
       suggested: ev.recommended, refill: RF.isItem(db, a.id),
+      ...(() => { const z = VA.sizes(db, a.id, a); return z.sizes.length > 1 ? { sizes: z.sizes, size_rule: z.rule, size_pick: z.pick, size_cheapest: z.cheapest } : {}; })(),
     };
   };
 
@@ -312,7 +314,7 @@ module.exports = function register(router, { runtime = {} } = {}) {
       for (const it of body.items) {
         const articleId = v.id(it.article_id, 'article_id', { required: true, label: 'Artikel' });
         const qty = v.num(it.qty, 'qty', { required: true, min: 0.001, max: 1e6, label: 'Menge' });
-        L.upsertItem(db, user, can, listId, articleId, { qty, mode: 'add', source: 'mobile' });
+        L.upsertItem(db, user, can, listId, articleId, { qty, mode: 'add', source: 'mobile', variant_id: it.variant_id === undefined ? undefined : Number(it.variant_id) || 0 });
       }
       L.changeStatus(db, user, () => true, listId, 'ready');
       L.logEvent(db, listId, user, 'Vom Handy abgeschickt', { positionen: body.items.length });
