@@ -5,6 +5,8 @@ const v = require('../http/validate');
 const { RawResponse, unprocessable } = require('../http/core');
 const { audit } = require('../services/audit');
 const migrations = require('../db/schema');
+const M = require('../services/merge');
+const { createBackup } = require('../services/backup');
 
 module.exports = function register(router, { config }) {
   const MAX = migrations.length;
@@ -26,6 +28,19 @@ module.exports = function register(router, { config }) {
     db.setSetting('sync_last_at', new Date().toISOString());
     audit(db, null, 'Abgleich: Daten von anderem Gerät übernommen', 'system', null, r);
     return { ok: true, ...r };
+  });
+
+  // Artikel zusammenführen: Artikelliste herausgeben bzw. den eigenen Anteil übernehmen
+  router.get('/api/sync/remote/articles', { auth: false }, ({ db, req }) => {
+    S.keyOk(db, req.headers['x-ek-sync']);
+    return { name: S.deviceName(db), ...M.exportArticles(db) };
+  });
+  router.post('/api/sync/remote/merge', { auth: false, rawBody: true }, ({ db, req, raw }) => {
+    S.keyOk(db, req.headers['x-ek-sync']);
+    let data;
+    try { data = JSON.parse(raw.toString('utf8')); } catch { throw unprocessable('Ungültige Daten zum Zusammenführen.'); }
+    createBackup(db, config.backupDir, 'vor-zusammenfuehren');
+    return M.apply(db, null, data);
   });
 
   // ---- Bedienung auf diesem Gerät ----
@@ -60,6 +75,35 @@ module.exports = function register(router, { config }) {
     const { buf } = await S.peerRequest(db, 'GET', `/api/sync/remote/info${q}`, { timeout: 8000 });
     return { here: S.info(db, MAX, since), there: JSON.parse(buf.toString('utf8')), last_at: since, last_dir: db.getSetting('sync_last_dir', null) };
   });
+  // Artikel beider Geräte zusammenführen: erst Vorschau, dann ausführen
+  const mergePlan = async (db) => {
+    const { buf } = await S.peerRequest(db, 'GET', '/api/sync/remote/articles', { timeout: 30000 });
+    const there = JSON.parse(buf.toString('utf8'));
+    return { there, p: M.plan(M.exportArticles(db), there) };
+  };
+  const summary = (there, p) => ({
+    peer_name: there.name, same: p.same,
+    to_here: p.toHere.map((a) => a.name), to_there: p.toThere.map((a) => a.name),
+    codes_here: p.aliasHere.reduce((n, x) => n + x.codes.length, 0), codes_there: p.aliasThere.reduce((n, x) => n + x.codes.length, 0),
+    reprint: p.reprint, doubles: p.doubles,
+  });
+  router.get('/api/sync/merge', { perm: 'system.manage' }, async ({ db }) => {
+    const { there, p } = await mergePlan(db);
+    return summary(there, p);
+  });
+  router.post('/api/sync/merge', { perm: 'system.manage' }, async ({ db, user }) => {
+    const { there, p } = await mergePlan(db);
+    // erst das andere Gerät (schlägt das fehl, bleibt hier alles unverändert), dann hier
+    const body = Buffer.from(JSON.stringify(M.part(p, 'there')));
+    const { buf } = await S.peerRequest(db, 'POST', '/api/sync/remote/merge', { body, timeout: 120000 });
+    const thereRes = JSON.parse(buf.toString('utf8'));
+    createBackup(db, config.backupDir, 'vor-zusammenfuehren');
+    const hereRes = M.apply(db, user, M.part(p, 'here'));
+    const ids = p.reprint.map((r) => db.get("SELECT id FROM articles WHERE name = ? COLLATE NOCASE AND department = 'service' ORDER BY archived, id LIMIT 1", r.name)).filter(Boolean).map((r) => r.id);
+    audit(db, user, 'Abgleich: Artikel beider Geräte zusammengeführt', 'system', null, { hierher: hereRes.added, dorthin: thereRes.added, neu_drucken: p.reprint.length });
+    return { ...summary(there, p), here: hereRes, there: thereRes, reprint_ids: [...new Set(ids)] };
+  });
+
   // Vom anderen Gerät holen (überschreibt hier)
   router.post('/api/sync/pull', { perm: 'system.manage' }, async ({ db, user }) => {
     const { buf } = await S.peerRequest(db, 'GET', '/api/sync/remote/db', { timeout: 120000 });

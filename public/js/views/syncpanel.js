@@ -1,7 +1,8 @@
 // Abgleich mit einem anderen EK-Service-Gerät: Stand vergleichen, holen oder rüberschieben.
 import { get, put, post } from '../api.js';
-import { esc, fmtDateTime, toast, confirmDialog } from '../ui.js';
+import { esc, fmtDateTime, toast, confirmDialog, modal } from '../ui.js';
 import { icon } from '../icons.js';
+import { ptouchDialog } from './ptouch.js';
 
 export async function mountSync(card, { lanUrls = [], lanMode = 'off', lanIps = [], lanPort = 8080 } = {}) {
   let st = await get('/api/sync');
@@ -28,7 +29,7 @@ export async function mountSync(card, { lanUrls = [], lanMode = 'off', lanIps = 
   function draw() {
     const configured = st.peer_url && st.peer_key_set;
     card.innerHTML = `<div class="card-head"><h2>Abgleich mit anderem Gerät</h2>${st.last_at ? `<span class="badge st-green">zuletzt ${esc(fmtDateTime(st.last_at))} ${st.last_dir === 'pull' ? 'geholt' : 'geschoben'}</span>` : ''}</div>
-      <p class="muted small">Zwei EK-Service-Geräte, z. B. der Dell im Lager und der PC im Büro: Auf dem Gerät, an dem du gerade sitzt, holst du den Stand vom anderen oder schiebst deinen rüber. Überschrieben wird immer der <b>komplette</b> Datenstand: Artikel, Listen, Bestände, Benutzer. Vorher legt das Programm automatisch eine Sicherung an.</p>
+      <p class="muted small">Zwei EK-Service-Geräte, z. B. der Dell im Lager und der PC im Büro: Auf dem Gerät, an dem du gerade sitzt, holst du den Stand vom anderen oder schiebst deinen rüber. Überschrieben wird immer der <b>komplette</b> Datenstand: Artikel, Listen, Bestände, Benutzer. Vorher legt das Programm automatisch eine Sicherung an. <b>Artikel zusammenführen</b> überschreibt dagegen nichts: Jedes Gerät bekommt nur die Artikel, die ihm fehlen.</p>
       <div class="sync-grid">
         <div>
           <h3>Dieses Gerät</h3>
@@ -59,6 +60,7 @@ export async function mountSync(card, { lanUrls = [], lanMode = 'off', lanIps = 
         <div class="btn-row sync-btns">
           <button class="btn btn-lg" id="sy-pull" ${cmp ? '' : 'disabled'}>${icon('download')} Von dort holen</button>
           <button class="btn btn-lg" id="sy-push" ${cmp ? '' : 'disabled'}>${icon('upload')} Dorthin schieben</button>
+          <button class="btn btn-lg btn-primary" id="sy-merge" ${cmp ? '' : 'disabled'}>${icon('refresh')} Artikel zusammenführen</button>
           <button class="btn btn-sm" id="sy-refresh">${icon('refresh', { size: 15 })} Neu vergleichen</button>
         </div></div>` : ''}`;
     bind();
@@ -99,6 +101,61 @@ export async function mountSync(card, { lanUrls = [], lanMode = 'off', lanIps = 
       if (!(await confirmDialog(`Alle Daten auf „${cmp.there.name}“ werden durch den Stand von diesem Gerät ersetzt. Dort wird vorher automatisch gesichert.`, { title: 'Dorthin schieben', ok: 'Schieben und dort ersetzen', danger: true }))) return;
       await run(btn, '/api/sync/push', 'Daten rübergeschoben.', false);
     });
+    $('#sy-merge')?.addEventListener('click', (e) => mergeDialog(e.currentTarget));
+  }
+
+  // Artikel beider Geräte zu einem gemeinsamen Bestand zusammenführen – ohne etwas zu überschreiben
+  async function mergeDialog(btn) {
+    btn.disabled = true;
+    let pv;
+    try { pv = await get('/api/sync/merge'); } catch (err) { toast(err.message, 'error'); btn.disabled = false; return; }
+    btn.disabled = false;
+    const peer = esc(pv.peer_name);
+    const names = (list) => (list.length ? `<ul class="merge-list">${list.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : '');
+    const nothing = !pv.to_here.length && !pv.to_there.length && !pv.codes_here && !pv.codes_there && !pv.reprint.length;
+    const body = nothing
+      ? `<p class="sync-v ok">Beide Geräte kennen schon dieselben Artikel (${pv.same}). Es gibt nichts zusammenzuführen.</p>`
+      : `<p class="muted small">Artikel werden über den <b>Namen</b> erkannt. Was auf einem Gerät fehlt, wird dort angelegt – vorhandene Artikel werden <b>nicht</b> verändert. Bestände, Einkaufslisten und Bilder bleiben je Gerät. Auf beiden Geräten wird vorher automatisch gesichert.</p>
+        <div class="merge-sum">
+          <div><b>${pv.to_here.length}</b><span>kommen hierher</span></div>
+          <div><b>${pv.to_there.length}</b><span>gehen zu „${peer}“</span></div>
+          <div><b>${pv.same}</b><span>auf beiden gleich</span></div>
+        </div>
+        ${pv.to_here.length ? `<details open><summary>Kommen auf dieses Gerät (${pv.to_here.length})</summary>${names(pv.to_here)}</details>` : ''}
+        ${pv.to_there.length ? `<details ${pv.to_here.length ? '' : 'open'}><summary>Gehen zu „${peer}“ (${pv.to_there.length})</summary>${names(pv.to_there)}</details>` : ''}
+        ${pv.codes_here || pv.codes_there ? `<p class="small">Zusätzlich werden fehlende Codes ergänzt: ${pv.codes_here} hier, ${pv.codes_there} dort – alte Etiketten funktionieren dann auf beiden Geräten.</p>` : ''}
+        ${pv.reprint.length ? `<div class="sync-v warn"><b>${pv.reprint.length} Etikett${pv.reprint.length === 1 ? '' : 'en'} neu drucken:</b> Diese QR-Nummer ist auf beiden Geräten an verschiedene Artikel vergeben. Der Artikel bekommt auf beiden Geräten eine neue Nummer, das alte Etikett gilt danach nicht mehr.
+          <table class="table merge-table"><thead><tr><th>Artikel</th><th>alt</th><th>neu</th></tr></thead><tbody>${pv.reprint.map((r) => `<tr><td>${esc(r.name)}</td><td><code>${esc(r.old)}</code></td><td><code>${esc(r.code)}</code></td></tr>`).join('')}</tbody></table></div>` : ''}
+        ${pv.doubles.length ? `<div class="sync-v warn"><b>Strichcode doppelt:</b> ${pv.doubles.map((d) => `${esc(d.code)} (${esc(d.name)})`).join(', ')} gehört auf dem anderen Gerät schon zu einem anderen Artikel. Dieser Code wird nicht übernommen – bitte von Hand prüfen.</div>` : ''}`;
+    modal({
+      title: 'Artikel zusammenführen', wide: true, body,
+      actions: nothing ? [{ label: 'Schließen', cls: 'btn-primary' }] : [
+        { label: 'Abbrechen' },
+        {
+          label: 'Jetzt zusammenführen', cls: 'btn-primary', icon: 'refresh',
+          onClick: async () => {
+            const res = await post('/api/sync/merge', {});
+            mergeDone(res);
+          },
+        },
+      ],
+    });
+  }
+
+  function mergeDone(res) {
+    const skipped = (res.here.skipped || 0) + (res.there.skipped || 0);
+    const reprint = res.reprint_ids || [];
+    modal({
+      title: 'Zusammengeführt',
+      body: `<p class="sync-v ok">${res.here.added} Artikel hierher übernommen, ${res.there.added} zu „${esc(res.peer_name)}“ geschickt.</p>
+        ${skipped ? `<p class="small muted">${skipped} Code(s) waren schon vergeben und wurden übersprungen.</p>` : ''}
+        ${reprint.length ? `<p><b>Bitte ${reprint.length} Etikett${reprint.length === 1 ? '' : 'en'} neu drucken</b> und die alten im Regal überkleben – deren Nummer gilt nicht mehr.</p>` : ''}`,
+      actions: [
+        ...(reprint.length ? [{ label: 'Etiketten neu drucken', icon: 'printer', cls: 'btn-primary', onClick: () => { setTimeout(() => ptouchDialog(reprint, { title: 'Neue Etiketten drucken' }), 0); } }] : []),
+        { label: 'Fertig', cls: reprint.length ? '' : 'btn-primary' },
+      ],
+    });
+    compare();
   }
   async function run(btn, url, msg, reload) {
     card.querySelectorAll('.sync-btns button').forEach((b) => { b.disabled = true; });

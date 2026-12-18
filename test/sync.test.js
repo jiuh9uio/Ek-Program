@@ -98,3 +98,41 @@ test('Login-Codes für das andere Gerät: Adresse aus dem Abgleich, Port und Sch
   const raw = await fetch(`https://127.0.0.1:${A.lan.address().port}/api/sync/remote/mobile`, { headers: { 'X-EK-Client': '1' } });
   assert.notEqual(raw.status, 200);
 });
+
+test('Artikel zusammenführen: fehlende Artikel auf beide Seiten, doppelte QR-Codes werden neu vergeben', async () => {
+  // Ausgangslage: beide Geräte haben denselben Stand (aus den Tests oben)
+  const add = async (d, name) => {
+    const r = await ok(d.call('POST', '/api/articles', { name, article_no: '' }));
+    const lab = await ok(d.call('POST', '/api/labels/data', { article_ids: [r.id] }));
+    return { id: r.id, code: lab[0].code };
+  };
+  const a1 = await add(A, 'Nur auf A');
+  const b1 = await add(B, 'Nur auf B');
+  assert.equal(a1.code, b1.code, 'beide Geräte haben unabhängig denselben Etiketten-Code vergeben');
+  await add(A, 'Auf beiden'); await add(B, 'auf  BEIDEN');
+
+  const pre = await ok(B.call('GET', '/api/sync/merge'));
+  assert.deepEqual(pre.to_here, ['Nur auf A']);
+  assert.deepEqual(pre.to_there, ['Nur auf B']);
+  assert.equal(pre.reprint.length, 1, `nur einer der beiden Artikel braucht eine neue Nummer: ${JSON.stringify(pre.reprint)}`);
+
+  const res = await ok(B.call('POST', '/api/sync/merge'));
+  assert.equal(res.here.added, 1); assert.equal(res.there.added, 1);
+  for (const d of [A, B]) {
+    assert.ok(d.db.get("SELECT id FROM articles WHERE name = 'Nur auf A'"), `${d.name}: Nur auf A`);
+    assert.ok(d.db.get("SELECT id FROM articles WHERE name = 'Nur auf B'"), `${d.name}: Nur auf B`);
+    assert.equal(d.db.get("SELECT COUNT(*) AS n FROM articles WHERE lower(replace(name, '  ', ' ')) = 'auf beiden'").n, 1, `${d.name}: kein Doppel`);
+  }
+  // Jeder Code zeigt auf beiden Geräten auf denselben Artikel
+  const codeMap = (d) => new Map(d.db.all('SELECT ac.code, a.name FROM article_codes ac JOIN articles a ON a.id = ac.article_id').map((r) => [r.code, r.name.toLowerCase().replace(/\s+/g, ' ')]));
+  const ca = codeMap(A); const cb = codeMap(B);
+  for (const [code, name] of ca) if (cb.has(code)) assert.equal(cb.get(code), name, `Code ${code}`);
+  for (const r of res.reprint) {
+    assert.equal(ca.get(r.code), r.name.toLowerCase().replace(/\s+/g, ' '));
+    assert.equal(cb.get(r.code), r.name.toLowerCase().replace(/\s+/g, ' '));
+  }
+  assert.ok(res.reprint_ids.length >= 1);
+  // zweites Mal: nichts mehr zu tun
+  const again = await ok(B.call('GET', '/api/sync/merge'));
+  assert.equal(again.to_here.length + again.to_there.length + again.reprint.length, 0, JSON.stringify(again));
+});

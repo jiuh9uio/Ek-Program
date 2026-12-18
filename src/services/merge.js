@@ -1,0 +1,163 @@
+'use strict';
+/**
+ * Artikel zweier Geräte zusammenführen (statt den ganzen Datenstand zu überschreiben).
+ *
+ *  - Gleicher Artikel = gleicher Name (Groß-/Kleinschreibung und Leerzeichen egal).
+ *  - Fehlt ein Artikel auf einer Seite, wird er dort angelegt – mit seinen Codes (QR-Code auf dem Etikett).
+ *  - Gibt es denselben Artikel auf beiden Seiten mit unterschiedlichen Codes, bekommt er die fehlenden dazu.
+ *  - Ist ein Code auf der anderen Seite schon an einen ANDEREN Artikel vergeben (beide Geräte haben
+ *    unabhängig dieselbe Nummer vergeben), bekommt der Artikel auf beiden Geräten einen neuen, freien Code.
+ *    Sein Etikett muss dann neu gedruckt werden – das alte ist danach auf keinem Gerät mehr gültig.
+ *  - Bestände, Listen und Einstellungen bleiben auf jedem Gerät, wie sie sind.
+ */
+const { unprocessable } = require('../http/core');
+const { audit } = require('./audit');
+
+const norm = (s) => String(s ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+const up = (s) => String(s ?? '').trim().toUpperCase();
+
+/** Alle aktiven (nicht archivierten) Artikel mit Stammdaten als Namen und ihren Codes. */
+function exportArticles(db) {
+  const rows = db.all(`SELECT a.id, a.article_no, a.name, a.manufacturer, a.pack_size, a.price_net, a.min_stock, a.max_stock, a.min_order_qty, a.order_step,
+      a.units_per_order, a.notes, a.active, c.name AS category, l.name AS location, u.name AS unit, u.plural AS unit_plural,
+      ou.name AS order_unit, ou.plural AS order_unit_plural, s.name AS supplier
+    FROM articles a LEFT JOIN categories c ON c.id = a.category_id LEFT JOIN locations l ON l.id = a.location_id
+    LEFT JOIN units u ON u.id = a.unit_id LEFT JOIN units ou ON ou.id = a.order_unit_id LEFT JOIN suppliers s ON s.id = a.supplier_id
+    WHERE a.archived = 0 AND a.department = 'service' ORDER BY a.id`);
+  const codes = new Map();
+  for (const c of db.all("SELECT ac.article_id, ac.code, ac.kind, ac.note FROM article_codes ac JOIN articles a ON a.id = ac.article_id WHERE a.department = 'service' ORDER BY ac.id")) {
+    if (!codes.has(c.article_id)) codes.set(c.article_id, []);
+    codes.get(c.article_id).push({ code: c.code, kind: c.kind, note: c.note });
+  }
+  // auch archivierte Artikel belegen Nummern und Codes
+  const taken = db.all(`SELECT article_no AS v FROM articles WHERE department = 'service'
+    UNION SELECT code FROM article_codes`).map((r) => up(r.v));
+  return { articles: rows.map(({ id, ...r }) => ({ ...r, codes: codes.get(id) || [] })), taken };
+}
+
+/** Wem gehört ein Code bzw. eine Artikelnummer auf dieser Seite? → normierter Artikelname */
+function owners(exp) {
+  const m = new Map();
+  for (const a of exp.articles) {
+    m.set(up(a.article_no), norm(a.name));
+    for (const c of a.codes) m.set(up(c.code), norm(a.name));
+  }
+  return m;
+}
+
+/**
+ * Plan berechnen (ohne etwas zu ändern). here/there = exportArticles() beider Seiten.
+ * @returns {{ toHere, toThere, same, recodes, reprint }}
+ */
+function plan(here, there) {
+  const hereBy = new Map(here.articles.map((a) => [norm(a.name), a]));
+  const thereBy = new Map(there.articles.map((a) => [norm(a.name), a]));
+  const own = { here: owners(here), there: owners(there) };
+  const taken = new Set([...here.taken, ...there.taken, ...own.here.keys(), ...own.there.keys()]);
+  let n = 900000;
+  const fresh = () => { while (taken.has(`EK${n}`)) n++; const c = `EK${n}`; taken.add(c); n++; return c; };
+
+  const out = { toHere: [], toThere: [], same: 0, aliasHere: [], aliasThere: [], recodes: { here: [], there: [] }, reprint: [], doubles: [] };
+  // Codes, die auf die andere Seite sollen: frei → mitnehmen, beim gleichen Artikel → schon da, sonst neu vergeben
+  const route = (a, from, to) => {
+    const codes = [];
+    for (const c of a.codes) {
+      const owner = own[to].get(up(c.code));
+      if (!owner) { codes.push(c); continue; }
+      if (owner === norm(a.name)) continue; // hat der Artikel dort schon
+      // EAN vom Hersteller lässt sich nicht neu drucken → nur melden
+      if (c.kind !== 'own') { out.doubles.push({ name: a.name, code: c.code, owner_there: owner, side: to }); continue; }
+      const f = fresh();
+      out.recodes[from].push({ name: a.name, old: c.code, code: f });
+      codes.push({ code: f, kind: 'own', note: `ersetzt ${c.code}` });
+      out.reprint.push({ name: a.name, old: c.code, code: f, owner_there: owner });
+      // die alte Nummer ist damit auf dieser Seite frei – der andere Artikel darf sie behalten
+      own[from].delete(up(c.code));
+    }
+    return codes;
+  };
+  for (const a of there.articles) {
+    const k = norm(a.name);
+    if (hereBy.has(k)) { out.same++; const codes = route(a, 'there', 'here'); if (codes.length) out.aliasHere.push({ name: a.name, codes }); continue; }
+    out.toHere.push({ ...a, codes: route(a, 'there', 'here') });
+  }
+  for (const a of here.articles) {
+    const k = norm(a.name);
+    if (thereBy.has(k)) { const codes = route(a, 'here', 'there'); if (codes.length) out.aliasThere.push({ name: a.name, codes }); continue; }
+    out.toThere.push({ ...a, codes: route(a, 'here', 'there') });
+  }
+  return out;
+}
+
+/** Anteil für eine Seite: neue Artikel, zusätzliche Codes, ersetzte Codes. */
+function part(p, side) {
+  return { articles: side === 'here' ? p.toHere : p.toThere, alias: side === 'here' ? p.aliasHere : p.aliasThere, recodes: p.recodes[side] };
+}
+
+function refId(db, table, name, extra = {}) {
+  if (!name) return null;
+  const r = db.get(`SELECT id FROM ${table} WHERE name = ? COLLATE NOCASE${table === 'units' || table === 'suppliers' ? '' : " AND department = 'service'"}`, name);
+  if (r) return r.id;
+  const t = new Date().toISOString();
+  if (table === 'units') return Number(db.run('INSERT INTO units(name, plural, sort_order) VALUES(?,?,999)', name, extra.plural || name).lastInsertRowid);
+  if (table === 'suppliers') return Number(db.run('INSERT INTO suppliers(name, created_at, updated_at) VALUES(?,?,?)', name, t, t).lastInsertRowid);
+  return Number(db.run(`INSERT INTO ${table}(department, name, sort_order) VALUES('service', ?, 999)`, name).lastInsertRowid);
+}
+
+/** Einen Anteil auf dieser Datenbank ausführen (hier oder auf dem anderen Gerät). */
+function apply(db, user, { articles = [], alias = [], recodes = [] }) {
+  if (!Array.isArray(articles) || !Array.isArray(alias) || !Array.isArray(recodes)) throw unprocessable('Ungültige Daten zum Zusammenführen.');
+  const t = new Date().toISOString();
+  const res = { added: 0, codes: 0, recoded: 0, skipped: [] };
+  const byName = () => new Map(db.all("SELECT id, name FROM articles WHERE department = 'service' ORDER BY archived, id").map((a) => [norm(a.name), a.id]));
+  const free = (code) => !db.get('SELECT 1 AS x FROM article_codes WHERE code = ? COLLATE NOCASE', code) && !db.get('SELECT 1 AS x FROM articles WHERE article_no = ? COLLATE NOCASE', code);
+  const addCodes = (id, codes) => {
+    for (const c of codes || []) {
+      const code = String(c.code || '').trim().slice(0, 120);
+      if (!code) continue;
+      if (!free(code)) { if (!db.get('SELECT 1 AS x FROM article_codes WHERE code = ? COLLATE NOCASE AND article_id = ?', code, id)) res.skipped.push(code); continue; }
+      db.run('INSERT INTO article_codes(article_id, code, kind, note, created_at) VALUES(?,?,?,?,?)', id, code, ['ean', 'own', 'case', 'other'].includes(c.kind) ? c.kind : 'other', c.note ? String(c.note).slice(0, 200) : null, t);
+      res.codes++;
+    }
+  };
+  db.transaction(() => {
+    // 1) ersetzte Codes: alter Code weg, neuer dran (Artikel stammt von diesem Gerät)
+    let names = byName();
+    for (const r of recodes) {
+      const id = names.get(norm(r.name));
+      if (!id) continue;
+      db.run('DELETE FROM article_codes WHERE article_id = ? AND code = ? COLLATE NOCASE', id, r.old);
+      addCodes(id, [{ code: r.code, kind: 'own', note: `ersetzt ${r.old}` }]);
+      res.recoded++;
+    }
+    // 2) neue Artikel
+    for (const a of articles) {
+      if (!a || !String(a.name || '').trim()) continue;
+      if (names.has(norm(a.name))) continue; // inzwischen vorhanden
+      let no = String(a.article_no || '').trim().slice(0, 40);
+      if (!no || !free(no)) {
+        do { no = `A-${String(db.nextNumber('article_auto')).padStart(4, '0')}`; } while (!free(no));
+      }
+      const num = (x, d = 0) => (Number.isFinite(Number(x)) && Number(x) >= 0 ? Number(x) : d);
+      const maxS = num(a.max_stock); const minS = Math.min(num(a.min_stock), maxS > 0 ? maxS : Infinity);
+      const id = Number(db.run(`INSERT INTO articles(department, article_no, name, category_id, manufacturer, supplier_id, location_id, pack_size, unit_id, order_unit_id,
+          units_per_order, price_net, min_stock, max_stock, min_order_qty, order_step, notes, active, created_at, updated_at)
+        VALUES('service',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      no, String(a.name).trim().slice(0, 120), refId(db, 'categories', a.category), a.manufacturer || null, refId(db, 'suppliers', a.supplier),
+      refId(db, 'locations', a.location), a.pack_size || null, refId(db, 'units', a.unit, { plural: a.unit_plural }), refId(db, 'units', a.order_unit, { plural: a.order_unit_plural }),
+      num(a.units_per_order, 1) || 1, num(a.price_net), minS === Infinity ? 0 : minS, maxS, num(a.min_order_qty), num(a.order_step, 1) || 1, a.notes || null, a.active === 0 ? 0 : 1, t, t).lastInsertRowid);
+      addCodes(id, a.codes);
+      res.added++;
+      names = byName();
+    }
+    // 3) zusätzliche Codes für Artikel, die es schon gibt
+    for (const x of alias) {
+      const id = names.get(norm(x.name));
+      if (id) addCodes(id, x.codes);
+    }
+  });
+  audit(db, user, 'Abgleich: Artikel zusammengeführt', 'system', null, res);
+  return res;
+}
+
+module.exports = { exportArticles, plan, part, apply, norm };

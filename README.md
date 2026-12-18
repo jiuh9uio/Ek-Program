@@ -162,7 +162,16 @@ Wenn EK-Service auf zwei Rechnern läuft (z. B. Dell im Lager und PC im Büro), 
 
 **Wenn „Das andere Gerät antwortet nicht“ erscheint:** Auf dem angesprochenen Gerät unter *Zugriff & System* auf **Firewall freigeben** drücken. Windows fragt dabei nach Administrator-Rechten. Wurde die Firewall-Abfrage beim ersten Start weggeklickt, sperrt Windows das Programm sonst still. Steht das WLAN dort als „Öffentlich“, muss es in den Windows-Einstellungen auf „Privat“ umgestellt werden.
 
-Übertragen wird immer der **komplette** Datenstand, also Artikel, Listen, Bestände und Benutzer. Ein Zusammenführen einzelner Änderungen gibt es nicht. Wer auf beiden Geräten gleichzeitig ändert, wird gewarnt, weil die Seite, die überschrieben wird, ihre Änderungen verliert. Vor jedem Überschreiben legt das Programm auf der betroffenen Seite automatisch eine Sicherung an. Gerätename, Abgleich-Einstellungen, Handy-Zugang und Zertifikat bleiben auf jedem Gerät erhalten, ebenso die Anmeldungen. Beide Geräte sollten dieselbe EK-Service-Version haben; ist das andere neuer, bittet das Programm zuerst um ein Update. Die Verbindung läuft verschlüsselt. Das Zertifikat des anderen Geräts wird beim ersten Kontakt gemerkt, ein anderes wird später abgelehnt.
+Übertragen wird beim Holen/Schieben immer der **komplette** Datenstand, also Artikel, Listen, Bestände und Benutzer. Wer auf beiden Geräten gleichzeitig ändert, wird gewarnt, weil die Seite, die überschrieben wird, ihre Änderungen verliert. Vor jedem Überschreiben legt das Programm auf der betroffenen Seite automatisch eine Sicherung an. Gerätename, Abgleich-Einstellungen, Handy-Zugang und Zertifikat bleiben auf jedem Gerät erhalten, ebenso die Anmeldungen. Beide Geräte sollten dieselbe EK-Service-Version haben; ist das andere neuer, bittet das Programm zuerst um ein Update. Die Verbindung läuft verschlüsselt. Das Zertifikat des anderen Geräts wird beim ersten Kontakt gemerkt, ein anderes wird später abgelehnt.
+
+### Artikel zusammenführen (nichts wird überschrieben)
+
+Wurden auf beiden Geräten neue Artikel angelegt, ohne dazwischen abzugleichen, hilft **Artikel zusammenführen** im selben Bereich. Zuerst kommt eine Vorschau: welche Artikel hierher kommen, welche zum anderen Gerät gehen und wie viele auf beiden gleich sind. Danach hat jedes Gerät alle Artikel.
+
+- Artikel werden über den **Namen** erkannt (Groß-/Kleinschreibung und doppelte Leerzeichen egal). Vorhandene Artikel werden nicht verändert. Bestände, Einkaufslisten, Nachfüll-Wünsche und Bilder bleiben auf jedem Gerät, wie sie sind.
+- **QR-Codes:** Jedes Gerät vergibt seine Etiketten-Nummern (EK000123) selbst, deshalb kann dieselbe Nummer auf beiden Geräten an verschiedene Artikel vergeben sein. Dann behält ein Artikel seine Nummer, der andere bekommt auf **beiden** Geräten eine neue (EK9…). Die Vorschau listet diese Etiketten mit alter und neuer Nummer. Nach dem Zusammenführen öffnet *Etiketten neu drucken* direkt den P-touch-Dialog. Das alte Etikett im Regal überkleben, seine Nummer gilt nicht mehr. Alle anderen Etiketten funktionieren danach auf beiden Geräten.
+- Strichcodes vom Hersteller (EAN), die auf dem anderen Gerät schon zu einem anderen Artikel gehören, werden nicht übernommen, nur gemeldet.
+- Vorher wird auf beiden Geräten automatisch gesichert. Beide Geräte brauchen mindestens Version 1.5.56.
 
 ## Updates – automatisch im Programm
 
@@ -455,7 +464,7 @@ windows/               Update-Datei, Installer-Ergänzungen
 npm install
 npm start                 # Programmfenster öffnen (Electron)
 npm run server            # nur Kern ohne Fenster: http://localhost:8080
-npm test                  # 107 Tests: Nachfüllen (Housekeeping), Zertifikate fürs Handy, Abgleich zwischen zwei Geräten, WLAN per https, Artikel zurücksetzen, Sammeländerung/Bestellart, Gebinde-Aufteilung, Handy mit PC-Liste koppeln, Getränke-Katalog/Fass-Portionen/Gebinde, Artikel schnell anlegen, Handy-Einkauf, Bestellen je Lieferant, Runden, Berechnungen, Lager/MHD/Verbrauch, Bestandsbuchungen, Rechte, Druck (simulierte Drucker), PDF, Sicherung
+npm test                  # 108 Tests: Artikel zweier Geräte zusammenführen, Nachfüllen (Housekeeping), Zertifikate fürs Handy, Abgleich zwischen zwei Geräten, WLAN per https, Artikel zurücksetzen, Sammeländerung/Bestellart, Gebinde-Aufteilung, Handy mit PC-Liste koppeln, Getränke-Katalog/Fass-Portionen/Gebinde, Artikel schnell anlegen, Handy-Einkauf, Bestellen je Lieferant, Runden, Berechnungen, Lager/MHD/Verbrauch, Bestandsbuchungen, Rechte, Druck (simulierte Drucker), PDF, Sicherung
 npm run build:win         # → dist-app/EK-Service-Setup-<Version>.exe (Installer, unter Windows bauen)
 npm run build:portable    # → dist-app/EK-Service-Programm-<Version>.zip (Programmordner, baubar unter Windows/Linux)
 node scripts/make-icon.js # Programmsymbol assets/icon.ico aus assets/icon.svg neu erzeugen (benötigt Playwright)

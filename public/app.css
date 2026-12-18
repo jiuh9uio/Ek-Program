@@ -666,6 +666,15 @@ input:focus, select:focus, textarea:focus { background: #fff; }
 .sync-v { margin: 10px 0; padding: 10px 12px; border-radius: 10px; background: var(--primary-bg); color: #7a3a07; }
 .sync-v.ok { background: #e8f6ec; color: #17603a; }
 .sync-v.warn { background: #fdecec; color: #8f1d1d; }
+.merge-sum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0; }
+.merge-sum > div { border: 1px solid var(--border); border-radius: 10px; padding: 10px; text-align: center; }
+.merge-sum b { display: block; font-size: 1.6rem; color: var(--primary); }
+.merge-sum span { font-size: .85rem; }
+.merge-list { max-height: 220px; overflow: auto; margin: 6px 0 10px; padding-left: 20px; columns: 2; column-gap: 24px; }
+.merge-list li { break-inside: avoid; }
+.modal details summary { cursor: pointer; font-weight: 600; margin: 8px 0 4px; }
+.merge-table { margin-top: 8px; background: #fff; }
+@media (max-width: 600px) { .merge-list { columns: 1; } }
 .sync-btns { margin-top: 10px; }
 
 /* Windows-Firewall */
