@@ -673,3 +673,14 @@ input:focus, select:focus, textarea:focus { background: #fff; }
 .fw-line { display: flex; flex-wrap: wrap; gap: 6px; }
 .fw-box p { margin: 8px 0; }
 .fw-warn { color: #8f1d1d; }
+
+/* Nachfüllen (Housekeeping) */
+.refill-rows { display: grid; gap: 10px; }
+.refill-row { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; }
+.refill-main { display: grid; gap: 2px; min-width: 0; }
+.refill-qty { font-weight: 700; color: var(--primary); }
+.refill-note { color: var(--yellow); }
+.refill-act { display: flex; flex-direction: column; gap: 6px; flex: none; }
+.refill-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.refill-form { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); }
+.refill-form h3 { margin: 0; font-size: 1rem; }

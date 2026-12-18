@@ -11,6 +11,7 @@ export async function render(el, { can }) {
   const draw = async () => {
     const [d, fin, mhd] = await Promise.all([get('/api/dashboard?period=1'), get('/api/lists-finished').catch(() => ({ lists: [], days: 2 })),
       get('/api/warehouse/mhd-warnings').catch(() => ({ items: [], expired: 0, soon: 0 }))]);
+    const refill = await get('/api/refills/count').catch(() => ({ open: 0 }));
     const rounds = can('list.create') && can('stock.count') ? await get('/api/rounds').catch(() => []) : [];
     const c = d.counts;
     const open = [...d.open_lists, ...d.open_orders];
@@ -23,6 +24,7 @@ export async function render(el, { can }) {
         ${can('list.create') ? `<button class="start-btn" id="start" type="button"><span>${icon('cart', { size: 52, cls: 'ico-thin' })}</span><strong>Einkauf starten</strong><small>Lager durchzählen – die Einkaufsliste entsteht automatisch</small></button>` : ''}
         ${rounds.length ? `<div class="start-rounds">${rounds.map((r) => `<button type="button" class="round-btn" data-round="${r.id}">${icon('play', { size: 14 })} ${esc(r.name)}</button>`).join('')}</div>` : ''}
         ${low ? `<a class="start-hint" href="#/articles">${icon('alert')} <b>${low}</b> Artikel ${low === 1 ? 'ist' : 'sind'} knapp – ansehen →</a>` : (c.articles ? `<p class="start-ok">${icon('check-circle')} Alles ausreichend vorrätig</p>` : '')}
+        ${refill.open ? `<a class="start-hint" href="#/refills">${icon('refresh')} <b>${refill.open}</b> ${refill.open === 1 ? 'Nachfüll-Wunsch' : 'Nachfüll-Wünsche'} offen – ansehen →</a>` : ''}
         ${mhd.items.length ? `<a class="start-mhd ${mhd.expired ? 'bad' : ''}" href="#/mhd">${icon('calendar')} ${mhd.expired ? `<b>${mhd.expired}</b> MHD abgelaufen` : ''}${mhd.expired && mhd.soon ? ' · ' : ''}${mhd.soon ? `<b>${mhd.soon}</b> MHD bald fällig` : ''} – zuerst verbrauchen →
           <ul>${mhd.items.slice(0, 5).map((b) => `<li>${esc(b.article_name)}: ${fmtQty(b.qty)} ${esc(unitFor(b.qty, b.unit_name, b.unit_plural))} · MHD ${b.best_before.split('-').reverse().join('.')}${b.days_left < 0 ? ' (abgelaufen)' : b.days_left === 0 ? ' (heute)' : ` (${b.days_left} ${b.days_left === 1 ? 'Tag' : 'Tage'})`}</li>`).join('')}</ul></a>` : ''}
       </section>

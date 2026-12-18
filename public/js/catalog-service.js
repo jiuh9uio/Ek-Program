@@ -4,7 +4,7 @@
 
 const AFG = 'Alkoholfreie Getränke'; const BIER = 'Bier'; const LIK = 'Liköre';
 const COCK = 'Cocktailzutaten'; const SIR = 'Sirup'; const KAF = 'Kaffee und Tee';
-const VER = 'Verbrauchsmaterialien'; const ZUB = 'Kaffee- und Tischzubehör'; const REI = 'Reinigungsmittel';
+const HK = 'Housekeeping'; const VER = 'Verbrauchsmaterialien'; const ZUB = 'Kaffee- und Tischzubehör'; const REI = 'Reinigungsmittel';
 
 const BOHNE = ['1 kg', 'Packung', [['Karton', 6]]];
 const TEE25 = ['25 Stk.', 'Packung', [['Karton', 6]]];
@@ -212,4 +212,65 @@ export const SERVICE = [
   ['Händedesinfektion', '', REI, [['0,5 l', 'Flasche', []], L1]],
   ['Handseife (Nachfüllung)', '', REI, [L1, K5]],
   ['Scheuermilch', '', REI, [['0,5 l', 'Flasche', []]]],
+
+  // ================= Housekeeping =================
+  // Konzentrate (Dosierung laut Etikett, meist 20–50 ml auf 1 l bzw. 500 ml Sprühflasche)
+  ['Dr. Schnell Milizid Sanitärreiniger (Konzentrat)', 'Dr. Schnell', HK, [['1 l', 'Flasche', [['Karton', 6]]], ['10 l', 'Kanister', []]]],
+  ['Dr. Schnell Forol Allzweckreiniger (Konzentrat)', 'Dr. Schnell', HK, [['1 l', 'Flasche', [['Karton', 6]]], ['10 l', 'Kanister', []]]],
+  ['Dr. Schnell Floorex Bodenreiniger (Konzentrat)', 'Dr. Schnell', HK, [['10 l', 'Kanister', []]]],
+  ['Taski Sprint 200 Allzweck-/Glasreiniger (Konzentrat)', 'Diversey', HK, [['1 l', 'Flasche', [['Karton', 6]]], ['5 l', 'Kanister', [['Karton', 2]]]]],
+  ['Taski Sani 100 Sanitärreiniger (Konzentrat)', 'Diversey', HK, [['1 l', 'Flasche', [['Karton', 6]]], ['5 l', 'Kanister', [['Karton', 2]]]]],
+  ['Taski Sani Calc Kalklöser (Konzentrat)', 'Diversey', HK, [['1 l', 'Flasche', [['Karton', 6]]], ['5 l', 'Kanister', [['Karton', 2]]]]],
+  ['Taski Jontec 300 Bodenreiniger (Konzentrat)', 'Diversey', HK, [['5 l', 'Kanister', [['Karton', 2]]]]],
+  ['Tana Sanet Zitrotan Sanitärreiniger (Konzentrat)', 'Tana', HK, [['1 l', 'Flasche', [['Karton', 6]]], ['10 l', 'Kanister', []]]],
+  ['Tana Tanet SR 15 Allzweckreiniger (Konzentrat)', 'Tana', HK, [['1 l', 'Flasche', [['Karton', 6]]], ['10 l', 'Kanister', []]]],
+  ['Glasreiniger (Konzentrat)', '', HK, [['1 l', 'Flasche', [['Karton', 6]]], ['5 l', 'Kanister', []]]],
+  ['Desinfektionsreiniger Flächen (Konzentrat)', '', HK, [['1 l', 'Flasche', [['Karton', 6]]], ['5 l', 'Kanister', []]]],
+  // Gebrauchsfertig
+  ['WC-Reiniger Gel', '', HK, [['750 ml', 'Flasche', [['Karton', 12]]]]],
+  ['Kalkreiniger Bad (Sprühflasche)', '', HK, [['750 ml', 'Flasche', [['Karton', 12]]]]],
+  ['Glasreiniger (Sprühflasche)', '', HK, [['750 ml', 'Flasche', [['Karton', 12]]]]],
+  ['Edelstahlpflege (Spray)', '', HK, [['500 ml', 'Dose', [['Karton', 12]]]]],
+  ['Möbelpflege / Holzpolitur', '', HK, [['500 ml', 'Flasche', [['Karton', 12]]]]],
+  ['Teppich-Fleckentferner', '', HK, [['500 ml', 'Flasche', [['Karton', 12]]]]],
+  ['Schimmelentferner', '', HK, [['500 ml', 'Flasche', [['Karton', 12]]]]],
+  ['Abflussreiniger', '', HK, [['1 l', 'Flasche', [['Karton', 12]]]]],
+  ['Desinfektionstücher Flächen', '', HK, [['100 Stk.', 'Packung', [['Karton', 12]]]]],
+  ['Raumspray / Lufterfrischer', '', HK, [['300 ml', 'Dose', [['Karton', 12]]]]],
+  ['Textil-Geruchsentferner', '', HK, [['500 ml', 'Flasche', [['Karton', 12]]]]],
+  ['WC-Duftspüler / Urinalsteine', '', HK, [['Packung', 'Packung', []]]],
+  // Nachfüllen aus Konzentrat (im Programm unter Lager → Nachfüllen mit dem Konzentrat verknüpfen)
+  ['Sprühflasche Sanitärreiniger (aus Konzentrat)', '', HK, [['500 ml', 'Flasche', []]]],
+  ['Sprühflasche Allzweckreiniger (aus Konzentrat)', '', HK, [['500 ml', 'Flasche', []]]],
+  ['Sprühflasche Glasreiniger (aus Konzentrat)', '', HK, [['500 ml', 'Flasche', []]]],
+  ['Sprühflasche Desinfektion (aus Konzentrat)', '', HK, [['500 ml', 'Flasche', []]]],
+  ['Wischwasser-Eimer Boden (aus Konzentrat)', '', HK, [['Eimer', 'Stück', []]]],
+  ['Seifenspender Gästebad (Nachfüllung)', '', HK, [['Stück', 'Stück', []]]],
+  // Zubehör fürs Housekeeping
+  ['Sprühflasche leer mit Sprühkopf', '', HK, [['500 ml', 'Flasche', [['Karton', 10]]], ['1 l', 'Flasche', [['Karton', 10]]]]],
+  ['Dosierpumpe für 5-/10-l-Kanister', '', HK, [['Stück', 'Stück', []]]],
+  ['Mikrofasertücher rot (WC)', '', HK, [['10 Stk.', 'Packung', []]]],
+  ['Mikrofasertücher gelb (Bad/Waschbecken)', '', HK, [['10 Stk.', 'Packung', []]]],
+  ['Mikrofasertücher blau (Zimmer/Möbel)', '', HK, [['10 Stk.', 'Packung', []]]],
+  ['Mikrofasertücher grün (Küche/Theke)', '', HK, [['10 Stk.', 'Packung', []]]],
+  ['Glastuch Mikrofaser', '', HK, [['5 Stk.', 'Packung', []]]],
+  ['Schwammtücher', '', HK, [['10 Stk.', 'Packung', []]]],
+  ['Scheuerschwämme', '', HK, [['10 Stk.', 'Packung', []]]],
+  ['Haushaltshandschuhe (Größe M/L)', '', HK, [['Paar', 'Stück', [['Packung', 10]]]]],
+  ['Moppbezüge Mikrofaser 40 cm', '', HK, [['Stück', 'Stück', [['Packung', 10]]]]],
+  ['Staubsaugerbeutel', '', HK, [['10 Stk.', 'Packung', []]]],
+  ['WC-Bürste mit Halter', '', HK, [['Stück', 'Stück', []]]],
+  ['Müllbeutel Bad 10 l', '', HK, [['Rolle', 'Rolle', [['Karton', 20]]]]],
+  ['Müllbeutel Zimmer 30 l', '', HK, [['Rolle', 'Rolle', [['Karton', 20]]]]],
+  ['Hygienebeutel (Damenhygiene)', '', HK, [['100 Stk.', 'Packung', []]]],
+  ['Toilettenpapier 3-lagig', '', HK, [['8 Rollen', 'Packung', [['Karton', 9]]]]],
+  ['Kosmetiktücher', '', HK, [['100 Stk.', 'Box', [['Karton', 36]]]]],
+  ['Seife Flüssig (Nachfüllkanister)', '', HK, [['5 l', 'Kanister', []]]],
+  // Gästeartikel (Zimmer)
+  ['Duschgel/Shampoo Spender (Zimmer)', '', HK, [['300 ml', 'Flasche', [['Karton', 24]]]]],
+  ['Gästeseife einzeln verpackt', '', HK, [['Stück', 'Stück', [['Karton', 50]]]]],
+  ['Duschhauben', '', HK, [['Stück', 'Stück', [['Karton', 50]]]]],
+  ['Zahnputz-Set (Gast)', '', HK, [['Stück', 'Stück', [['Karton', 50]]]]],
+  ['Nähset (Gast)', '', HK, [['Stück', 'Stück', [['Karton', 50]]]]],
+  ['Wäschebeutel (Gast)', '', HK, [['Stück', 'Stück', [['Karton', 50]]]]],
 ];

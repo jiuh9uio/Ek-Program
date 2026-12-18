@@ -29,6 +29,7 @@ const P = {
   logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
   flash: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
   lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  drop: '<path d="M12 2.7s-6 6.6-6 11.3a6 6 0 0 0 12 0c0-4.7-6-11.3-6-11.3z"/>',
   camera: '<path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="4"/>',
 };
 const icon = (n, cls = '') => `<svg class="ico ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
@@ -54,7 +55,7 @@ async function api(method, url, body) {
 }
 
 // ---------------------------------------------------------------- Zustand
-const S = { key: null, me: null, company: '', canPrint: false, link: null, items: [], minmax: false };
+const S = { key: null, me: null, company: '', canPrint: false, link: null, items: [], minmax: false, refill: false, mode: 'shop' };
 const cartKey = () => `cart.${S.me ? S.me.id : 0}`;
 const cart = {
   all: () => store.get(cartKey(), []),
@@ -110,7 +111,7 @@ async function boot() {
   }
   try {
     const me = await api('GET', '/api/mobile/me');
-    S.me = me.user; S.company = me.company; S.canPrint = me.can_print; S.link = me.link || null; S.minmax = !!me.show_minmax;
+    S.me = me.user; S.company = me.company; S.canPrint = me.can_print; S.link = me.link || null; S.minmax = !!me.show_minmax; S.refill = !!me.refill;
     if (S.link) { await basket.refresh(); return linkedStart(); }
     return home();
   } catch (e) {
@@ -151,7 +152,7 @@ async function pick() {
       const r = await api('POST', '/api/mobile/login', { k: S.key, user_id: Number(b.dataset.id) });
       store.set('lastUser', r.user.id);
       const me = await api('GET', '/api/mobile/me');
-      S.me = me.user; S.canPrint = me.can_print; S.minmax = !!me.show_minmax;
+      S.me = me.user; S.canPrint = me.can_print; S.minmax = !!me.show_minmax; S.refill = !!me.refill;
       home();
     } catch (e) { b.disabled = false; toast(e.message, true); }
   }));
@@ -209,11 +210,14 @@ async function home() {
       <button class="icon-btn" id="out" aria-label="Konto wechseln">${icon('logout')}</button></header>
     <div class="wrap">
       <button class="scan-cta" id="go">${icon('cart')}${n ? 'Einkauf fortsetzen' : 'Einkauf starten'}<small>${n ? `${n} Artikel im Warenkorb` : 'Artikel scannen, Menge eingeben, abschicken'}</small></button>
+      ${S.refill ? `<button class="scan-cta scan-alt" id="refill">${icon('drop')}Nachfüllen anfordern<small>z. B. Sprühflasche leer – Reiniger auffüllen lassen</small></button>` : ''}
       <div id="recent"></div>
       ${caHint()}
     </div>`;
   bindCaHint();
-  document.getElementById('go').onclick = () => { shop(); if (liveOk()) scan(); };
+  document.getElementById('go').onclick = () => { S.mode = 'shop'; shop(); if (liveOk()) scan(); };
+  const rf = document.getElementById('refill');
+  if (rf) rf.onclick = refillView;
   document.getElementById('out').onclick = logout;
   try {
     const rows = await api('GET', '/api/mobile/recent');
@@ -318,6 +322,7 @@ function qtySheet(a, { onClose = null } = {}) {
       <button class="btn" id="cancel">Abbrechen</button>
       <button class="btn btn-primary" id="ok">${inCart ? 'Ändern' : S.link ? 'Auf die Liste' : 'In den Warenkorb'}</button>
     </div>
+    ${a.refill && !S.link ? `<button class="btn btn-ghost" id="asrefill">${icon('drop')}Nicht kaufen – nur nachfüllen lassen</button>` : ''}
     ${inCart ? `<button class="btn btn-ghost" id="rm" style="color:var(--danger);margin-top:6px">${icon('trash')}${S.link ? 'Von der Liste nehmen' : 'Aus dem Warenkorb'}</button>` : ''}
   </div></div>`;
   const inp = document.getElementById('qty');
@@ -353,6 +358,8 @@ function qtySheet(a, { onClose = null } = {}) {
   const cancel = () => { closeSheet(); if (onClose) onClose(false); };
   document.getElementById('cancel').onclick = cancel;
   document.getElementById('bg').addEventListener('click', (e) => { if (e.target.id === 'bg') cancel(); });
+  const asr = document.getElementById('asrefill');
+  if (asr) asr.onclick = () => refillSheet(a, { onClose });
   const rm = document.getElementById('rm');
   if (rm) rm.onclick = async () => {
     rm.disabled = true;
@@ -379,7 +386,12 @@ async function found(code, cam = null) {
   try {
     const a = await api('GET', `/api/mobile/lookup?code=${encodeURIComponent(code)}`);
     buzz(80);
-    qtySheet(a, cam ? { onClose: (added, text) => cam.resume(added ? text : null) } : {});
+    const opts = cam ? { onClose: (added, text) => cam.resume(added ? text : null) } : {};
+    if (S.mode === 'refill') {
+      if (!a.refill) { toast(`„${a.name}“ ist nicht zum Nachfüllen eingerichtet.`, true); if (cam) setTimeout(() => cam.resume(null), 1200); return; }
+      return refillSheet(a, opts);
+    }
+    qtySheet(a, opts);
   } catch (e) {
     if (e.status === 401) { if (cam) cam.close(); return handle(e); }
     toast(e.status === 404 ? `Code „${code}“ ist keinem Artikel zugeordnet.` : e.message, true);
@@ -462,10 +474,10 @@ async function liveScan() {
   video.srcObject = stream;
   const track = stream.getVideoTracks()[0];
   let closed = false; let paused = false; let lastCode = ''; let lastAt = 0;
-  const count = () => { const n = basket.count(); box.querySelector('#camcount').textContent = n ? `Fertig · ${n} Artikel` : 'Fertig'; };
+  const count = () => { const n = S.mode === 'refill' ? 0 : basket.count(); box.querySelector('#camcount').textContent = n ? `Fertig · ${n} Artikel` : 'Fertig'; };
   count();
   const cam = {
-    close() { if (closed) return; closed = true; stream.getTracks().forEach((t) => t.stop()); box.remove(); closeSheet(); shop(); },
+    close() { if (closed) return; closed = true; stream.getTracks().forEach((t) => t.stop()); box.remove(); closeSheet(); if (S.mode === 'refill') refillView(); else shop(); },
     resume(text) {
       if (closed) return;
       if (text) { box.querySelector('#last').innerHTML = `${icon('check')} ${esc(text)}`; }
@@ -501,6 +513,60 @@ async function liveScan() {
     setTimeout(tick, 100);
   }
   tick();
+}
+
+// ---------------------------------------------------------------- Nachfüllen (Housekeeping)
+const REFILL_ST = { open: 'offen', done: 'erledigt', cancelled: 'verworfen' };
+async function refillView() {
+  S.mode = 'refill';
+  let d;
+  try { d = await api('GET', '/api/mobile/refill'); } catch (e) { return handle(e); }
+  $app.innerHTML = `<header class="top"><button class="icon-btn" id="back" aria-label="Zurück">${icon('back')}</button>
+      <h1>Nachfüllen<span class="sub">${esc(S.me.display_name)}</span></h1></header>
+    <div class="wrap">
+      <button class="scan-cta scan-alt" id="scan">${icon('scan')}Etikett scannen<small>oder unten antippen, was leer ist</small></button>
+      <div class="section-h"><span>Was ist leer?</span><span>${d.items.length}</span></div>
+      <div class="results">${d.items.map((a, i) => `<button class="result" data-i="${i}"><span><b>${esc(a.name)}</b><span class="muted small">${esc([a.location, a.open_qty ? `schon angefordert: ${fmt(a.open_qty)}` : ''].filter(Boolean).join(' · '))}</span></span>${icon('drop')}</button>`).join('')
+    || '<div class="muted small">Noch nichts eingerichtet (am PC unter Lager → Nachfüllen).</div>'}</div>
+      ${d.mine.length ? `<div class="section-h">Meine Wünsche</div><div class="lines" style="margin-top:10px">${d.mine.map((r) => `<div class="line"><div class="txt">
+        <div class="name">${esc(r.name)} · ${fmt(r.qty)}</div><div class="meta">${new Date(r.at).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}${r.note ? ` · ${esc(r.note)}` : ''}</div></div>
+        <span class="chip ${r.status === 'done' ? 'ok' : ''}">${REFILL_ST[r.status] || r.status}</span></div>`).join('')}</div>` : ''}
+    </div>`;
+  document.getElementById('back').onclick = () => { S.mode = 'shop'; home(); };
+  document.getElementById('scan').onclick = scan;
+  $app.querySelectorAll('[data-i]').forEach((b) => { b.onclick = () => refillSheet(d.items[Number(b.dataset.i)]); });
+}
+
+function refillSheet(a, { onClose = null } = {}) {
+  $toast.className = '';
+  $sheet.innerHTML = `<div class="sheet-bg" id="bg"><div class="sheet" role="dialog" aria-modal="true"><div class="grip"></div>
+    <h3>${icon('drop')} ${esc(a.name)}</h3>
+    <div class="muted small">${esc(a.location || '')}</div>
+    <div class="section-h" style="margin:12px 2px 6px">Wie viele?</div>
+    <div class="stepper"><button type="button" id="minus" aria-label="weniger">−</button>
+      <input id="qty" inputmode="numeric" value="1" aria-label="Anzahl"><button type="button" id="plus" aria-label="mehr">+</button></div>
+    <label><div class="section-h" style="margin:12px 2px 6px">Wo? (freiwillig)</div><textarea id="note" maxlength="300" placeholder="z. B. Etage 2, Wagen 1"></textarea></label>
+    <div class="row2" style="margin-top:10px"><button class="btn" id="cancel">Abbrechen</button>
+      <button class="btn btn-primary" id="ok">${icon('drop')}Anfordern</button></div>
+  </div></div>`;
+  const inp = document.getElementById('qty');
+  const set = (n) => { inp.value = String(Math.max(1, Math.min(99, Math.round(n) || 1))); buzz(15); };
+  document.getElementById('minus').onclick = () => set(num(inp.value) - 1);
+  document.getElementById('plus').onclick = () => set(num(inp.value) + 1);
+  const cancel = () => { closeSheet(); if (onClose) onClose(false); };
+  document.getElementById('cancel').onclick = cancel;
+  document.getElementById('bg').addEventListener('click', (e) => { if (e.target.id === 'bg') cancel(); });
+  const ok = document.getElementById('ok');
+  ok.onclick = async () => {
+    ok.disabled = true;
+    const qty = Math.max(1, num(inp.value) || 1);
+    try { await api('POST', '/api/mobile/refill', { article_id: a.id, qty, note: document.getElementById('note').value.trim() || null }); } catch (e) { ok.disabled = false; return handle(e); }
+    buzz([60, 40, 60]);
+    closeSheet();
+    if (onClose) return onClose(true, `${a.name}: nachfüllen angefordert`);
+    toast(`${a.name}: Nachfüllen angefordert`);
+    if (S.mode === 'refill') refillView(); else shop();
+  };
 }
 
 // ---------------------------------------------------------------- Bestätigen

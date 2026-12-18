@@ -17,6 +17,7 @@ function createApp(config, log = console) {
   require('./routes/codes')(router);
   require('./routes/warehouse')(router);
   require('./routes/rounds')(router);
+  require('./routes/refills')(router);
   require('./routes/mobile')(router, { runtime });
   require('./routes/system')(router, { config, log });
   require('./routes/sync')(router, { config });

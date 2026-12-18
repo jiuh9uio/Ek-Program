@@ -375,4 +375,30 @@ module.exports = [
         OR lower(name) LIKE '%kaffeesahne%' OR lower(name) LIKE '%kondensmilch%' OR lower(name) LIKE '%würfelzucker%'
         OR lower(name) LIKE '%portion%');
   `,
+  // ---------- Migration 11: Housekeeping und Nachfüllen (z. B. Sprühflaschen aus Konzentrat) ----------
+  `
+  INSERT OR IGNORE INTO categories(department, name, sort_order)
+    SELECT 'service', 'Housekeeping', COALESCE((SELECT sort_order FROM categories WHERE department = 'service' AND name = 'Reinigungsmittel'), 120) + 5
+    WHERE EXISTS (SELECT 1 FROM departments WHERE code = 'service');
+  -- Artikel, für die man „Nachfüllen“ anfordern kann; source = woraus nachgefüllt wird (Konzentrat)
+  CREATE TABLE refill_items (
+    article_id INTEGER PRIMARY KEY REFERENCES articles(id) ON DELETE CASCADE,
+    source_id  INTEGER REFERENCES articles(id) ON DELETE SET NULL,
+    per_source REAL CHECK (per_source IS NULL OR per_source > 0),   -- Nachfüllungen je Einheit der Quelle
+    created_at TEXT NOT NULL
+  );
+  CREATE TABLE refill_requests (
+    id           INTEGER PRIMARY KEY,
+    article_id   INTEGER NOT NULL REFERENCES articles(id) ON DELETE CASCADE,
+    qty          REAL NOT NULL DEFAULT 1 CHECK (qty > 0),
+    note         TEXT,
+    status       TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','done','cancelled')),
+    requested_by INTEGER REFERENCES users(id),
+    requested_at TEXT NOT NULL,
+    done_by      INTEGER REFERENCES users(id),
+    done_at      TEXT,
+    source_used  REAL
+  );
+  CREATE INDEX idx_refill_status ON refill_requests(status, requested_at);
+  `,
 ];

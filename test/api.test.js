@@ -81,7 +81,7 @@ test('Anmeldung Administrator + Stammdaten anlegen', async () => {
   const me = ok(await admin.post('/api/auth/login', { username: 'admin', password: 'admin' }));
   assert.equal(me.user.role, 'admin');
   const cats = ok(await admin.get('/api/categories'));
-  assert.equal(cats.length, 13);
+  assert.equal(cats.length, 14);
   ids.cat = cats.find((c) => c.name === 'Alkoholfreie Getränke').id;
   ids.unit = ok(await admin.get('/api/units')).find((u) => u.name === 'Kasten').id;
   ids.loc = ok(await admin.get('/api/locations'))[0].id;

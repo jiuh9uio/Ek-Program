@@ -197,6 +197,8 @@ module.exports = function register(router, { config, log }) {
     const b = B.createBackup(db, config.backupDir, 'vor-artikel-reset');
     db.transaction(() => {
       // Alles, was an Artikeln hängt: Listen (inkl. Positionen, Verlauf), Zählungen, Bestandsbewegungen, Codes, Chargen
+      db.run('DELETE FROM refill_requests');
+      db.run('DELETE FROM refill_items');
       db.run('DELETE FROM purchase_lists');
       db.run('DELETE FROM stock_counts');
       db.run('DELETE FROM stock_movements');

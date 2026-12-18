@@ -252,6 +252,16 @@ Mitarbeiter brauchen keine App und kein Passwort – nur das Handy im **selben W
 
 **Sicherheit:** Der QR-Code enthält einen geheimen Schlüssel. Über das WLAN ist nur die Handy-Seite erreichbar – nicht das restliche Programm. **„Neuen QR-Code erzeugen“** macht den alten Aushang ungültig und meldet alle Handys ab; ein abgewähltes Konto kann sich nicht mehr einwählen.
 
+## Nachfüllen (Housekeeping, z. B. Sprühflaschen aus Konzentrat)
+
+Für Dinge, die nicht gekauft, sondern **aufgefüllt** werden (Sprühflasche Sanitärreiniger, Glasreiniger, Seifenspender …):
+
+1. Am PC unter **Lager → Nachfüllen** den Artikel einrichten, z. B. „Sprühflasche Sanitärreiniger (aus Konzentrat)“. Freiwillig dazu: woraus nachgefüllt wird (z. B. „Taski Sani 100 5 l“) und wie oft 1 Einheit davon reicht (z. B. 1 Kanister → 200 Flaschen).
+2. Das Housekeeping scannt den Handy-QR-Code (bzw. ein Login-Etikett), tippt **„Nachfüllen anfordern“**, wählt aus, was leer ist (oder scannt das Etikett der Flasche), gibt die Anzahl und optional den Ort an („Etage 2, Wagen 1“).
+3. Am PC erscheint der Wunsch auf der Startseite und unter Lager → Nachfüllen. Nach dem Auffüllen **„Erledigt“** drücken. Ist der Bestand des Konzentrats gezählt, wird der Verbrauch dort abgebucht (steht im Journal). Mehrere Wünsche für denselben Artikel werden zusammengefasst.
+
+Im Produktkatalog gibt es dafür die Kategorie **Housekeeping** mit üblichen Reinigern (Konzentrate und gebrauchsfertig), Tüchern im Farbsystem, Sprühflaschen, Hygiene- und Gästeartikeln.
+
 ## Feste Einkaufsrunden (z. B. „Service“, „Bar“)
 
 Was zu einem Einkauf gehört, einmal festlegen: *Einkauf starten → Weitere Optionen* → Lieferant, Lagerorte und Kategorien wählen → **„⭐ Diese Auswahl als feste Runde speichern“** und einen Namen vergeben. Die Runden erscheinen danach als Knöpfe **direkt auf der Startseite** unter „Einkauf starten“ – antippen, und es geht sofort mit dem Durchzählen bzw. Scannen los. Löschen über das ✕ an der Runde im „Einkauf starten“-Fenster.
@@ -445,7 +455,7 @@ windows/               Update-Datei, Installer-Ergänzungen
 npm install
 npm start                 # Programmfenster öffnen (Electron)
 npm run server            # nur Kern ohne Fenster: http://localhost:8080
-npm test                  # 103 Tests: Zertifikate fürs Handy, Abgleich zwischen zwei Geräten, WLAN per https, Artikel zurücksetzen, Sammeländerung/Bestellart, Gebinde-Aufteilung, Handy mit PC-Liste koppeln, Getränke-Katalog/Fass-Portionen/Gebinde, Artikel schnell anlegen, Handy-Einkauf, Bestellen je Lieferant, Runden, Berechnungen, Lager/MHD/Verbrauch, Bestandsbuchungen, Rechte, Druck (simulierte Drucker), PDF, Sicherung
+npm test                  # 107 Tests: Nachfüllen (Housekeeping), Zertifikate fürs Handy, Abgleich zwischen zwei Geräten, WLAN per https, Artikel zurücksetzen, Sammeländerung/Bestellart, Gebinde-Aufteilung, Handy mit PC-Liste koppeln, Getränke-Katalog/Fass-Portionen/Gebinde, Artikel schnell anlegen, Handy-Einkauf, Bestellen je Lieferant, Runden, Berechnungen, Lager/MHD/Verbrauch, Bestandsbuchungen, Rechte, Druck (simulierte Drucker), PDF, Sicherung
 npm run build:win         # → dist-app/EK-Service-Setup-<Version>.exe (Installer, unter Windows bauen)
 npm run build:portable    # → dist-app/EK-Service-Programm-<Version>.zip (Programmordner, baubar unter Windows/Linux)
 node scripts/make-icon.js # Programmsymbol assets/icon.ico aus assets/icon.svg neu erzeugen (benötigt Playwright)

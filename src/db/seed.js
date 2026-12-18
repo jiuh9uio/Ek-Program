@@ -3,7 +3,7 @@ const { hashPassword } = require('../auth');
 
 const DEFAULT_CATEGORIES = [
   'Alkoholfreie Getränke', 'Bier', 'Wein', 'Sekt und Champagner', 'Spirituosen', 'Liköre',
-  'Cocktailzutaten', 'Sirup', 'Kaffee und Tee', 'Kaffee- und Tischzubehör', 'Verbrauchsmaterialien', 'Reinigungsmittel',
+  'Cocktailzutaten', 'Sirup', 'Kaffee und Tee', 'Kaffee- und Tischzubehör', 'Verbrauchsmaterialien', 'Reinigungsmittel', 'Housekeeping',
   'Sonstige Serviceartikel',
 ];
 

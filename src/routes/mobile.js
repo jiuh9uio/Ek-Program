@@ -10,6 +10,7 @@ const P = require('../services/printing');
 const S = require('../services/stock');
 const MO = require('../services/mobile');
 const SY = require('../services/sync');
+const RF = require('../services/refills');
 
 const round3 = (n) => Math.round(n * 1000) / 1000;
 
@@ -198,7 +199,22 @@ module.exports = function register(router, { runtime = {} } = {}) {
     guard(db, user);
     const printer = db.get('SELECT id FROM printers WHERE active = 1 LIMIT 1');
     const link = user.session_list_id ? db.get('SELECT id, number, title FROM purchase_lists WHERE id = ?', user.session_list_id) : null;
-    return { user: { id: user.id, display_name: user.display_name }, company: db.getSetting('company_name', ''), can_print: !!printer, link, show_minmax: !!db.getSetting('mobile_show_minmax', false) };
+    return { user: { id: user.id, display_name: user.display_name }, company: db.getSetting('company_name', ''), can_print: !!printer, link, show_minmax: !!db.getSetting('mobile_show_minmax', false),
+      refill: RF.items(db).length > 0 };
+  });
+
+  // ---- Nachfüllen (Housekeeping): Liste der Nachfüll-Artikel, anfordern, eigene offene Wünsche ----
+  router.get('/api/mobile/refill', { auth: true }, ({ db, user }) => {
+    guard(db, user);
+    const items = RF.items(db).map((r) => ({ id: r.id, name: r.name, location: r.location || '', open_qty: r.open_qty }));
+    const { open, done } = RF.list(db, { days: 2, userId: user.id });
+    const slim = (r) => ({ id: r.id, name: r.name, qty: r.qty, note: r.note, status: r.status, at: r.done_at || r.requested_at });
+    return { items, mine: [...open.map(slim), ...done.map(slim)].slice(0, 10) };
+  });
+  router.post('/api/mobile/refill', { auth: true }, ({ db, user, body }) => {
+    guard(db, user);
+    return RF.request(db, user, { article_id: v.id(body.article_id, 'article_id', { required: true, label: 'Artikel' }), qty: body.qty,
+      note: v.optStr(body.note, 'note', { max: 300, label: 'Hinweis' }), via: 'mobile' });
   });
 
   // ---- gekoppelt: direkt in die Liste am PC schreiben ----
@@ -257,7 +273,7 @@ module.exports = function register(router, { runtime = {} } = {}) {
       units_per_order: upo, location: a.location_name || '',
       min: a.max_stock > 0 ? a.min_stock : null, max: a.max_stock > 0 ? a.max_stock : null,
       stock: a.current_stock, stock_checked_at: a.stock_checked_at, on_order: round3(onOrder),
-      suggested: ev.recommended,
+      suggested: ev.recommended, refill: RF.isItem(db, a.id),
     };
   };
 

@@ -16,6 +16,7 @@ const VIEWS = {
   stock: { label: 'Bestand', group: 'store', feature: 'warehouse', load: () => import('./views/warehouse.js').then((m) => ({ render: m.renderStock })), perm: ['stock.count'] },
   journal: { label: 'Journal', group: 'store', feature: 'warehouse', load: () => import('./views/warehouse.js').then((m) => ({ render: m.renderJournal })), perm: ['stock.count'] },
   mhd: { label: 'MHD', group: 'store', feature: ['warehouse', 'mhd'], load: () => import('./views/warehouse.js').then((m) => ({ render: m.renderMhd })), perm: ['stock.count'] },
+  refills: { label: 'Nachfüllen', group: 'store', load: () => import('./views/refills.js'), perm: ['stock.count', 'articles.manage'] },
   report: { label: 'Auswertung', group: 'store', feature: 'warehouse', load: () => import('./views/warehouse.js').then((m) => ({ render: m.renderReport })), perm: ['stats.view'] },
   suppliers: { label: 'Lieferanten', group: 'setup', load: () => import('./views/suppliers.js') },
   master: { label: 'Kategorien & Lagerorte', group: 'setup', load: () => import('./views/master.js'), perm: ['articles.manage'] },
