@@ -223,6 +223,8 @@ In der fertigen Einkaufsliste (oder auf der Startseite bei „Fertige Einkaufsli
 
 ## Rundgang mit dem Handy (Handy scannt, PC sammelt und druckt)
 
+Das Scan-Fenster am Handy hat ein neues Aussehen: Eckrahmen mit Scan-Linie, oben Schließen, Modus und Taschenlampe, unten die zuletzt gescannte Ware und **Code eintippen** (wenn ein Etikett beschädigt ist). Der Rahmen blitzt grün auf, sobald ein Code erkannt ist. In der Mengenabfrage gibt es oben eine **Schnellwahl** (1, 2, 3 … bzw. 1/2/3 Kästen), **+ und − lassen sich gedrückt halten**, und die **zuletzt gewählte Menge** je Artikel ist vorbelegt.
+
 Beim Scannen piept es kurz, am Handy beim Erkennen eines QR-Codes in der Live-Kamera, am PC bei jedem Scan eines Handscanners. Das Handy muss dafür leise-Taste aus und Medienlautstärke an haben.
 
 Am schnellsten erfasst du einen Einkauf so: Du gehst mit dem Handy herum, und am PC entsteht dabei die Liste.

@@ -307,7 +307,8 @@ function qtySheet(a, { onClose = null } = {}) {
   const step = 1;
   // MIN/MAX vorerst nur auf Wunsch (Einstellungen → Handy-Zugang): im Laden gibt es oft andere Größen als geplant
   const mm = S.minmax;
-  const startBase = inCart || (mm && a.suggested) || (a.order_unit ? a.units_per_order : 1);
+  const lastQty = store.get(`qty.${a.id}`, 0); // zuletzt gewählte Menge (Basis) – spart Tippen bei Standard-Mengen
+  const startBase = inCart || (mm && a.suggested) || (lastQty > 0 ? lastQty : (a.order_unit ? a.units_per_order : 1));
   const upo = upoOf(a);
   // Gebinde-Artikel: umschaltbar zwischen einzeln (Flaschen) und ganzen Gebinden (Kästen/Kartons)
   let mode = a.order_unit && Math.abs(startBase / upo - Math.round(startBase / upo)) < 1e-6 ? 'pack' : 'single';
@@ -325,6 +326,7 @@ function qtySheet(a, { onClose = null } = {}) {
     ${a.on_order > 0 ? `<div class="hint">${icon('alert')}<div>Schon bestellt bzw. auf einer offenen Liste: ${esc(qtyText(a, a.on_order))}</div></div>` : ''}
     ${inCart ? `<div class="hint ok">${icon('check')}<div>Steht schon ${S.link ? 'auf der Liste' : 'im Warenkorb'} (${esc(qtyText(a, inCart))}) – hier die neue Menge eingeben.</div></div>` : ''}
     ${a.order_unit ? `<div class="seg-toggle" role="tablist"><button type="button" data-mode="single">${esc(a.unit_plural || a.unit)}</button><button type="button" data-mode="pack">${esc(a.order_unit_plural || a.order_unit)} à ${fmt(upo)}</button></div>` : ''}
+    <div class="qchips" id="qchips" aria-label="Schnellwahl"></div>
     <div class="stepper"><button type="button" id="minus" aria-label="weniger">−</button>
       <input id="qty" inputmode="decimal" value="${fmt(inMode(startBase))}" aria-label="Menge">
       <button type="button" id="plus" aria-label="mehr">+</button></div>
@@ -353,7 +355,23 @@ function qtySheet(a, { onClose = null } = {}) {
     const over = mm && a.max !== null && a.stock !== null && a.stock !== undefined && base + a.stock + (a.on_order || 0) > a.max;
     w.innerHTML = over ? `<div class="hint">${icon('alert')}<div>Damit wäre mehr als MAX (${esc(qtyText(a, a.max))}) da. Trotzdem möglich.</div></div>` : '';
   };
-  const set = (n) => { inp.value = fmt(Math.max(0, Math.round(n * 1000) / 1000)); check(); buzz(15); };
+  const set = (n) => { inp.value = fmt(Math.max(0, Math.round(n * 1000) / 1000)); check(); drawChips(); buzz(15); };
+  // Schnellwahl: ganze Zahlen bzw. bei Gebinden 1 / 2 / 3 Kästen
+  const drawChips = () => {
+    const opts = mode === 'pack' ? [1, 2, 3, 4, 5] : (a.order_unit && upo > 1 ? [1, 2, 3, 6, upo].filter((v, i, arr) => arr.indexOf(v) === i && v <= 999).sort((x, y) => x - y) : [1, 2, 3, 4, 6, 12]);
+    const cur = num(inp.value);
+    const box = document.getElementById('qchips');
+    box.innerHTML = opts.map((v) => `<button type="button" class="qchip ${cur === v ? 'on' : ''}" data-v="${v}">${fmt(v)}</button>`).join('');
+    box.querySelectorAll('[data-v]').forEach((b) => { b.onclick = () => set(Number(b.dataset.v)); });
+  };
+  // Gedrückt halten = schnell hoch-/runterzählen
+  const hold = (btn, delta) => {
+    let t = 0; let iv = 0; let fired = false;
+    const stop = () => { clearTimeout(t); clearInterval(iv); };
+    btn.addEventListener('pointerdown', (e) => { e.preventDefault(); fired = true; set(num(inp.value) + delta); t = setTimeout(() => { iv = setInterval(() => set(num(inp.value) + delta), 90); }, 420); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => btn.addEventListener(ev, stop));
+    btn.addEventListener('click', (e) => { if (fired) { fired = false; e.preventDefault(); return; } set(num(inp.value) + delta); }); // Tastatur
+  };
   $sheet.querySelectorAll('[data-mode]').forEach((b) => { b.onclick = () => {
     if (b.dataset.mode === mode) return;
     const base = toBase(num(inp.value) || 0);
@@ -363,9 +381,9 @@ function qtySheet(a, { onClose = null } = {}) {
   }; });
   const ap = document.getElementById('addpack');
   if (ap) ap.onclick = () => set((num(inp.value) || 0) + upo);
-  document.getElementById('minus').onclick = () => set(num(inp.value) - step);
-  document.getElementById('plus').onclick = () => set(num(inp.value) + step);
-  inp.addEventListener('input', check);
+  hold(document.getElementById('minus'), -step);
+  hold(document.getElementById('plus'), step);
+  inp.addEventListener('input', () => { check(); drawChips(); });
   inp.addEventListener('focus', () => inp.select());
   const sug = document.getElementById('sug');
   if (sug) sug.onclick = () => { if (a.order_unit && Math.abs(a.suggested / upo - Math.round(a.suggested / upo)) > 1e-6) mode = 'single'; set(inMode(a.suggested)); };
@@ -386,13 +404,14 @@ function qtySheet(a, { onClose = null } = {}) {
     if (!(n > 0)) { toast('Bitte eine Menge größer als 0 eingeben.', true); inp.focus(); return; }
     okBtn.disabled = true;
     try { await basket.put(a, Math.round(toBase(n) * 1000) / 1000); } catch (e) { okBtn.disabled = false; return handle(e); }
+    store.set(`qty.${a.id}`, Math.round(toBase(n) * 1000) / 1000);
     buzz(60);
     closeSheet();
     if (onClose) return onClose(true, `${a.name}: ${qtyText(a, toBase(n))}`);
     toast(`${a.name}: ${qtyText(a, toBase(n))} ${S.link ? 'auf der Liste' : 'im Warenkorb'}`);
     shop();
   };
-  check();
+  check(); drawChips();
 }
 
 // ---------------------------------------------------------------- Scannen
@@ -480,26 +499,53 @@ async function liveScan() {
   }
   const box = document.createElement('div');
   box.className = 'cam';
-  box.innerHTML = `<video playsinline muted autoplay></video><div class="frame"></div>
-    <div class="cam-top"><button class="icon-btn cam-light" id="light" aria-label="Licht" hidden>${icon('flash')}</button></div>
-    <div class="cam-bar"><div class="cam-last" id="last">QR-Code am Etikett in den Rahmen halten</div>
-      <button class="btn btn-primary" id="camdone">${icon('cart')}<span id="camcount"></span></button></div>`;
+  box.innerHTML = `<video playsinline muted autoplay></video>
+    <div class="cam-shade"></div>
+    <div class="frame" id="frame"><i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i><span class="beam"></span></div>
+    <div class="cam-top">
+      <button class="cam-btn" id="camx" aria-label="Kamera schließen">${icon('x')}</button>
+      <div class="cam-title">${S.mode === 'refill' ? `${icon('drop')}Nachfüllen` : `${icon('scan')}${S.link ? 'Liste füllen' : 'Einkauf'}`}</div>
+      <button class="cam-btn cam-light" id="light" aria-label="Licht" hidden>${icon('flash')}</button>
+    </div>
+    <div class="cam-bar">
+      <div class="cam-last" id="last"><span class="cam-hint">QR-Code am Etikett in den Rahmen halten</span></div>
+      <div class="cam-actions">
+        <button class="cam-key" id="camtype">${icon('search')}Code eintippen</button>
+        <button class="btn btn-primary" id="camdone">${icon('cart')}<span id="camcount"></span></button>
+      </div>
+    </div>`;
   document.body.appendChild(box);
   const video = box.querySelector('video');
   video.srcObject = stream;
   const track = stream.getVideoTracks()[0];
   let closed = false; let paused = false; let lastCode = ''; let lastAt = 0;
-  const count = () => { const n = S.mode === 'refill' ? 0 : basket.count(); box.querySelector('#camcount').textContent = n ? `Fertig · ${n} Artikel` : 'Fertig'; };
+  const count = () => { const n = S.mode === 'refill' ? 0 : basket.count(); box.querySelector('#camcount').textContent = n ? `Fertig · ${n}` : 'Fertig'; };
   count();
   const cam = {
     close() { if (closed) return; closed = true; stream.getTracks().forEach((t) => t.stop()); box.remove(); closeSheet(); if (S.mode === 'refill') refillView(); else shop(); },
     resume(text) {
       if (closed) return;
-      if (text) { box.querySelector('#last').innerHTML = `${icon('check')} ${esc(text)}`; }
+      if (text) { box.querySelector('#last').innerHTML = `<span class="cam-got">${icon('check')}<b>${esc(text)}</b></span>`; }
       count(); lastAt = Date.now(); paused = false; tick();
     },
   };
   box.querySelector('#camdone').onclick = () => cam.close();
+  box.querySelector('#camx').onclick = () => cam.close();
+  // Code von Hand eintippen (Etikett beschädigt, Kamera schwierig): läuft wie ein gescannter Code
+  box.querySelector('#camtype').onclick = () => {
+    paused = true;
+    $sheet.innerHTML = `<div class="sheet-bg" id="bg"><div class="sheet" role="dialog" aria-modal="true"><div class="grip"></div>
+      <h3>Code eintippen</h3><div class="muted small">Nummer unter dem QR-Code, Strichcode oder Artikelnummer.</div>
+      <div class="search" style="margin:12px 0"><input id="typed" autocomplete="off" autocapitalize="characters" placeholder="z. B. EK000123" enterkeyhint="go"></div>
+      <div class="row2"><button class="btn" id="tcancel">Abbrechen</button><button class="btn btn-primary" id="tok">Suchen</button></div></div></div>`;
+    const back = () => { closeSheet(); if (!closed) { paused = false; tick(); } };
+    const inp = document.getElementById('typed'); inp.focus();
+    const go = () => { const v = inp.value.trim(); if (!v) return; closeSheet(); lastCode = v; lastAt = Date.now(); beep(); found(v, cam); };
+    document.getElementById('tok').onclick = go;
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+    document.getElementById('tcancel').onclick = back;
+    document.getElementById('bg').addEventListener('click', (e) => { if (e.target.id === 'bg') back(); });
+  };
   // Taschenlampe, falls das Handy es kann (dunkles Lager)
   try {
     const caps = track.getCapabilities ? track.getCapabilities() : {};
@@ -522,6 +568,7 @@ async function liveScan() {
       if (code && !(code === lastCode && Date.now() - lastAt < 2500)) {
         paused = true; lastCode = code;
         beep();
+        box.classList.remove('hit'); void box.offsetWidth; box.classList.add('hit');
         found(code, cam);
         return;
       }
