@@ -41,6 +41,20 @@ function toast(msg, err = false) {
   clearTimeout(toastT);
   toastT = setTimeout(() => { $toast.className = ''; }, err ? 4500 : 2200);
 }
+// Piepton beim Scannen (Web Audio; der Kontext wird beim Antippen von „Scannen“ freigeschaltet, sonst blockiert iOS den Ton)
+let beepCtx = null;
+function beepUnlock() {
+  try { beepCtx = beepCtx || new (window.AudioContext || window.webkitAudioContext)(); if (beepCtx.state === 'suspended') beepCtx.resume(); } catch { /* egal */ }
+}
+function beep() {
+  try {
+    beepUnlock(); if (!beepCtx) return;
+    const t = beepCtx.currentTime; const o = beepCtx.createOscillator(); const g = beepCtx.createGain();
+    o.type = 'square'; o.frequency.setValueAtTime(1800, t);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.005); g.gain.setValueAtTime(0.25, t + 0.09); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+    o.connect(g).connect(beepCtx.destination); o.start(t); o.stop(t + 0.14);
+  } catch { /* egal */ }
+}
 function buzz(ms = 40) { try { navigator.vibrate && navigator.vibrate(ms); } catch { /* egal */ } }
 
 class ApiError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
@@ -456,6 +470,7 @@ async function decodeFile(file) {
  * Mengen-Abfrage über dem Kamerabild, danach geht es direkt mit dem nächsten Artikel weiter.
  */
 async function liveScan() {
+  beepUnlock();
   let stream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
@@ -506,6 +521,7 @@ async function liveScan() {
       // denselben Code direkt nach dem Hinzufügen nicht gleich noch einmal auslösen
       if (code && !(code === lastCode && Date.now() - lastAt < 2500)) {
         paused = true; lastCode = code;
+        beep();
         found(code, cam);
         return;
       }

@@ -223,6 +223,8 @@ In der fertigen Einkaufsliste (oder auf der Startseite bei „Fertige Einkaufsli
 
 ## Rundgang mit dem Handy (Handy scannt, PC sammelt und druckt)
 
+Beim Scannen piept es kurz, am Handy beim Erkennen eines QR-Codes in der Live-Kamera, am PC bei jedem Scan eines Handscanners. Das Handy muss dafür leise-Taste aus und Medienlautstärke an haben.
+
 Am schnellsten erfasst du einen Einkauf so: Du gehst mit dem Handy herum, und am PC entsteht dabei die Liste.
 1. Am PC **Einkauf starten → „Mit dem Handy scannen“** antippen. Das Programm legt eine neue Liste an und zeigt einen **QR-Code**. Bei einer offenen Liste geht das auch über den Knopf **„Handy verbinden“**.
 2. Das Handy muss im selben WLAN sein. Scanne mit der Kamera den QR-Code. Die Seite öffnet sich, und die Kamera scannt sofort am Stück. Eine Kontoauswahl oder ein Passwort braucht es nicht: Das Handy schreibt unter deinem Namen in genau diese Liste.

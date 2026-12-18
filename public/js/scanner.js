@@ -46,7 +46,20 @@ function onKey(e) {
   last = now;
 }
 
+let beepCtx = null;
+function beep() {
+  try {
+    beepCtx = beepCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (beepCtx.state === 'suspended') beepCtx.resume();
+    const t = beepCtx.currentTime; const o = beepCtx.createOscillator(); const g = beepCtx.createGain();
+    o.type = 'square'; o.frequency.setValueAtTime(1800, t);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.2, t + 0.005); g.gain.setValueAtTime(0.2, t + 0.09); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+    o.connect(g).connect(beepCtx.destination); o.start(t); o.stop(t + 0.14);
+  } catch { /* egal */ }
+}
+
 function dispatch(code) {
+  beep();
   const h = handlers[handlers.length - 1] || fallback;
   if (h) Promise.resolve(h(code)).catch((err) => console.error('Scan-Handler', err));
 }
