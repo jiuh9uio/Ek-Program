@@ -226,6 +226,12 @@ export const SERVICE = [
   ['Tana Tanet SR 15 Allzweckreiniger (Konzentrat)', 'Tana', HK, [['1 l', 'Flasche', [['Karton', 6]]], ['10 l', 'Kanister', []]]],
   ['Glasreiniger (Konzentrat)', '', HK, [['1 l', 'Flasche', [['Karton', 6]]], ['5 l', 'Kanister', []]]],
   ['Desinfektionsreiniger Flächen (Konzentrat)', '', HK, [['1 l', 'Flasche', [['Karton', 6]]], ['5 l', 'Kanister', []]]],
+  ['Kärcher CA 10 C Sanitär-Grundreiniger (Konzentrat)', 'Kärcher', HK, [['1 l', 'Flasche', []]]],
+  ['Kärcher CA 20 C SaniPro Unterhaltsreiniger (Konzentrat)', 'Kärcher', HK, [['1 l', 'Flasche', []]]],
+  ['Kärcher CA 20 R Sanitär-Unterhaltsreiniger (gebrauchsfertig)', 'Kärcher', HK, [['0,5 l', 'Flasche', [['Karton', 12]]]]],
+  ['Kärcher CA 30 C Flächenreiniger (Konzentrat)', 'Kärcher', HK, [['1 l', 'Flasche', []]]],
+  ['Kärcher CA 30 R Flächenreiniger (gebrauchsfertig)', 'Kärcher', HK, [['0,5 l', 'Flasche', [['Karton', 12]]]]],
+  ['Kärcher CA 40 R Glasreiniger (gebrauchsfertig)', 'Kärcher', HK, [['0,5 l', 'Flasche', [['Karton', 12]]], ['5 l', 'Kanister', []], ['10 l', 'Kanister', []]]],
   // Gebrauchsfertig
   ['WC-Reiniger Gel', '', HK, [['750 ml', 'Flasche', [['Karton', 12]]]]],
   ['Kalkreiniger Bad (Sprühflasche)', '', HK, [['750 ml', 'Flasche', [['Karton', 12]]]]],
