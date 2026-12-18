@@ -15,6 +15,7 @@ module.exports = function register(router, { config = {} } = {}) {
     const token = A.createSession(db, user.id, req.headers['user-agent']);
     db.run('UPDATE users SET last_login_at = ? WHERE id = ?', new Date().toISOString(), user.id);
     setCookie(token, 60 * 60 * 24 * 30);
+    audit(db, user, 'Anmeldung (automatisch beim Start)', 'user', user.id, require('../services/device').of(db, req));
     return { user: A.publicUser(user) };
   });
 
@@ -35,7 +36,7 @@ module.exports = function register(router, { config = {} } = {}) {
         const fails = user.failed_logins + 1;
         const lock = fails >= A.MAX_FAILED ? new Date(t.getTime() + A.LOCK_MINUTES * 60e3).toISOString() : null;
         db.run('UPDATE users SET failed_logins = ?, locked_until = ? WHERE id = ?', lock ? 0 : fails, lock, user.id);
-        audit(db, null, 'Anmeldung fehlgeschlagen', 'user', user.id, { benutzer: user.username, gesperrt: !!lock });
+        audit(db, null, 'Anmeldung fehlgeschlagen', 'user', user.id, { benutzer: user.username, gesperrt: !!lock, ...require('../services/device').of(db, req, body.device) });
       }
       throw new HttpError(401, 'Benutzername oder PIN/Passwort falsch.');
     }
@@ -43,7 +44,7 @@ module.exports = function register(router, { config = {} } = {}) {
     db.run('DELETE FROM sessions WHERE expires_at < ?', t.toISOString());
     const token = A.createSession(db, user.id, req.headers['user-agent']);
     setCookie(token, 60 * 60 * 24 * 30);
-    audit(db, user, 'Anmeldung', 'user', user.id);
+    audit(db, user, 'Anmeldung', 'user', user.id, require('../services/device').of(db, req, body.device));
     return { user: A.publicUser(user) };
   });
 

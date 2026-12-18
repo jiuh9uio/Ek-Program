@@ -186,6 +186,14 @@ Manche Ware gibt es im Laden in mehreren Größen, z. B. Aperol 0,7 / 1 / 1,5 l.
 - **Mengen:** Die Menge zählt Flaschen, egal welche Größe. Bestand, MIN/MAX und „schon bestellt“ rechnen nicht auf Liter um. Bei Größen außer der Hauptgröße gibt es keine Karton-Umschaltung.
 - *Artikel zusammenführen* nimmt Größen und Regel mit.
 
+## Anmeldungen im Protokoll (mit Gerät)
+
+Jede Anmeldung steht unter *Einrichtung → Protokoll* mit Name, Uhrzeit und **Gerät**: „Anmeldung“, „Anmeldung (Handy)“, „Anmeldung (automatisch beim Start)“ und „Anmeldung fehlgeschlagen“.
+
+- **Am Programm selbst:** „dieses Gerät (Büro-PC)“, also der Gerätename aus dem Abgleich bzw. der Rechnername.
+- **Am Handy:** Den echten Namen („Annas iPhone“) gibt ein Browser nicht heraus. Deshalb kann man auf der Kontoauswahl am Handy einmal **Name dieses Handys** eintragen (z. B. „Dienst-iPhone Bar“). Das Handy merkt sich den Namen. Ohne Namen steht der Gerätetyp da (iPhone, iPad, Android mit Modell).
+- **Andere Browser im WLAN:** Gerätetyp und IP-Adresse.
+
 ## Mit Windows starten
 
 *Einstellungen → Mit Windows starten* (Schalter): EK-Service öffnet sich dann automatisch, sobald der Rechner hochgefahren und du angemeldet bist. Der Schalter erscheint nur in der installierten Windows-Version, nicht im Browser. Wieder ausschalten geht an derselben Stelle, oder in Windows unter *Einstellungen → Apps → Autostart*.
@@ -485,7 +493,7 @@ windows/               Update-Datei, Installer-Ergänzungen
 npm install
 npm start                 # Programmfenster öffnen (Electron)
 npm run server            # nur Kern ohne Fenster: http://localhost:8080
-npm test                  # 112 Tests: Flaschengrößen, Artikel zweier Geräte zusammenführen, Nachfüllen (Housekeeping), Zertifikate fürs Handy, Abgleich zwischen zwei Geräten, WLAN per https, Artikel zurücksetzen, Sammeländerung/Bestellart, Gebinde-Aufteilung, Handy mit PC-Liste koppeln, Getränke-Katalog/Fass-Portionen/Gebinde, Artikel schnell anlegen, Handy-Einkauf, Bestellen je Lieferant, Runden, Berechnungen, Lager/MHD/Verbrauch, Bestandsbuchungen, Rechte, Druck (simulierte Drucker), PDF, Sicherung
+npm test                  # 114 Tests: Gerät im Anmelde-Protokoll, Flaschengrößen, Artikel zweier Geräte zusammenführen, Nachfüllen (Housekeeping), Zertifikate fürs Handy, Abgleich zwischen zwei Geräten, WLAN per https, Artikel zurücksetzen, Sammeländerung/Bestellart, Gebinde-Aufteilung, Handy mit PC-Liste koppeln, Getränke-Katalog/Fass-Portionen/Gebinde, Artikel schnell anlegen, Handy-Einkauf, Bestellen je Lieferant, Runden, Berechnungen, Lager/MHD/Verbrauch, Bestandsbuchungen, Rechte, Druck (simulierte Drucker), PDF, Sicherung
 npm run build:win         # → dist-app/EK-Service-Setup-<Version>.exe (Installer, unter Windows bauen)
 npm run build:portable    # → dist-app/EK-Service-Programm-<Version>.zip (Programmordner, baubar unter Windows/Linux)
 node scripts/make-icon.js # Programmsymbol assets/icon.ico aus assets/icon.svg neu erzeugen (benötigt Playwright)

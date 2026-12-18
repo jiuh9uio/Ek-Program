@@ -159,11 +159,14 @@ async function pick() {
       ${info.users.length ? `<div class="people">${info.users.map((u) => `<button class="person ${u.id === last ? 'last' : ''}" data-id="${u.id}">
         <span class="av">${esc(initials(u.display_name))}</span>${esc(u.display_name)}</button>`).join('')}</div>`
     : '<div class="card muted">Noch keine Konten freigegeben. Im Programm unter Einstellungen → Handy-Zugang die Mitarbeiter auswählen.</div>'}
+      <label class="dev-name"><span>Name dieses Handys <small>(optional, steht im Protokoll am PC)</small></span>
+        <input id="dev" maxlength="40" autocomplete="off" placeholder="z. B. Dienst-iPhone Bar" value="${esc(store.get('device', ''))}"></label>
     </div>`;
+  document.getElementById('dev').addEventListener('input', (e) => store.set('device', e.target.value.trim().slice(0, 40)));
   $app.querySelectorAll('[data-id]').forEach((b) => b.addEventListener('click', async () => {
     b.disabled = true;
     try {
-      const r = await api('POST', '/api/mobile/login', { k: S.key, user_id: Number(b.dataset.id) });
+      const r = await api('POST', '/api/mobile/login', { k: S.key, user_id: Number(b.dataset.id), device: store.get('device', '') });
       store.set('lastUser', r.user.id);
       const me = await api('GET', '/api/mobile/me');
       S.me = me.user; S.canPrint = me.can_print; S.minmax = !!me.show_minmax; S.refill = !!me.refill;

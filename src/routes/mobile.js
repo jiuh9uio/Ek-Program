@@ -107,7 +107,7 @@ module.exports = function register(router, { runtime = {} } = {}) {
     const token = A.createSession(db, u.id, req.headers['user-agent'], 'mobile');
     db.run('UPDATE users SET last_login_at = ? WHERE id = ?', new Date().toISOString(), u.id);
     setCookie(token, 60 * 60 * 24 * 30);
-    audit(db, u, 'Anmeldung (Handy)', 'user', u.id);
+    audit(db, u, 'Anmeldung (Handy)', 'user', u.id, require('../services/device').of(db, req, body.device));
     return { user: { id: u.id, display_name: u.display_name } };
   });
 
