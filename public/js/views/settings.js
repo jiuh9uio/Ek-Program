@@ -42,6 +42,7 @@ export async function render(el) {
       <dt>Im WLAN erreichbar</dt><dd>${s.lan_urls.length ? s.lan_urls.map((u) => `<code>${esc(u)}</code>`).join('<br>') : 'nein – nur dieses Gerät'}</dd></dl>
       <p class="muted small">${s.lan_urls.length ? `Smartphones und Tablets im selben Netzwerk öffnen eine dieser Adressen im Browser.${s.lan_mode === 'https' ? ' Die Verbindung ist verschlüsselt. Beim ersten Aufruf warnt der Browser vor dem selbst erstellten Zertifikat – einmal „Erweitert → Trotzdem fortfahren“ antippen.' : ''} Beim ersten Start fragt die Windows-Firewall nach einer Freigabe – „Private Netzwerke“ erlauben.` : 'EK-Service läuft nur in diesem Programmfenster und ist von außen nicht erreichbar.'}</p>
       ${window.ekDesktop?.lanAccess ? `<div class="field"><span>Zugriff aus dem WLAN (ganzes Programm)</span><div class="seg" id="lan">${[['off', 'Nur dieses Gerät'], ['https', 'WLAN (https)'], ['http', 'WLAN (http, alt)']].map(([k, l]) => `<button type="button" data-lan="${k}" class="${s.lan_mode === k ? 'on' : ''}">${l}</button>`).join('')}</div><small class="muted">Nach dem Umschalten startet EK-Service neu. Für den Handy-Rundgang braucht es das nicht – der hat seinen eigenen verschlüsselten Zugang.</small></div>` : ''}
+      ${window.ekDesktop?.autostart ? '<label class="check" id="as-row" hidden><input type="checkbox" id="as"> <span><b>Mit Windows starten</b><br><small class="muted">EK-Service öffnet sich automatisch, sobald der Rechner hochgefahren und du angemeldet bist.</small></span></label>' : ''}
       ${window.ekDesktop?.firewall ? '<div class="fw-box" id="fw"><span class="muted small">Windows-Firewall wird geprüft …</span></div>' : ''}
       ${window.ekDesktop ? '<div class="btn-row"><button class="btn" id="dd">Datenordner öffnen</button></div>' : ''}
       <button class="btn" id="demo">Beispieldaten laden (nur bei leerer Artikelliste)</button>
@@ -112,6 +113,17 @@ export async function render(el) {
     } catch (err) { toast(err.message, 'error', 10000); } finally { btn.disabled = false; btn.textContent = 'Test-E-Mail senden'; }
   });
   el.querySelector('#dd')?.addEventListener('click', () => window.ekDesktop.openDataFolder());
+  const asBox = el.querySelector('#as');
+  if (asBox) {
+    window.ekDesktop.autostart().then((r) => {
+      if (!r || !r.supported) return;
+      el.querySelector('#as-row').hidden = false; asBox.checked = r.enabled;
+    }).catch(() => {});
+    asBox.addEventListener('change', async () => {
+      try { const r = await window.ekDesktop.autostart(asBox.checked); asBox.checked = r.enabled; toast(r.enabled ? 'EK-Service startet jetzt mit Windows.' : 'Autostart ist aus.', 'success'); }
+      catch (e) { asBox.checked = !asBox.checked; toast(e.message, 'error'); }
+    });
+  }
   mountSync(el.querySelector('#sync-card'), { lanUrls: s.lan_urls, lanMode: s.lan_mode, lanIps: s.lan_ips, lanPort: s.lan_port }).catch((e) => toast(e.message, 'error'));
   const fwBox = el.querySelector('#fw');
   const fwDraw = (r) => {

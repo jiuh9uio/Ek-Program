@@ -290,6 +290,13 @@ ipcMain.handle('ek:lanAccess', (_e, mode) => {
   setTimeout(() => { app.relaunch(); app.exit(0); }, 300);
   return mode;
 });
+// Beim Hochfahren von Windows automatisch starten (Schalter in den Einstellungen)
+ipcMain.handle('ek:autostart', (_e, on) => {
+  const supported = (process.platform === 'win32' || process.platform === 'darwin') && app.isPackaged;
+  if (!supported) return { supported: false, enabled: false };
+  if (on !== undefined) app.setLoginItemSettings({ openAtLogin: !!on, path: process.execPath });
+  return { supported: true, enabled: !!app.getLoginItemSettings({ path: process.execPath }).openAtLogin };
+});
 ipcMain.handle('ek:runUpdater', () => {
   const bat = path.join(path.dirname(process.execPath), 'EK-Service-Update.bat');
   if (!fs.existsSync(bat)) return { ok: false, error: 'Update-Datei nicht gefunden.' };

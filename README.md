@@ -186,6 +186,10 @@ Manche Ware gibt es im Laden in mehreren Größen, z. B. Aperol 0,7 / 1 / 1,5 l.
 - **Mengen:** Die Menge zählt Flaschen, egal welche Größe. Bestand, MIN/MAX und „schon bestellt“ rechnen nicht auf Liter um. Bei Größen außer der Hauptgröße gibt es keine Karton-Umschaltung.
 - *Artikel zusammenführen* nimmt Größen und Regel mit.
 
+## Mit Windows starten
+
+*Einstellungen → Mit Windows starten* (Schalter): EK-Service öffnet sich dann automatisch, sobald der Rechner hochgefahren und du angemeldet bist. Der Schalter erscheint nur in der installierten Windows-Version, nicht im Browser. Wieder ausschalten geht an derselben Stelle, oder in Windows unter *Einstellungen → Apps → Autostart*.
+
 ## Updates – automatisch im Programm
 
 EK-Service sucht **beim Start und alle 6 Stunden** selbst nach einer neuen Version. Ein Link ist nicht nötig. Gibt es eine, erscheint oben ein blauer Hinweis:

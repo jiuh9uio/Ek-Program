@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld('ekDesktop', {
   openDataFolder: () => ipcRenderer.invoke('ek:openDataFolder'),
   lanAccess: (mode) => ipcRenderer.invoke('ek:lanAccess', mode),
   firewall: (action) => ipcRenderer.invoke('ek:firewall', action),
+  autostart: (on) => ipcRenderer.invoke('ek:autostart', on),
   runUpdater: () => ipcRenderer.invoke('ek:runUpdater'),
   printers: () => ipcRenderer.invoke('ek:printers'),
   printTape: (opts) => ipcRenderer.invoke('ek:printTape', opts),
