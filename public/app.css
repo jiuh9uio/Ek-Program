@@ -693,3 +693,10 @@ input:focus, select:focus, textarea:focus { background: #fff; }
 .refill-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .refill-form { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); }
 .refill-form h3 { margin: 0; font-size: 1rem; }
+.merge-keep { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%; text-align: left; padding: 8px 10px; border: 2px solid var(--border); border-radius: 10px; background: #fff; color: inherit; font: inherit; cursor: pointer; min-height: 44px; }
+.merge-keep.on { border-color: var(--primary); background: var(--primary-bg); }
+.merge-keep small { color: #6b5a4a; }
+.merge-keep.on small { color: var(--primary); font-weight: 600; }
+.merge-table td { vertical-align: top; }
+.merge-table { table-layout: fixed; }
+.merge-table th:first-child, .merge-table td:first-child { width: 24%; }

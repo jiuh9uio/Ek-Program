@@ -106,14 +106,31 @@ export async function mountSync(card, { lanUrls = [], lanMode = 'off', lanIps = 
 
   // Artikel beider Geräte zu einem gemeinsamen Bestand zusammenführen – ohne etwas zu überschreiben
   async function mergeDialog(btn) {
+    const keep = {}; // Nummer → 'here' | 'there' (wer sie behält), sonst entscheidet das Programm
+    const load = () => get(`/api/sync/merge${Object.keys(keep).length ? `?keep=${encodeURIComponent(JSON.stringify(keep))}` : ''}`);
     btn.disabled = true;
     let pv;
-    try { pv = await get('/api/sync/merge'); } catch (err) { toast(err.message, 'error'); btn.disabled = false; return; }
+    try { pv = await load(); } catch (err) { toast(err.message, 'error'); btn.disabled = false; return; }
     btn.disabled = false;
     const peer = esc(pv.peer_name);
     const names = (list) => (list.length ? `<ul class="merge-list">${list.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : '');
     const nothing = !pv.to_here.length && !pv.to_there.length && !pv.codes_here && !pv.codes_there && !pv.reprint.length;
-    const body = nothing
+    const pr = (x) => (x.printed_at ? `<span class="badge st-green">gedruckt ${esc(fmtDateTime(x.printed_at))}</span>` : '<span class="badge">noch nicht gedruckt</span>');
+    const why = { gedruckt: 'nur dieses Etikett ist gedruckt', 'älter': 'beide gedruckt – das ältere behält sie', 'keins gedruckt': 'keins gedruckt', gewählt: 'von dir gewählt' };
+    const clashHtml = () => {
+      const relabel = pv.reprint.filter((r) => r.printed);
+      return `<div class="sync-v ${relabel.length ? 'warn' : ''}"><b>Gleiche QR-Nummer, verschiedene Artikel (${pv.clashes.length})</b><br>
+        Beide Geräte haben ihre Nummern selbst hochgezählt. Wer die Nummer behält, braucht kein neues Etikett. Das Programm schlägt den Artikel vor, dessen Etikett schon gedruckt ist. Tippe auf die andere Seite, um es umzustellen.
+        <table class="table merge-table"><thead><tr><th>Nummer</th><th>Dieses Gerät</th><th>„${peer}“</th></tr></thead><tbody>
+        ${pv.clashes.map((c) => {
+    const side = (s) => { const x = c[s]; const on = c.keep === s; return `<td><button type="button" class="merge-keep ${on ? 'on' : ''}" data-code="${esc(c.code)}" data-side="${s}">
+              <b>${esc(x.name)}</b>${pr(x)}<small>${on ? `✓ behält ${esc(c.code)}` : 'bekommt neue Nummer'}</small></button></td>`; };
+    return `<tr><td><code>${esc(c.code)}</code><br><small class="muted">${esc(why[c.why] || '')}</small></td>${side('here')}${side('there')}</tr>`;
+  }).join('')}</tbody></table>
+        ${relabel.length ? `<p><b>${relabel.length} Etikett${relabel.length === 1 ? '' : 'en'} danach neu drucken und überkleben:</b> ${relabel.map((r) => `${esc(r.name)} (${esc(r.old)} → ${esc(r.code)})`).join(', ')}</p>`
+    : '<p><b>Kein Etikett muss überklebt werden.</b></p>'}</div>`;
+    };
+    const body = () => (nothing
       ? `<p class="sync-v ok">Beide Geräte kennen schon dieselben Artikel (${pv.same}). Es gibt nichts zusammenzuführen.</p>`
       : `<p class="muted small">Artikel werden über den <b>Namen</b> erkannt. Was auf einem Gerät fehlt, wird dort angelegt – vorhandene Artikel werden <b>nicht</b> verändert. Bestände, Einkaufslisten und Bilder bleiben je Gerät. Auf beiden Geräten wird vorher automatisch gesichert.</p>
         <div class="merge-sum">
@@ -123,33 +140,40 @@ export async function mountSync(card, { lanUrls = [], lanMode = 'off', lanIps = 
         </div>
         ${pv.to_here.length ? `<details open><summary>Kommen auf dieses Gerät (${pv.to_here.length})</summary>${names(pv.to_here)}</details>` : ''}
         ${pv.to_there.length ? `<details ${pv.to_here.length ? '' : 'open'}><summary>Gehen zu „${peer}“ (${pv.to_there.length})</summary>${names(pv.to_there)}</details>` : ''}
-        ${pv.codes_here || pv.codes_there ? `<p class="small">Zusätzlich werden fehlende Codes ergänzt: ${pv.codes_here} hier, ${pv.codes_there} dort – alte Etiketten funktionieren dann auf beiden Geräten.</p>` : ''}
-        ${pv.reprint.length ? `<div class="sync-v warn"><b>${pv.reprint.length} Etikett${pv.reprint.length === 1 ? '' : 'en'} neu drucken:</b> Diese QR-Nummer ist auf beiden Geräten an verschiedene Artikel vergeben. Der Artikel bekommt auf beiden Geräten eine neue Nummer, das alte Etikett gilt danach nicht mehr.
-          <table class="table merge-table"><thead><tr><th>Artikel</th><th>alt</th><th>neu</th></tr></thead><tbody>${pv.reprint.map((r) => `<tr><td>${esc(r.name)}</td><td><code>${esc(r.old)}</code></td><td><code>${esc(r.code)}</code></td></tr>`).join('')}</tbody></table></div>` : ''}
-        ${pv.doubles.length ? `<div class="sync-v warn"><b>Strichcode doppelt:</b> ${pv.doubles.map((d) => `${esc(d.code)} (${esc(d.name)})`).join(', ')} gehört auf dem anderen Gerät schon zu einem anderen Artikel. Dieser Code wird nicht übernommen – bitte von Hand prüfen.</div>` : ''}`;
-    modal({
-      title: 'Artikel zusammenführen', wide: true, body,
+        ${pv.codes_here || pv.codes_there ? `<p class="small">Gleiche Artikel mit verschiedenen Nummern bekommen die Nummer vom anderen Gerät dazu (${pv.codes_here} hier, ${pv.codes_there} dort). Alle schon gedruckten Etiketten funktionieren dann auf beiden Geräten.</p>` : ''}
+        ${pv.clashes.length ? clashHtml() : ''}
+        ${pv.doubles.length ? `<div class="sync-v warn"><b>Strichcode doppelt:</b> ${pv.doubles.map((d) => `${esc(d.code)} (${esc(d.name)})`).join(', ')} gehört auf dem anderen Gerät schon zu einem anderen Artikel. Dieser Code wird nicht übernommen – bitte von Hand prüfen.</div>` : ''}`);
+    const m = modal({
+      title: 'Artikel zusammenführen', wide: true, body: body(),
       actions: nothing ? [{ label: 'Schließen', cls: 'btn-primary' }] : [
         { label: 'Abbrechen' },
         {
           label: 'Jetzt zusammenführen', cls: 'btn-primary', icon: 'refresh',
           onClick: async () => {
-            const res = await post('/api/sync/merge', {});
+            const res = await post('/api/sync/merge', { keep });
             mergeDone(res);
           },
         },
       ],
     });
+    const bindKeep = () => m.body.querySelectorAll('.merge-keep').forEach((b) => b.addEventListener('click', async () => {
+      if (b.classList.contains('on')) return;
+      keep[b.dataset.code.toUpperCase()] = b.dataset.side;
+      m.body.querySelectorAll('.merge-keep').forEach((x) => { x.disabled = true; });
+      try { pv = await load(); } catch (err) { toast(err.message, 'error'); }
+      m.body.innerHTML = body(); bindKeep();
+    }));
+    bindKeep();
   }
 
   function mergeDone(res) {
-    const skipped = (res.here.skipped || 0) + (res.there.skipped || 0);
+    const skipped = (res.here.skipped || []).length + (res.there.skipped || []).length;
     const reprint = res.reprint_ids || [];
     modal({
       title: 'Zusammengeführt',
       body: `<p class="sync-v ok">${res.here.added} Artikel hierher übernommen, ${res.there.added} zu „${esc(res.peer_name)}“ geschickt.</p>
         ${skipped ? `<p class="small muted">${skipped} Code(s) waren schon vergeben und wurden übersprungen.</p>` : ''}
-        ${reprint.length ? `<p><b>Bitte ${reprint.length} Etikett${reprint.length === 1 ? '' : 'en'} neu drucken</b> und die alten im Regal überkleben – deren Nummer gilt nicht mehr.</p>` : ''}`,
+        ${reprint.length ? `<p><b>Bitte ${reprint.length} Etikett${reprint.length === 1 ? '' : 'en'} neu drucken</b> und die alten im Regal überkleben – deren Nummer gilt nicht mehr. Die neue Nummer gilt auf beiden Geräten, einmal drucken reicht.</p>` : ''}`,
       actions: [
         ...(reprint.length ? [{ label: 'Etiketten neu drucken', icon: 'printer', cls: 'btn-primary', onClick: () => { setTimeout(() => ptouchDialog(reprint, { title: 'Neue Etiketten drucken' }), 0); } }] : []),
         { label: 'Fertig', cls: reprint.length ? '' : 'btn-primary' },

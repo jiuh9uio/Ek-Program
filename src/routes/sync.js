@@ -76,30 +76,37 @@ module.exports = function register(router, { config }) {
     return { here: S.info(db, MAX, since), there: JSON.parse(buf.toString('utf8')), last_at: since, last_dir: db.getSetting('sync_last_dir', null) };
   });
   // Artikel beider Geräte zusammenführen: erst Vorschau, dann ausführen
-  const mergePlan = async (db) => {
+  const keepOf = (v) => {
+    let k = v;
+    if (typeof k === 'string') { try { k = JSON.parse(k); } catch { k = {}; } }
+    const out = {};
+    if (k && typeof k === 'object') for (const [c, s] of Object.entries(k)) if (s === 'here' || s === 'there') out[String(c).trim().toUpperCase()] = s;
+    return out;
+  };
+  const mergePlan = async (db, keep) => {
     const { buf } = await S.peerRequest(db, 'GET', '/api/sync/remote/articles', { timeout: 30000 });
     const there = JSON.parse(buf.toString('utf8'));
-    return { there, p: M.plan(M.exportArticles(db), there) };
+    return { there, p: M.plan(M.exportArticles(db), there, keepOf(keep)) };
   };
   const summary = (there, p) => ({
     peer_name: there.name, same: p.same,
     to_here: p.toHere.map((a) => a.name), to_there: p.toThere.map((a) => a.name),
     codes_here: p.aliasHere.reduce((n, x) => n + x.codes.length, 0), codes_there: p.aliasThere.reduce((n, x) => n + x.codes.length, 0),
-    reprint: p.reprint, doubles: p.doubles,
+    reprint: p.reprint, doubles: p.doubles, clashes: p.clashes,
   });
-  router.get('/api/sync/merge', { perm: 'system.manage' }, async ({ db }) => {
-    const { there, p } = await mergePlan(db);
+  router.get('/api/sync/merge', { perm: 'system.manage' }, async ({ db, query }) => {
+    const { there, p } = await mergePlan(db, query.keep);
     return summary(there, p);
   });
-  router.post('/api/sync/merge', { perm: 'system.manage' }, async ({ db, user }) => {
-    const { there, p } = await mergePlan(db);
+  router.post('/api/sync/merge', { perm: 'system.manage' }, async ({ db, user, body }) => {
+    const { there, p } = await mergePlan(db, body && body.keep);
     // erst das andere Gerät (schlägt das fehl, bleibt hier alles unverändert), dann hier
-    const body = Buffer.from(JSON.stringify(M.part(p, 'there')));
-    const { buf } = await S.peerRequest(db, 'POST', '/api/sync/remote/merge', { body, timeout: 120000 });
+    const payload = Buffer.from(JSON.stringify(M.part(p, 'there')));
+    const { buf } = await S.peerRequest(db, 'POST', '/api/sync/remote/merge', { body: payload, timeout: 120000 });
     const thereRes = JSON.parse(buf.toString('utf8'));
     createBackup(db, config.backupDir, 'vor-zusammenfuehren');
     const hereRes = M.apply(db, user, M.part(p, 'here'));
-    const ids = p.reprint.map((r) => db.get("SELECT id FROM articles WHERE name = ? COLLATE NOCASE AND department = 'service' ORDER BY archived, id LIMIT 1", r.name)).filter(Boolean).map((r) => r.id);
+    const ids = p.reprint.filter((r) => r.printed).map((r) => db.get("SELECT id FROM articles WHERE name = ? COLLATE NOCASE AND department = 'service' ORDER BY archived, id LIMIT 1", r.name)).filter(Boolean).map((r) => r.id);
     audit(db, user, 'Abgleich: Artikel beider Geräte zusammengeführt', 'system', null, { hierher: hereRes.added, dorthin: thereRes.added, neu_drucken: p.reprint.length });
     return { ...summary(there, p), here: hereRes, there: thereRes, reprint_ids: [...new Set(ids)] };
   });

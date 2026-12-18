@@ -169,9 +169,11 @@ Wenn EK-Service auf zwei Rechnern läuft (z. B. Dell im Lager und PC im Büro), 
 Wurden auf beiden Geräten neue Artikel angelegt, ohne dazwischen abzugleichen, hilft **Artikel zusammenführen** im selben Bereich. Zuerst kommt eine Vorschau: welche Artikel hierher kommen, welche zum anderen Gerät gehen und wie viele auf beiden gleich sind. Danach hat jedes Gerät alle Artikel.
 
 - Artikel werden über den **Namen** erkannt (Groß-/Kleinschreibung und doppelte Leerzeichen egal). Vorhandene Artikel werden nicht verändert. Bestände, Einkaufslisten, Nachfüll-Wünsche und Bilder bleiben auf jedem Gerät, wie sie sind.
-- **QR-Codes:** Jedes Gerät vergibt seine Etiketten-Nummern (EK000123) selbst, deshalb kann dieselbe Nummer auf beiden Geräten an verschiedene Artikel vergeben sein. Dann behält ein Artikel seine Nummer, der andere bekommt auf **beiden** Geräten eine neue (EK9…). Die Vorschau listet diese Etiketten mit alter und neuer Nummer. Nach dem Zusammenführen öffnet *Etiketten neu drucken* direkt den P-touch-Dialog. Das alte Etikett im Regal überkleben, seine Nummer gilt nicht mehr. Alle anderen Etiketten funktionieren danach auf beiden Geräten.
+- **Gleicher Artikel, verschiedene Nummern** (z. B. auf dem PC gedruckt, auf dem iPad nochmal angelegt): Der Artikel bekommt auf jedem Gerät die Nummer vom anderen dazu. Jedes schon gedruckte Etikett funktioniert dann auf beiden Geräten, nichts muss überklebt werden.
+- **Gleiche Nummer, verschiedene Artikel:** Jedes Gerät zählt seine Etiketten-Nummern (EK000123) selbst hoch, deshalb kann dieselbe Nummer auf beiden Geräten an verschiedene Artikel vergeben sein. Die Nummer behält der Artikel, dessen Etikett **schon gedruckt** ist. Sind beide gedruckt, behält sie das ältere Etikett. Der andere Artikel bekommt auf beiden Geräten eine neue Nummer (EK9…). In der Vorschau kannst du das je Nummer mit einem Tipp umstellen. War das umnummerierte Etikett noch nie gedruckt, muss nichts überklebt werden. Sonst öffnet *Etiketten neu drucken* danach direkt den P-touch-Dialog, und die neue Nummer gilt auf beiden Geräten.
+- Ab Version 1.5.57 merkt sich das Programm bei jedem Etikettendruck, welche Nummer gedruckt wurde. Ältere Nummern gelten als gedruckt.
 - Strichcodes vom Hersteller (EAN), die auf dem anderen Gerät schon zu einem anderen Artikel gehören, werden nicht übernommen, nur gemeldet.
-- Vorher wird auf beiden Geräten automatisch gesichert. Beide Geräte brauchen mindestens Version 1.5.56.
+- Vorher wird auf beiden Geräten automatisch gesichert. Beide Geräte brauchen mindestens Version 1.5.57.
 
 ## Updates – automatisch im Programm
 

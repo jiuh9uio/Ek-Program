@@ -39,7 +39,7 @@ document.getElementById('btn-close').addEventListener('click', () => window.clos
     } catch (e) { root.innerHTML = `<p style="padding:20px">${esc(e.message)}</p>`; window.__labelsError = e.message; return; }
     return renderTape(root, data, { showMinMax: false, showArea: true });
   }
-  try { data = await post('/api/labels/data', { article_ids: ids }); } catch (e) { root.innerHTML = `<p style="padding:20px">${esc(e.message)}</p>`; window.__labelsError = e.message; return; }
+  try { data = await post('/api/labels/data', { article_ids: ids, printed: true }); } catch (e) { root.innerHTML = `<p style="padding:20px">${esc(e.message)}</p>`; window.__labelsError = e.message; return; }
   if (params.get('layout') === 'tape') return renderTape(root, data);
   const labels = [...Array(skip).fill(null), ...data.flatMap((d) => Array(copiesN).fill(d))];
   const perSheet = L.cols * L.rows;

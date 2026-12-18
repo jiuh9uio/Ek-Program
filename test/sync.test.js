@@ -101,13 +101,13 @@ test('Login-Codes für das andere Gerät: Adresse aus dem Abgleich, Port und Sch
 
 test('Artikel zusammenführen: fehlende Artikel auf beide Seiten, doppelte QR-Codes werden neu vergeben', async () => {
   // Ausgangslage: beide Geräte haben denselben Stand (aus den Tests oben)
-  const add = async (d, name) => {
+  const add = async (d, name, printed = false) => {
     const r = await ok(d.call('POST', '/api/articles', { name, article_no: '' }));
-    const lab = await ok(d.call('POST', '/api/labels/data', { article_ids: [r.id] }));
+    const lab = await ok(d.call('POST', '/api/labels/data', { article_ids: [r.id], printed }));
     return { id: r.id, code: lab[0].code };
   };
-  const a1 = await add(A, 'Nur auf A');
-  const b1 = await add(B, 'Nur auf B');
+  const a1 = await add(A, 'Nur auf A', true); // auf A schon gedruckt, klebt im Regal
+  const b1 = await add(B, 'Nur auf B'); // auf B nur in der Vorschau angesehen
   assert.equal(a1.code, b1.code, 'beide Geräte haben unabhängig denselben Etiketten-Code vergeben');
   await add(A, 'Auf beiden'); await add(B, 'auf  BEIDEN');
 
@@ -115,8 +115,15 @@ test('Artikel zusammenführen: fehlende Artikel auf beide Seiten, doppelte QR-Co
   assert.deepEqual(pre.to_here, ['Nur auf A']);
   assert.deepEqual(pre.to_there, ['Nur auf B']);
   assert.equal(pre.reprint.length, 1, `nur einer der beiden Artikel braucht eine neue Nummer: ${JSON.stringify(pre.reprint)}`);
+  // das gedruckte Etikett (auf A = „dort“) behält die Nummer
+  assert.equal(pre.clashes.length, 1);
+  assert.equal(pre.clashes[0].keep, 'there'); assert.equal(pre.clashes[0].why, 'gedruckt');
+  assert.equal(pre.reprint[0].name, 'Nur auf B'); assert.equal(pre.reprint[0].printed, false);
+  // von Hand umgestellt: dann muss das gedruckte neu
+  const flip = await ok(B.call('GET', `/api/sync/merge?keep=${encodeURIComponent(JSON.stringify({ [a1.code]: 'here' }))}`));
+  assert.equal(flip.clashes[0].keep, 'here'); assert.equal(flip.reprint[0].name, 'Nur auf A'); assert.equal(flip.reprint[0].printed, true);
 
-  const res = await ok(B.call('POST', '/api/sync/merge'));
+  const res = await ok(B.call('POST', '/api/sync/merge', {}));
   assert.equal(res.here.added, 1); assert.equal(res.there.added, 1);
   for (const d of [A, B]) {
     assert.ok(d.db.get("SELECT id FROM articles WHERE name = 'Nur auf A'"), `${d.name}: Nur auf A`);
@@ -131,7 +138,10 @@ test('Artikel zusammenführen: fehlende Artikel auf beide Seiten, doppelte QR-Co
     assert.equal(ca.get(r.code), r.name.toLowerCase().replace(/\s+/g, ' '));
     assert.equal(cb.get(r.code), r.name.toLowerCase().replace(/\s+/g, ' '));
   }
-  assert.ok(res.reprint_ids.length >= 1);
+  assert.equal(ca.get(a1.code), 'nur auf a', 'gedrucktes Etikett gilt weiter');
+  assert.equal(cb.get(a1.code), 'nur auf a', 'und jetzt auch auf B');
+  assert.ok(B.db.get('SELECT printed_at FROM article_codes WHERE code = ?', a1.code).printed_at, 'Druckvermerk kommt mit');
+  assert.equal(res.reprint_ids.length, 0, 'nichts überkleben – das umnummerierte Etikett war nie gedruckt');
   // zweites Mal: nichts mehr zu tun
   const again = await ok(B.call('GET', '/api/sync/merge'));
   assert.equal(again.to_here.length + again.to_there.length + again.reprint.length, 0, JSON.stringify(again));

@@ -5,9 +5,10 @@
  *  - Gleicher Artikel = gleicher Name (Groß-/Kleinschreibung und Leerzeichen egal).
  *  - Fehlt ein Artikel auf einer Seite, wird er dort angelegt – mit seinen Codes (QR-Code auf dem Etikett).
  *  - Gibt es denselben Artikel auf beiden Seiten mit unterschiedlichen Codes, bekommt er die fehlenden dazu.
- *  - Ist ein Code auf der anderen Seite schon an einen ANDEREN Artikel vergeben (beide Geräte haben
- *    unabhängig dieselbe Nummer vergeben), bekommt der Artikel auf beiden Geräten einen neuen, freien Code.
- *    Sein Etikett muss dann neu gedruckt werden – das alte ist danach auf keinem Gerät mehr gültig.
+ *  - Ist eine eigene Nummer auf beiden Geräten an VERSCHIEDENE Artikel vergeben (beide haben unabhängig
+ *    hochgezählt), behält sie der Artikel, dessen Etikett schon gedruckt ist (bei beiden: das ältere).
+ *    Der andere bekommt auf beiden Geräten eine neue, freie Nummer – so muss man möglichst wenig überkleben.
+ *    In der Vorschau lässt sich das je Nummer umstellen (keep).
  *  - Bestände, Listen und Einstellungen bleiben auf jedem Gerät, wie sie sind.
  */
 const { unprocessable } = require('../http/core');
@@ -25,9 +26,9 @@ function exportArticles(db) {
     LEFT JOIN units u ON u.id = a.unit_id LEFT JOIN units ou ON ou.id = a.order_unit_id LEFT JOIN suppliers s ON s.id = a.supplier_id
     WHERE a.archived = 0 AND a.department = 'service' ORDER BY a.id`);
   const codes = new Map();
-  for (const c of db.all("SELECT ac.article_id, ac.code, ac.kind, ac.note FROM article_codes ac JOIN articles a ON a.id = ac.article_id WHERE a.department = 'service' ORDER BY ac.id")) {
+  for (const c of db.all("SELECT ac.article_id, ac.code, ac.kind, ac.note, ac.created_at, ac.printed_at FROM article_codes ac JOIN articles a ON a.id = ac.article_id WHERE a.department = 'service' ORDER BY ac.id")) {
     if (!codes.has(c.article_id)) codes.set(c.article_id, []);
-    codes.get(c.article_id).push({ code: c.code, kind: c.kind, note: c.note });
+    codes.get(c.article_id).push({ code: c.code, kind: c.kind, note: c.note, created_at: c.created_at, printed_at: c.printed_at || null });
   }
   // auch archivierte Artikel belegen Nummern und Codes
   const taken = db.all(`SELECT article_no AS v FROM articles WHERE department = 'service'
@@ -47,9 +48,10 @@ function owners(exp) {
 
 /**
  * Plan berechnen (ohne etwas zu ändern). here/there = exportArticles() beider Seiten.
- * @returns {{ toHere, toThere, same, recodes, reprint }}
+ * keep = { CODE: 'here' | 'there' } legt fest, wer eine doppelt vergebene Nummer behält.
+ * @returns {{ toHere, toThere, same, recodes, reprint, clashes, doubles }}
  */
-function plan(here, there) {
+function plan(here, there, keep = {}) {
   const hereBy = new Map(here.articles.map((a) => [norm(a.name), a]));
   const thereBy = new Map(there.articles.map((a) => [norm(a.name), a]));
   const own = { here: owners(here), there: owners(there) };
@@ -57,7 +59,30 @@ function plan(here, there) {
   let n = 900000;
   const fresh = () => { while (taken.has(`EK${n}`)) n++; const c = `EK${n}`; taken.add(c); n++; return c; };
 
-  const out = { toHere: [], toThere: [], same: 0, aliasHere: [], aliasThere: [], recodes: { here: [], there: [] }, reprint: [], doubles: [] };
+  const out = { toHere: [], toThere: [], same: 0, aliasHere: [], aliasThere: [], recodes: { here: [], there: [] }, reprint: [], doubles: [], clashes: [] };
+
+  // Eigene Nummern, die auf beiden Seiten an verschiedene Artikel vergeben sind: wer behält sie?
+  const ownCodes = (exp) => {
+    const m = new Map();
+    for (const a of exp.articles) for (const c of a.codes) if (c.kind === 'own') m.set(up(c.code), { name: a.name, ...c });
+    return m;
+  };
+  const oc = { here: ownCodes(here), there: ownCodes(there) };
+  const loses = new Set(); // 'here|CODE' = auf dieser Seite muss der Artikel die Nummer abgeben
+  for (const [k, h] of oc.here) {
+    const t = oc.there.get(k);
+    if (!t || norm(t.name) === norm(h.name)) continue;
+    let winner;
+    let why;
+    if (keep[k] === 'here' || keep[k] === 'there') { winner = keep[k]; why = 'gewählt'; } else if (!!h.printed_at !== !!t.printed_at) {
+      winner = h.printed_at ? 'here' : 'there'; why = 'gedruckt';
+    } else {
+      winner = String(t.created_at || '') < String(h.created_at || '') ? 'there' : 'here'; why = h.printed_at ? 'älter' : 'keins gedruckt';
+    }
+    loses.add(`${winner === 'here' ? 'there' : 'here'}|${k}`);
+    out.clashes.push({ code: h.code, keep: winner, why,
+      here: { name: h.name, printed_at: h.printed_at || null }, there: { name: t.name, printed_at: t.printed_at || null } });
+  }
   // Codes, die auf die andere Seite sollen: frei → mitnehmen, beim gleichen Artikel → schon da, sonst neu vergeben
   const route = (a, from, to) => {
     const codes = [];
@@ -67,12 +92,12 @@ function plan(here, there) {
       if (owner === norm(a.name)) continue; // hat der Artikel dort schon
       // EAN vom Hersteller lässt sich nicht neu drucken → nur melden
       if (c.kind !== 'own') { out.doubles.push({ name: a.name, code: c.code, owner_there: owner, side: to }); continue; }
+      // der Artikel drüben gibt die Nummer ab → diese hier darf mit
+      if (loses.has(`${to}|${up(c.code)}`)) { codes.push(c); continue; }
       const f = fresh();
       out.recodes[from].push({ name: a.name, old: c.code, code: f });
       codes.push({ code: f, kind: 'own', note: `ersetzt ${c.code}` });
-      out.reprint.push({ name: a.name, old: c.code, code: f, owner_there: owner });
-      // die alte Nummer ist damit auf dieser Seite frei – der andere Artikel darf sie behalten
-      own[from].delete(up(c.code));
+      out.reprint.push({ name: a.name, old: c.code, code: f, owner_there: owner, printed: !!c.printed_at, side: from });
     }
     return codes;
   };
@@ -116,7 +141,9 @@ function apply(db, user, { articles = [], alias = [], recodes = [] }) {
       const code = String(c.code || '').trim().slice(0, 120);
       if (!code) continue;
       if (!free(code)) { if (!db.get('SELECT 1 AS x FROM article_codes WHERE code = ? COLLATE NOCASE AND article_id = ?', code, id)) res.skipped.push(code); continue; }
-      db.run('INSERT INTO article_codes(article_id, code, kind, note, created_at) VALUES(?,?,?,?,?)', id, code, ['ean', 'own', 'case', 'other'].includes(c.kind) ? c.kind : 'other', c.note ? String(c.note).slice(0, 200) : null, t);
+      const when = (x) => (typeof x === 'string' && /^\d{4}-\d\d-\d\d/.test(x) ? x.slice(0, 40) : null);
+      db.run('INSERT INTO article_codes(article_id, code, kind, note, created_at, printed_at) VALUES(?,?,?,?,?,?)', id, code, ['ean', 'own', 'case', 'other'].includes(c.kind) ? c.kind : 'other',
+        c.note ? String(c.note).slice(0, 200) : null, when(c.created_at) || t, when(c.printed_at));
       res.codes++;
     }
   };

@@ -401,4 +401,10 @@ module.exports = [
   );
   CREATE INDEX idx_refill_status ON refill_requests(status, requested_at);
   `,
+  // ---------- Migration 12: Wann wurde das Etikett zu einem Code gedruckt? (fürs Zusammenführen zweier Geräte) ----------
+  // Ältere eigene Codes entstanden nur beim Etikettendruck – sie gelten als gedruckt.
+  `
+  ALTER TABLE article_codes ADD COLUMN printed_at TEXT;
+  UPDATE article_codes SET printed_at = created_at WHERE kind = 'own';
+  `,
 ];

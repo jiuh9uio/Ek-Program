@@ -92,7 +92,7 @@ function generateOwn(db, user, articleId) {
 }
 
 /** Etikettendaten; fehlende Codes werden auf Wunsch erzeugt. */
-function labelData(db, user, ids, { generate = true } = {}) {
+function labelData(db, user, ids, { generate = true, printed = false } = {}) {
   const list = ids.map(Number).filter(Number.isInteger);
   if (!list.length) throw unprocessable('Keine Artikel ausgewählt.');
   if (list.length > 500) throw unprocessable('Höchstens 500 Etiketten auf einmal.');
@@ -108,8 +108,11 @@ function labelData(db, user, ids, { generate = true } = {}) {
       for (const id of list) if (byId.has(id) && !codes.get(id)) generateOwn(db, user, id);
       codes = codesFor(db, list);
     }
+    const now = new Date().toISOString();
     return list.filter((id) => byId.has(id)).map((id) => {
       const c = codes.get(id) || [];
+      // Etikett wird gedruckt: merken, welcher Code jetzt im Regal klebt
+      if (printed && c.length) db.run('UPDATE article_codes SET printed_at = ? WHERE id = ?', now, c[0].id);
       return { ...byId.get(id), code: c.length ? c[0].code : byId.get(id).article_no, codes: c.map((x) => x.code) };
     });
   });
