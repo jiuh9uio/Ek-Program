@@ -425,6 +425,11 @@ export const DRINKS = [
   ['Alde Gott Kirschwasser', 'Alde Gott', SPI, [SP05, SP07]],
   ['Alde Gott Williams-Christ', 'Alde Gott', SPI, [SP05, SP07]],
   ['Alde Gott Quitte', 'Alde Gott', SPI, [SP05, SP07]],
+  // Linien „Kuckuck“ und „Weitblick“ (Namen nach Angabe aus dem Haus – bitte mit dem Etikett abgleichen)
+  ['Alde Gott Kuckuck Williams-Christ-Birne', 'Alde Gott', SPI, [SP05, SP07]],
+  ['Alde Gott Kuckuck Zwetschge', 'Alde Gott', SPI, [SP05, SP07]],
+  ['Alde Gott Kuckuck Kirsche', 'Alde Gott', SPI, [SP05, SP07]],
+  ['Alde Gott Weitblick Marille', 'Alde Gott', SPI, [SP05, SP07]],
   ['Mirabellenbrand', '', SPI, [SP07]],
   ['Zwetschgenwasser', '', SPI, [SP07]],
   ['Apfelbrand / Calvados', '', SPI, [SP07]],

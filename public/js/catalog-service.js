@@ -4,7 +4,7 @@
 
 const AFG = 'Alkoholfreie Getränke'; const BIER = 'Bier'; const LIK = 'Liköre';
 const COCK = 'Cocktailzutaten'; const SIR = 'Sirup'; const KAF = 'Kaffee und Tee';
-const VER = 'Verbrauchsmaterialien'; const REI = 'Reinigungsmittel';
+const VER = 'Verbrauchsmaterialien'; const ZUB = 'Kaffee- und Tischzubehör'; const REI = 'Reinigungsmittel';
 
 const BOHNE = ['1 kg', 'Packung', [['Karton', 6]]];
 const TEE25 = ['25 Stk.', 'Packung', [['Karton', 6]]];
@@ -41,8 +41,19 @@ export const SERVICE = [
   // Nespresso Original (Haushaltsmaschinen, Stange à 10 Kapseln)
   ...['Ristretto', 'Arpeggio', 'Roma', 'Livanto', 'Volluto', 'Capriccio', 'Cosi', 'Arpeggio Decaffeinato', 'Volluto Decaffeinato', 'Vivalto Lungo', 'Fortissio Lungo']
     .map((s) => [`Nespresso ${s}`, 'Nespresso', KAF, [['10 Kapseln', 'Packung', [['Karton', 10]]]]]),
+  // Jacobs Krönung als Portionspäckchen (für eine Kanne) und Zubehör für den Kaffeeservice
+  ['Jacobs Krönung Portionspäckchen (Filterkaffee)', 'Jacobs', ZUB, [['70 g', 'Packung', [['Karton', 40]]]]],
+  ['Jacobs Krönung Portionspäckchen (Filterkaffee) klein', 'Jacobs', ZUB, [['8 g', 'Packung', [['Karton', 50]]]]],
+  ['Zuckersticks weiß (4 g)', '', ZUB, [['1000 Stk.', 'Karton', []]]],
+  ['Süßstoff-Tabs Spender', '', ZUB, [['650 Stk.', 'Packung', []]]],
+  ['Lotus Karamellgebäck einzeln verpackt', 'Lotus', ZUB, [['300 Stk.', 'Karton', []]]],
+  ['Coppenrath Kaffeegebäck-Mischung einzeln verpackt', 'Coppenrath', ZUB, [['Karton', 'Karton', []]]],
+  ['Schokotäfelchen zum Kaffee', '', ZUB, [['200 Stk.', 'Karton', []]]],
+  ['Servietten 24 × 24 cm, 2-lagig (Kaffee)', '', ZUB, [['100 Stk.', 'Packung', [['Karton', 30]]]]],
+  ['Servietten 40 × 40 cm, 3-lagig, weiß', '', ZUB, [['250 Stk.', 'Packung', [['Karton', 4]]]]],
+  ['Duni Dunisoft Servietten 20 × 20 cm (Cocktail)', 'Duni', ZUB, [['180 Stk.', 'Packung', [['Karton', 10]]]]],
   ['Jacobs Krönung Filterkaffee gemahlen', 'Jacobs', KAF, [['500 g', 'Packung', [['Karton', 12]]]]],
-  ['Filterkaffee Portionsbeutel (Kanne)', '', KAF, [['Karton', 'Karton', []]]],
+  ['Filterkaffee Portionsbeutel (Kanne)', '', ZUB, [['Karton', 'Karton', []]]],
   ['Kaffeefilter Rundfilter', '', KAF, [['250 Stk.', 'Packung', []]]],
   ['Kaffeefilter Größe 1×4', '', KAF, [['100 Stk.', 'Packung', []]]],
   // ================= Tee =================
@@ -57,8 +68,8 @@ export const SERVICE = [
   ['Loser Tee (Schwarz)', '', KAF, [['250 g', 'Packung', []]]],
   ['Teefilter (Papier)', '', KAF, [['100 Stk.', 'Packung', []]]],
   ['Frische Minze für Tee', '', KAF, [['1 Bund', 'Stück', []]]],
-  ['Honig Portionen', '', KAF, [['Karton', 'Karton', []]]],
-  ['Zitronensaft Portionen', '', KAF, [['Karton', 'Karton', []]]],
+  ['Honig Portionen', '', ZUB, [['Karton', 'Karton', []]]],
+  ['Zitronensaft Portionen', '', ZUB, [['Karton', 'Karton', []]]],
   // ================= Milch, Sahne, Zucker =================
   ['Weihenstephan H-Milch 3,5 %', 'Weihenstephan', KAF, [MILCH]],
   ['Weihenstephan H-Milch 1,5 %', 'Weihenstephan', KAF, [MILCH]],
@@ -70,16 +81,16 @@ export const SERVICE = [
   ['Oatly Haferdrink Barista Edition', 'Oatly', KAF, [BARISTA]],
   ['Schlagsahne 30 %', '', KAF, [['1,0 l', 'Packung', [['Karton', 12]]], ['200 g', 'Packung', []]]],
   ['Sprühsahne', '', KAF, [['250 g', 'Dose', [['Karton', 6]]]]],
-  ['Kaffeesahne 10 % Portionen (7,5 g)', '', KAF, [['240 Stk.', 'Packung', []]]],
-  ['Kondensmilch Portionen', '', KAF, [['240 Stk.', 'Packung', []]]],
-  ['Brauner Zucker Sticks', '', KAF, [['Karton', 'Karton', []]]],
-  ['Würfelzucker', '', KAF, [['1 kg', 'Packung', []]]],
+  ['Kaffeesahne 10 % Portionen (7,5 g)', '', ZUB, [['240 Stk.', 'Packung', []]]],
+  ['Kondensmilch Portionen', '', ZUB, [['240 Stk.', 'Packung', []]]],
+  ['Brauner Zucker Sticks', '', ZUB, [['Karton', 'Karton', []]]],
+  ['Würfelzucker', '', ZUB, [['1 kg', 'Packung', []]]],
   ['Rohrzucker braun', '', KAF, [['1 kg', 'Packung', []]]],
   ['Trinkschokolade Pulver', '', KAF, [['1 kg', 'Packung', []]]],
   ['Chai Latte Pulver', '', KAF, [['1 kg', 'Packung', []]]],
   ['Kakaopulver zum Bestäuben', '', KAF, [['250 g', 'Packung', []]]],
-  ['Amarettini (Portionen)', '', KAF, [['Karton', 'Karton', []]]],
-  ['Kaffeekekse einzeln verpackt', '', KAF, [['Karton', 'Karton', []]]],
+  ['Amarettini (Portionen)', '', ZUB, [['Karton', 'Karton', []]]],
+  ['Kaffeekekse einzeln verpackt', '', ZUB, [['Karton', 'Karton', []]]],
   // ================= Sirup =================
   ...['Mango', 'Maracuja', 'Himbeere', 'Kirsche', 'Gesalzenes Karamell', 'Schokolade', 'Mandel', 'Zimt-Apfel', 'Pumpkin Spice', 'Rhabarber', 'Waldmeister', 'Zuckersirup (Gomme)']
     .map((s) => [`Monin Sirup ${s}`, 'Monin', SIR, [SIR07]]),
@@ -119,6 +130,16 @@ export const SERVICE = [
   ['Fever-Tree Premium Wild Berry', 'Fever-Tree', AFG, [['0,2 l', 'Flasche', [['Karton', 24]]]]],
   ['Fever-Tree Premium Ginger Ale', 'Fever-Tree', AFG, [['0,2 l', 'Flasche', [['Karton', 24]]]]],
   ['Thomas Henry Wild Berry', 'Thomas Henry', AFG, [['0,2 l', 'Flasche', [['Kasten', 24]]], ['0,75 l', 'Flasche', [['Kasten', 6]]]]],
+  // Mischwodka (günstig, für Cocktails und Longdrinks)
+  ['Gieroy Vodka (Lidl)', 'Lidl', COCK, [['0,7 l', 'Flasche', [['Karton', 6]]]]],
+  ['Putinoff Vodka (Lidl)', 'Lidl', COCK, [['0,7 l', 'Flasche', [['Karton', 6]]]]],
+  ['Rachmaninoff Vodka (Lidl)', 'Lidl', COCK, [['0,7 l', 'Flasche', [['Karton', 6]]], ['1,0 l', 'Flasche', [['Karton', 6]]]]],
+  ['Polish Vodka (Aldi)', 'Aldi', COCK, [['0,7 l', 'Flasche', [['Karton', 6]]]]],
+  ['Mischwodka Eigenmarke (Discounter)', '', COCK, [['0,7 l', 'Flasche', [['Karton', 6]]], ['1,0 l', 'Flasche', [['Karton', 6]]]]],
+  ['Wodka Gorbatschow (Mischwodka)', 'Gorbatschow', COCK, [['1,5 l', 'Flasche', [['Karton', 6]]]]],
+  // Cranberry für Cocktails (Cosmopolitan, Sea Breeze, Vodka Cranberry)
+  ['Ocean Spray Cranberry Classic', 'Ocean Spray', COCK, [['1,0 l', 'Flasche', [['Karton', 8]]], ['0,2 l', 'Flasche', [['Kasten', 24]]]]],
+  ['Cranberrysaft 100 % (Direktsaft)', '', COCK, [['1,0 l', 'Flasche', [['Karton', 6]]]]],
   // Aperitif alkoholfrei
   ['Crodino', 'Campari', AFG, [['0,1 l', 'Flasche', [['Karton', 24]]]]],
   ['Sanbitter Rosso', 'Sanpellegrino', AFG, [['0,1 l', 'Flasche', [['Karton', 24]]]]],
@@ -148,9 +169,9 @@ export const SERVICE = [
   ['Club-Mate', 'Loscher', AFG, [['0,5 l', 'Flasche', [['Kasten', 20]]], ['0,33 l', 'Flasche', [['Kasten', 24]]]]],
   ['afri cola', 'afri', AFG, [['0,2 l', 'Flasche', [['Kasten', 24]]], ['0,33 l', 'Flasche', [['Kasten', 24]]]]],
   // ================= Verbrauchsmaterial =================
-  ['Duni Dunisoft Servietten 40 × 40 cm', 'Duni', VER, [['60 Stk.', 'Packung', [['Karton', 12]]]]],
-  ['Duni Dunilin Servietten 40 × 40 cm', 'Duni', VER, [['50 Stk.', 'Packung', [['Karton', 12]]]]],
-  ['Duni Zelltuch-Servietten 33 × 33 cm', 'Duni', VER, [['250 Stk.', 'Packung', [['Karton', 4]]]]],
+  ['Duni Dunisoft Servietten 40 × 40 cm', 'Duni', ZUB, [['60 Stk.', 'Packung', [['Karton', 12]]]]],
+  ['Duni Dunilin Servietten 40 × 40 cm', 'Duni', ZUB, [['50 Stk.', 'Packung', [['Karton', 12]]]]],
+  ['Duni Zelltuch-Servietten 33 × 33 cm', 'Duni', ZUB, [['250 Stk.', 'Packung', [['Karton', 4]]]]],
   ['Mitteldecken Dunicel 84 × 84 cm', 'Duni', VER, [['20 Stk.', 'Packung', [['Karton', 5]]]]],
   ['Tischdecken-Rolle 1,18 × 25 m', '', VER, [['Rolle', 'Rolle', []]]],
   ['Tischläufer-Rolle 0,4 × 24 m', '', VER, [['Rolle', 'Rolle', []]]],

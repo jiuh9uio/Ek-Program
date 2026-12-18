@@ -24,7 +24,7 @@ const MON07 = ['0,7 l', 'Flasche', [['Karton', 6]]];
 
 const AFG = 'Alkoholfreie Getränke'; const BIER = 'Bier'; const WEIN = 'Wein'; const SEKT = 'Sekt und Champagner';
 const SPI = 'Spirituosen'; const LIK = 'Liköre'; const COCK = 'Cocktailzutaten'; const SIR = 'Sirup'; const KAF = 'Kaffee und Tee';
-const VER = 'Verbrauchsmaterialien'; const REI = 'Reinigungsmittel';
+const VER = 'Verbrauchsmaterialien'; const ZUB = 'Kaffee- und Tischzubehör'; const REI = 'Reinigungsmittel';
 
 const RAW = [
   // --- Alkoholfreie Getränke ---
@@ -177,15 +177,15 @@ const RAW = [
   ['H-Milch 3,5 %', '', KAF, [['1,0 l', 'Packung', [['Karton', 12]]]]],
   ['Frischmilch 3,5 %', '', KAF, [['1,0 l', 'Packung', []]]],
   ['Hafermilch Barista', '', KAF, [['1,0 l', 'Packung', [['Karton', 6]]]]],
-  ['Kaffeesahne Portionen', '', KAF, [['Packung', 'Packung', []]]],
-  ['Zucker-Sticks', '', KAF, [['Karton', 'Karton', []]]],
-  ['Süßstoff-Sticks', '', KAF, [['Karton', 'Karton', []]]],
+  ['Kaffeesahne Portionen', '', ZUB, [['Packung', 'Packung', []]]],
+  ['Zucker-Sticks', '', ZUB, [['Karton', 'Karton', []]]],
+  ['Süßstoff-Sticks', '', ZUB, [['Karton', 'Karton', []]]],
   ['Kakaopulver', '', KAF, [['1 kg', 'Packung', []]]],
-  ['Kaffeegebäck (Portionen)', '', KAF, [['Karton', 'Karton', []]]],
+  ['Kaffeegebäck (Portionen)', '', ZUB, [['Karton', 'Karton', []]]],
   // --- Verbrauchsmaterialien ---
-  ['Servietten 33 × 33 cm, 3-lagig', '', VER, [['250 Stk.', 'Packung', [['Karton', 4]]]]],
-  ['Servietten 40 × 40 cm, Airlaid', '', VER, [['50 Stk.', 'Packung', [['Karton', 12]]]]],
-  ['Cocktailservietten 25 × 25 cm', '', VER, [['250 Stk.', 'Packung', []]]],
+  ['Servietten 33 × 33 cm, 3-lagig', '', ZUB, [['250 Stk.', 'Packung', [['Karton', 4]]]]],
+  ['Servietten 40 × 40 cm, Airlaid', '', ZUB, [['50 Stk.', 'Packung', [['Karton', 12]]]]],
+  ['Cocktailservietten 25 × 25 cm', '', ZUB, [['250 Stk.', 'Packung', []]]],
   ['Strohhalme Papier', '', VER, [['250 Stk.', 'Packung', []]]],
   ['Bierdeckel', '', VER, [['100 Stk.', 'Packung', []]]],
   ['Teelichter', '', VER, [['100 Stk.', 'Packung', []]]],

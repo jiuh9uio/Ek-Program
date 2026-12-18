@@ -360,4 +360,19 @@ module.exports = [
   `
   ALTER TABLE sessions ADD COLUMN list_id INTEGER REFERENCES purchase_lists(id) ON DELETE CASCADE;
   `,
+  // ---------- Migration 10: Kategorie „Kaffee- und Tischzubehör“ (Zuckersticks, Kekse, Servietten …) ----------
+  // Nur bei bestehenden Datenbanken (neue bekommen sie über die Grundeinstellungen). Passende Artikel
+  // aus „Kaffee und Tee“ und „Verbrauchsmaterialien“ werden mit umsortiert.
+  `
+  INSERT OR IGNORE INTO categories(department, name, sort_order)
+    SELECT 'service', 'Kaffee- und Tischzubehör', COALESCE((SELECT sort_order FROM categories WHERE department = 'service' AND name = 'Kaffee und Tee'), 90) + 5
+    WHERE EXISTS (SELECT 1 FROM departments WHERE code = 'service');
+  UPDATE articles SET category_id = (SELECT id FROM categories WHERE department = 'service' AND name = 'Kaffee- und Tischzubehör')
+    WHERE EXISTS (SELECT 1 FROM categories WHERE department = 'service' AND name = 'Kaffee- und Tischzubehör')
+      AND category_id IN (SELECT id FROM categories WHERE department = 'service' AND name IN ('Kaffee und Tee', 'Verbrauchsmaterialien'))
+      AND (lower(name) LIKE '%zucker%stick%' OR lower(name) LIKE '%süßstoff%' OR lower(name) LIKE '%serviette%'
+        OR lower(name) LIKE '%kaffeegebäck%' OR lower(name) LIKE '%keks%' OR lower(name) LIKE '%amarettini%'
+        OR lower(name) LIKE '%kaffeesahne%' OR lower(name) LIKE '%kondensmilch%' OR lower(name) LIKE '%würfelzucker%'
+        OR lower(name) LIKE '%portion%');
+  `,
 ];
