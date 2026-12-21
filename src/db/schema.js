@@ -424,4 +424,21 @@ module.exports = [
   ALTER TABLE purchase_items ADD COLUMN variant_id INTEGER REFERENCES article_variants(id) ON DELETE SET NULL;
   ALTER TABLE purchase_items ADD COLUMN variant_label TEXT;
   `,
+  // ---------- Migration 14: Preise je Lieferant und befristete Angebote (für den „Smarten Einkauf“) ----------
+  // Preis je Mengeneinheit des Artikels (z. B. je Flasche), netto – wie articles.price_net. variant_id NULL = Hauptgröße.
+  // valid_until NULL = Dauerpreis; sonst Angebot bis einschließlich diesem Tag (YYYY-MM-DD, Ortszeit).
+  `
+  CREATE TABLE supplier_prices (
+    id          INTEGER PRIMARY KEY,
+    article_id  INTEGER NOT NULL REFERENCES articles(id) ON DELETE CASCADE,
+    supplier_id INTEGER NOT NULL REFERENCES suppliers(id) ON DELETE CASCADE,
+    variant_id  INTEGER REFERENCES article_variants(id) ON DELETE CASCADE,
+    price_net   REAL NOT NULL CHECK (price_net >= 0),
+    valid_from  TEXT,
+    valid_until TEXT,
+    note        TEXT,
+    updated_at  TEXT NOT NULL
+  );
+  CREATE INDEX idx_supplier_prices_article ON supplier_prices(article_id);
+  `,
 ];

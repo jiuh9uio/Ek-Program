@@ -62,7 +62,18 @@ const CSV_COLS = [
   ['supplier', 'Lieferant'], ['location', 'Lagerort'], ['pack_size', 'Gebindegröße'], ['unit', 'Mengeneinheit'], ['order_unit', 'Bestelleinheit'], ['units_per_order', 'Inhalt je Bestelleinheit'],
   ['price_net', 'EK netto'], ['min_stock', 'MIN'], ['max_stock', 'MAX'], ['current_stock', 'Ist-Bestand'],
   ['min_order_qty', 'Mindestbestellmenge'], ['order_step', 'Gebindeschritt'], ['notes', 'Bemerkungen'], ['active', 'Aktiv'],
+  ['sizes', 'Weitere Größen'], ['size_rule', 'Größen-Regel'],
 ];
+// Weitere Größen als „1 l=12,50 | 1,5 l=21“ (| trennt, weil ; das CSV-Trennzeichen und , das Dezimalkomma ist)
+const sizesText = (vars) => vars.map((x) => (x.price_net === null ? x.label : `${x.label}=${String(x.price_net).replace('.', ',')}`)).join(' | ');
+function parseSizes(text) {
+  return String(text || '').split('|').map((p) => p.trim()).filter(Boolean).map((p) => {
+    const m = p.match(/^(.*?)\s*=\s*([\d.,]+)\s*(?:€|eur)?$/i);
+    return m ? { label: m[1].trim(), price_net: m[2].replace(',', '.') } : { label: p, price_net: null };
+  });
+}
+const RULE_TEXT = { main: 'Hauptgröße', cheapest: 'Günstigste' };
+const ruleOf = (t) => (/^(günstig|guenstig|cheap|billig)/i.test(String(t || '').trim()) ? 'cheapest' : 'main');
 const csvCell = (x) => {
   if (x === null || x === undefined) return '';
   let s = typeof x === 'number' ? String(x).replace('.', ',') : String(x);
@@ -114,8 +125,14 @@ module.exports = function register(router) {
   router.get('/api/articles/export.csv', { perm: 'articles.manage' }, ({ db }) => {
     const rows = loadArticles(db, { includeArchived: false });
     const lines = [CSV_COLS.map((c) => c[1]).join(';')];
+    const vars = new Map();
+    for (const x of db.all('SELECT article_id, label, price_net FROM article_variants ORDER BY sort_order, id')) {
+      if (!vars.has(x.article_id)) vars.set(x.article_id, []);
+      vars.get(x.article_id).push(x);
+    }
     for (const a of rows) {
-      const m = { ...a, category: a.category_name, supplier: a.supplier_name, location: a.location_name, unit: a.unit_name, order_unit: a.order_unit_name, active: a.active ? 'ja' : 'nein' };
+      const m = { ...a, category: a.category_name, supplier: a.supplier_name, location: a.location_name, unit: a.unit_name, order_unit: a.order_unit_name, active: a.active ? 'ja' : 'nein',
+        sizes: sizesText(vars.get(a.id) || []), size_rule: RULE_TEXT[a.size_rule] || RULE_TEXT.main };
       lines.push(CSV_COLS.map(([k]) => csvCell(m[k])).join(';'));
     }
     return new RawResponse('﻿' + lines.join('\r\n'), 'text/csv; charset=utf-8', `artikel_${new Date().toISOString().slice(0, 10)}.csv`);
@@ -168,6 +185,18 @@ module.exports = function register(router) {
               db.run(`INSERT INTO articles(department, ${ALL_FIELDS.join(',')}, created_at, updated_at) VALUES('service', ${ALL_FIELDS.map(() => '?').join(',')}, ?, ?)`, ...ALL_FIELDS.map((f) => a[f]), t, t);
               created++;
             }
+            // Größen nur anfassen, wenn die Spalte da ist (fehlt = unverändert, leer = keine weiteren Größen)
+            if (get('sizes') !== undefined || get('size_rule') !== undefined) {
+              const art = db.get("SELECT id, size_rule FROM articles WHERE department = 'service' AND article_no = ?", a.article_no);
+              const have = db.all('SELECT id, label, price_net FROM article_variants WHERE article_id = ? ORDER BY sort_order, id', art.id);
+              const want = get('sizes') === undefined ? have : parseSizes(get('sizes').replace(/^'/, ''));
+              const rule = get('size_rule') === undefined || get('size_rule') === '' ? art.size_rule : ruleOf(get('size_rule'));
+              const key = (l) => l.map((x) => `${String(x.label).trim().toLowerCase()}=${x.price_net === null || x.price_net === '' ? '' : Number(x.price_net)}`).join('|');
+              if (key(want) !== key(have) || rule !== art.size_rule) {
+                const byLabel = new Map(have.map((x) => [x.label.trim().toLowerCase(), x.id]));
+                VA.save(db, user, art.id, { rule, variants: want.map((x) => ({ id: byLabel.get(String(x.label).trim().toLowerCase()) || 0, label: x.label, price_net: x.price_net })) });
+              }
+            }
           });
         } catch (e) { errors.push(`Zeile ${n + 2}: ${e.message}`); }
       });
@@ -197,6 +226,8 @@ module.exports = function register(router) {
 
   const VA = require('../services/variants');
   router.get('/api/articles/:id/sizes', {}, ({ db, params }) => VA.sizes(db, Number(params.id)));
+  router.get('/api/articles/:id/prices', {}, ({ db, params }) => require('../services/offers').list(db, Number(params.id)));
+  router.put('/api/articles/:id/prices', { perm: ['articles.manage', 'prices.manage'] }, ({ db, user, params, body }) => require('../services/offers').save(db, user, Number(params.id), body.rows));
   router.put('/api/articles/:id/sizes', { perm: ['articles.manage', 'prices.manage'] }, ({ db, user, params, body }) => VA.save(db, user, Number(params.id), body));
   router.get('/api/articles/:id', {}, ({ db, params }) => {
     const a = loadArticle(db, Number(params.id));
@@ -341,6 +372,13 @@ module.exports = function register(router) {
     const t = new Date().toISOString();
     const id = Number(db.run(`INSERT INTO articles(department, ${ALL_FIELDS.join(',')}, image, created_at, updated_at) VALUES(?, ${ALL_FIELDS.map(() => '?').join(',')}, ?, ?, ?)`,
       src.department, ...ALL_FIELDS.map((f) => (f === 'article_no' ? no : f === 'name' ? `${src.name} (Kopie)` : src[f])), src.image, t, t).lastInsertRowid);
+    // Flaschengrößen, Regel und Lieferantenpreise mitkopieren
+    db.run('UPDATE articles SET size_rule = ? WHERE id = ?', src.size_rule || 'main', id);
+    const vmap = new Map();
+    for (const x of db.all('SELECT * FROM article_variants WHERE article_id = ? ORDER BY sort_order, id', src.id)) {
+      vmap.set(x.id, Number(db.run('INSERT INTO article_variants(article_id, label, content, price_net, sort_order, created_at) VALUES(?,?,?,?,?,?)', id, x.label, x.content, x.price_net, x.sort_order, t).lastInsertRowid));
+    }
+    require('../services/offers').copy(db, src.id, id, vmap);
     audit(db, user, 'Artikel dupliziert', 'article', id, { quelle: src.article_no, neu: no });
     return loadArticle(db, id);
   });

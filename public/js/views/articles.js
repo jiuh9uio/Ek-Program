@@ -263,6 +263,7 @@ export async function render(el, { can, setActions }) {
           ${id ? '<div class="btn-row mt"><button type="button" class="btn btn-sm" id="lbl-a4">Etikett A4</button><button type="button" class="btn btn-sm" id="lbl-bon">Etikett Bondrucker</button></div>' : ''}
         </div>
         ${id ? '<div class="field span2 sizes-box" id="sizes-box"><span>Flaschengrößen &amp; Regel</span><div class="muted small">Lädt …</div></div>' : ''}
+        ${id ? '<div class="field span2 sizes-box" id="prices-box"><span>Preise je Lieferant &amp; Angebote</span><div class="muted small">Lädt …</div></div>' : ''}
         </div></details>
       </form>
       ${id && a.movements?.length ? `<details class="mt"><summary>Bestandsbewegungen (${a.movements.length})</summary><div class="table-wrap"><table class="table table-sm"><thead><tr><th>Zeit</th><th>Art</th><th class="num">Vorher</th><th class="num">Nachher</th><th class="num">Änderung</th><th>Benutzer</th><th>Bemerkung</th></tr></thead>
@@ -423,6 +424,7 @@ export async function render(el, { can, setActions }) {
     };
     m.body.querySelector('#code-add')?.addEventListener('click', addCode);
     if (id) mountSizes(m.body.querySelector('#sizes-box'), a, !can('articles.manage') && !can('prices.manage'));
+    if (id) mountPrices(m.body.querySelector('#prices-box'), a, sups, !can('articles.manage') && !can('prices.manage'));
     m.body.querySelector('#code-in')?.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === 'Tab') { if (id) { e.preventDefault(); addCode(); } else if (e.key === 'Enter') e.preventDefault(); } });
     m.body.querySelector('#code-gen')?.addEventListener('click', async () => { try { await post(`/api/articles/${id}/codes/generate`); codes = await get(`/api/articles/${id}/codes`); drawCodes(); } catch (e) { toast(e.message, 'error'); } });
     m.body.querySelector('#lbl-a4')?.addEventListener('click', () => openA4Labels([id], {}));
@@ -674,6 +676,77 @@ async function mountSizes(box, a, ro) {
         st = await put(`/api/articles/${a.id}/sizes`, { rule, variants: rows.filter((r) => String(r.label).trim()).map((r) => ({ id: r.id, label: r.label, price_net: r.price_net })) });
         rows = st.sizes.filter((x) => !x.main).map((x) => ({ id: x.id, label: x.label, price_net: x.price || '' })); rule = st.rule;
         toast('Größen gespeichert.', 'success');
+      } catch (err) { toast(err.message, 'error'); }
+      draw();
+    });
+  };
+  draw();
+}
+
+/** Preise je Lieferant und befristete Angebote (für den „Smarten Einkauf“). Werden von Hand gepflegt. */
+async function mountPrices(box, a, sups, ro) {
+  if (!box) return;
+  let st; let sz;
+  try { [st, sz] = await Promise.all([get(`/api/articles/${a.id}/prices`), get(`/api/articles/${a.id}/sizes`)]); } catch (e) { box.innerHTML = `<span>Preise je Lieferant &amp; Angebote</span><div class="muted small">${esc(e.message)}</div>`; return; }
+  const fmtP = (n) => (n === null || n === undefined || n === '' ? '' : String(n).replace('.', ','));
+  const deDate = (d) => (d ? d.split('-').reverse().join('.') : '');
+  const toRows = (x) => x.rows.map((r) => ({ supplier_id: r.supplier_id, variant_id: r.variant_id || 0, price_net: fmtP(r.price_net), valid_from: r.valid_from || '', valid_until: r.valid_until || '', note: r.note || '', status: r.status }));
+  let rows = toRows(st);
+  const multi = sz.sizes.length > 1;
+  const unit = a.unit_name || 'Einheit';
+  // Prospekte nennen oft den Kastenpreis – dann „je Kasten“ wählen, gespeichert wird je Flasche
+  const pack = a.order_unit_name && Number(a.units_per_order) > 1 ? { name: a.order_unit_name, n: Number(a.units_per_order) } : null;
+  const num = (x) => Number(String(x ?? '').replace(',', '.'));
+  const perUnit = (r) => (r.per === 'pack' && pack && String(r.price_net).trim() !== '' ? Math.round(num(r.price_net) / pack.n * 1000) / 1000 : r.price_net);
+  const hint = (r) => (r.per === 'pack' && pack && num(r.price_net) > 0 ? `= ${fmtEur(num(r.price_net) / pack.n)} je ${esc(unit)}` : '');
+  const STAT = { active: '', expired: '<span class="pill">abgelaufen</span>', future: '<span class="pill">startet später</span>' };
+  const supOpts = (sid) => `<option value="">– Lieferant –</option>${sups.filter((s) => s.active || s.id === sid).map((s) => `<option value="${s.id}" ${s.id === sid ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}`;
+  const sizeOpts = (vid) => sz.sizes.map((x) => `<option value="${x.id}" ${x.id === vid ? 'selected' : ''}>${esc(x.label)}</option>`).join('');
+  // günstigster Preis heute für die Hauptgröße (Grundpreis beim Stammlieferanten + gültige Einträge)
+  const bestNow = () => {
+    const day = st.today; const per = new Map();
+    if (a.supplier_id && a.price_net > 0) per.set(a.supplier_id, { sid: a.supplier_id, p: a.price_net, offer: false, base: true });
+    const live = st.rows.filter((x) => !x.variant_id && (!x.valid_from || x.valid_from <= day) && (!x.valid_until || x.valid_until >= day));
+    for (const r of live.filter((x) => !x.valid_until)) { const c = per.get(r.supplier_id); if (!c || c.base || r.price_net < c.p) per.set(r.supplier_id, { sid: r.supplier_id, p: r.price_net, offer: false }); }
+    for (const r of live.filter((x) => x.valid_until)) { const c = per.get(r.supplier_id); if (!c || !c.offer || r.price_net < c.p) per.set(r.supplier_id, { sid: r.supplier_id, p: r.price_net, offer: true, until: r.valid_until }); }
+    const all = [...per.values()].sort((x, y) => x.p - y.p);
+    if (all.length < 2) return '';
+    const b = all[0]; const name = (sups.find((s) => s.id === b.sid) || {}).name || '';
+    return `<div class="smart-best">${icon('check-circle', { size: 16 })} Heute am günstigsten: <strong>${esc(name)}</strong> ${fmtEur(b.p)}${b.offer ? ` <span class="pill pill-offer">Angebot bis ${deDate(b.until)}</span>` : ''}</div>`;
+  };
+  const draw = () => {
+    box.innerHTML = `<span>Preise je Lieferant &amp; Angebote</span>
+      <p class="muted small">Was kostet der Artikel bei anderen Lieferanten? Preis je ${esc(unit)}, netto – wie oben beim Einkaufspreis${pack ? ` (Kastenpreis aus dem Prospekt? „je ${esc(pack.name)}“ wählen, es wird umgerechnet)` : ''}. Mit „Angebot bis“ gilt der Preis nur bis zu diesem Tag. Beim Stammlieferanten gilt ohne Eintrag der Einkaufspreis von oben. Die Einkaufsliste zeigt dann unter „Smarter Einkauf“, wo es am günstigsten ist.</p>
+      ${bestNow()}
+      ${rows.length ? `<div class="table-wrap"><table class="table table-sm price-tbl"><thead><tr><th>Lieferant</th>${multi ? '<th>Größe</th>' : ''}<th class="num">Preis €</th><th>Angebot ab</th><th>Angebot bis</th><th>Notiz</th><th></th></tr></thead><tbody>
+        ${rows.map((r, i) => `<tr><td><select data-f="supplier_id" data-i="${i}" ${ro ? 'disabled' : ''}>${supOpts(r.supplier_id)}</select> ${STAT[r.status] || ''}</td>
+          ${multi ? `<td><select data-f="variant_id" data-i="${i}" ${ro ? 'disabled' : ''}>${sizeOpts(r.variant_id)}</select></td>` : ''}
+          <td class="num"><input data-f="price_net" data-i="${i}" inputmode="decimal" value="${esc(r.price_net)}" placeholder="0,00" ${ro ? 'disabled' : ''}>
+            ${pack && !ro ? `<select data-f="per" data-i="${i}" class="per-sel"><option value="unit" ${r.per !== 'pack' ? 'selected' : ''}>je ${esc(unit)}</option><option value="pack" ${r.per === 'pack' ? 'selected' : ''}>je ${esc(pack.name)} (${fmtQty(pack.n)})</option></select>` : ''}
+            <small class="muted per-hint" data-hint="${i}">${hint(r)}</small></td>
+          <td><input type="date" data-f="valid_from" data-i="${i}" value="${esc(r.valid_from)}" ${ro ? 'disabled' : ''}></td>
+          <td><input type="date" data-f="valid_until" data-i="${i}" value="${esc(r.valid_until)}" title="leer = Dauerpreis" ${ro ? 'disabled' : ''}></td>
+          <td><input data-f="note" data-i="${i}" value="${esc(r.note)}" placeholder="z. B. Prospekt KW 52" ${ro ? 'disabled' : ''}></td>
+          <td>${ro ? '' : `<button type="button" class="btn btn-sm" data-del="${i}" aria-label="Preis entfernen">${icon('trash', { size: 15 })}</button>`}</td></tr>`).join('')}
+      </tbody></table></div>` : '<div class="muted small">Noch keine Preise anderer Lieferanten.</div>'}
+      ${ro ? '' : `<div class="btn-row mt"><button type="button" class="btn btn-sm" id="pr-add">${icon('plus', { size: 15 })} Preis / Angebot hinzufügen</button>
+        <button type="button" class="btn btn-primary btn-sm" id="pr-save">Preise speichern</button></div>`}`;
+    box.querySelectorAll('[data-f]').forEach((inp) => inp.addEventListener(inp.tagName === 'SELECT' ? 'change' : 'input', () => {
+      const r = rows[Number(inp.dataset.i)];
+      r[inp.dataset.f] = ['supplier_id', 'variant_id'].includes(inp.dataset.f) ? Number(inp.value) || 0 : inp.value;
+      const h = box.querySelector(`[data-hint="${inp.dataset.i}"]`); if (h) h.innerHTML = hint(r);
+    }));
+    box.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => { rows.splice(Number(b.dataset.del), 1); draw(); }));
+    box.querySelector('#pr-add')?.addEventListener('click', () => {
+      rows.push({ supplier_id: 0, variant_id: 0, price_net: '', valid_from: '', valid_until: '', note: '' }); draw();
+      box.querySelector(`select[data-f="supplier_id"][data-i="${rows.length - 1}"]`)?.focus();
+    });
+    box.querySelector('#pr-save')?.addEventListener('click', async (e) => {
+      e.currentTarget.disabled = true;
+      try {
+        st = await put(`/api/articles/${a.id}/prices`, { rows: rows.map((r) => ({ supplier_id: r.supplier_id, variant_id: r.variant_id || null, price_net: perUnit(r), valid_from: r.valid_from || null, valid_until: r.valid_until || null, note: r.note })) });
+        rows = toRows(st);
+        toast('Preise gespeichert.', 'success');
       } catch (err) { toast(err.message, 'error'); }
       draw();
     });

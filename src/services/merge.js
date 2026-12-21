@@ -38,7 +38,14 @@ function exportArticles(db) {
     if (!vars.has(x.article_id)) vars.set(x.article_id, []);
     vars.get(x.article_id).push({ label: x.label, content: x.content, price_net: x.price_net });
   }
-  return { articles: rows.map(({ id, ...r }) => ({ ...r, codes: codes.get(id) || [], variants: vars.get(id) || [] })), taken };
+  const prices = new Map();
+  for (const x of db.all(`SELECT sp.article_id, s.name AS supplier, av.label AS size, sp.price_net, sp.valid_from, sp.valid_until, sp.note
+      FROM supplier_prices sp JOIN suppliers s ON s.id = sp.supplier_id LEFT JOIN article_variants av ON av.id = sp.variant_id
+      JOIN articles a ON a.id = sp.article_id WHERE a.department = 'service' ORDER BY sp.id`)) {
+    if (!prices.has(x.article_id)) prices.set(x.article_id, []);
+    prices.get(x.article_id).push({ supplier: x.supplier, size: x.size || null, price_net: x.price_net, valid_from: x.valid_from, valid_until: x.valid_until, note: x.note });
+  }
+  return { articles: rows.map(({ id, ...r }) => ({ ...r, codes: codes.get(id) || [], variants: vars.get(id) || [], prices: prices.get(id) || [] })), taken };
 }
 
 /** Wem gehört ein Code bzw. eine Artikelnummer auf dieser Seite? → normierter Artikelname */
@@ -187,6 +194,17 @@ function apply(db, user, { articles = [], alias = [], recodes = [] }) {
         const pos = (n) => (Number.isFinite(Number(n)) && Number(n) > 0 ? Number(n) : null);
         db.run('INSERT INTO article_variants(article_id, label, content, price_net, sort_order, created_at) VALUES(?,?,?,?,?,?)', id, label, pos(x.content),
           x.price_net === null || x.price_net === undefined ? null : Math.max(0, Number(x.price_net) || 0), i, t);
+      });
+      // Lieferantenpreise und Angebote mitnehmen (Lieferant über den Namen, Größe über die Bezeichnung)
+      const vByLabel = new Map(db.all('SELECT id, label FROM article_variants WHERE article_id = ?', id).map((v) => [norm(v.label), v.id]));
+      const isDate = (d) => (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null);
+      (Array.isArray(a.prices) ? a.prices : []).slice(0, 60).forEach((x) => {
+        const p = Number(x && x.price_net);
+        if (!x || !x.supplier || !(p >= 0)) return;
+        const vid = x.size ? vByLabel.get(norm(x.size)) : null;
+        if (x.size && !vid) return;
+        db.run('INSERT INTO supplier_prices(article_id, supplier_id, variant_id, price_net, valid_from, valid_until, note, updated_at) VALUES(?,?,?,?,?,?,?,?)',
+          id, refId(db, 'suppliers', String(x.supplier).trim().slice(0, 120)), vid || null, p, isDate(x.valid_from), isDate(x.valid_until), x.note ? String(x.note).slice(0, 120) : null, t);
       });
       res.added++;
       names = byName();

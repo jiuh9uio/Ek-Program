@@ -646,7 +646,7 @@ input:focus, select:focus, textarea:focus { background: #fff; }
 .cat-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; padding: 16px 16px 14px; min-height: 82px; background: var(--surface); border: 1px solid var(--border); border-left: 5px solid var(--primary); border-radius: 12px; cursor: pointer; font: inherit; color: inherit; }
 .cat-tile:hover { background: var(--primary-bg); border-color: var(--primary-line); border-left-color: var(--primary); }
 .cat-tile strong { font-size: 1.05rem; }
-.cat-tile small { color: var(--muted, #6b7280); }
+.cat-tile small { color: var(--muted); }
 .cat-tile.cat-all { background: var(--primary-bg); }
 .cat-tile.empty { border-left-color: #cbd5e1; opacity: .7; }
 .cat-low { color: var(--red); font-weight: 600; }
@@ -700,3 +700,26 @@ input:focus, select:focus, textarea:focus { background: #fff; }
 .merge-table td { vertical-align: top; }
 .merge-table { table-layout: fixed; }
 .merge-table th:first-child, .merge-table td:first-child { width: 24%; }
+
+/* ---------- Smarter Einkauf (Angebote vergleichen) ---------- */
+.pill-offer { background: var(--primary-bg); color: var(--primary); border-color: var(--primary-line); }
+.smart-best { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 6px 0 8px; font-size: .92rem; }
+.price-tbl input, .price-tbl select { min-width: 0; width: 100%; }
+.price-tbl td:nth-child(1) { min-width: 140px; }
+.size-sel { margin-top: 4px; max-width: 140px; width: auto; }
+.smart-sum { display: flex; gap: 10px; flex-wrap: wrap; margin: 8px 0 12px; }
+.smart-sum > div { flex: 1 1 140px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 8px 12px; }
+.smart-sum span { display: block; font-size: .78rem; color: var(--muted); }
+.smart-sum strong { font-size: 1.15rem; }
+.smart-list { display: flex; flex-direction: column; gap: 8px; }
+.smart-row { display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: start; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; }
+.smart-row.is-rec { border-color: var(--primary-line); background: var(--primary-bg); }
+.smart-check input { width: 20px; height: 20px; margin-top: 2px; }
+.smart-go { margin-top: 2px; }
+.smart-ok { margin-top: 2px; color: var(--green); font-size: .9rem; display: flex; align-items: center; gap: 4px; }
+.smart-offers { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; font-size: .8rem; color: var(--muted); }
+.smart-offers .cur { font-weight: 700; }
+.smart-save { font-weight: 700; white-space: nowrap; }
+.size-sel { height: 34px; min-height: 34px; padding: 2px 8px; font-size: .9rem; }
+.per-sel { margin-top: 4px; height: 32px; min-height: 32px; padding: 2px 6px; font-size: .82rem; }
+.per-hint { display: block; text-align: right; }

@@ -108,10 +108,18 @@ module.exports = function register(router) {
   router.put('/api/lists/:id/items/:itemId', { perm: ['list.create', 'print'] }, ({ db, user, body, params, can }) => {
     const id = Number(params.id);
     const allowed = {};
-    for (const k of ['qty', 'note', 'purchased', 'supplier_id', 'unit_price_est']) if (body[k] !== undefined) allowed[k] = body[k];
+    for (const k of ['qty', 'note', 'purchased', 'supplier_id', 'unit_price_est', 'variant_id']) if (body[k] !== undefined) allowed[k] = body[k];
     if (!can('list.create')) for (const k of Object.keys(allowed)) if (k !== 'purchased') delete allowed[k];
     L.updateItem(db, user, can, id, Number(params.itemId), allowed);
     return L.loadList(db, id);
+  });
+
+  // Smarter Einkauf: Angebote der Lieferanten vergleichen und „kauf da“ vorschlagen
+  router.get('/api/lists/:id/smart', {}, ({ db, params }) => require('../services/offers').suggest(db, Number(params.id)));
+  router.post('/api/lists/:id/smart', { perm: 'list.create' }, ({ db, user, body, params, can }) => {
+    const id = Number(params.id);
+    const r = require('../services/offers').apply(db, user, can, id, body.item_ids);
+    return { ...r, list: L.loadList(db, id) };
   });
 
   router.delete('/api/lists/:id/items/:itemId', { perm: 'list.create' }, ({ db, user, params, can }) => {

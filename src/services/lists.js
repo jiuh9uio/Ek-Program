@@ -97,12 +97,12 @@ function upsertItem(db, user, can, listId, articleId, { qty, mode = 'set', note,
     if (existing) {
       db.run(`UPDATE purchase_items SET qty = ?, note = COALESCE(?, note), supplier_id = COALESCE(?, supplier_id), updated_at = ? WHERE id = ?`,
         newQty, note === undefined ? null : note, supplier_id || null, t, existing.id);
-      if (pick) db.run('UPDATE purchase_items SET variant_id = ?, variant_label = ?, unit_price_est = ? WHERE id = ?', pick.id, pick.label, pick.price ?? article.price_net, existing.id);
+      if (pick) db.run('UPDATE purchase_items SET variant_id = ?, variant_label = ?, unit_price_est = ? WHERE id = ?', pick.id, pick.label, require('./offers').priceFor(db, article, supplier_id || existing.supplier_id, pick.id || 0) ?? pick.price ?? article.price_net, existing.id);
       itemId = existing.id;
       if (existing.qty !== newQty) logEvent(db, listId, user, mode === 'add' ? 'Position zusammengeführt' : 'Menge geändert', { artikel: article.name, von: existing.qty, nach: newQty });
     } else {
       itemId = Number(db.run(`INSERT INTO purchase_items(list_id, article_id, qty, unit_price_est, supplier_id, note, source, added_by, variant_id, variant_label, created_at, updated_at)
-        VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`, listId, articleId, newQty, (pick && pick.price) ?? article.price_net, supplier_id || article.supplier_id, note || null, source, user.id,
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`, listId, articleId, newQty, require('./offers').priceFor(db, article, supplier_id || article.supplier_id, pick ? pick.id || 0 : 0) ?? (pick && pick.price) ?? article.price_net, supplier_id || article.supplier_id, note || null, source, user.id,
       pick ? pick.id : null, pick ? pick.label : null, t, t).lastInsertRowid);
       logEvent(db, listId, user, 'Position hinzugefügt', { artikel: article.name, menge: newQty });
     }
@@ -144,6 +144,31 @@ function updateItem(db, user, can, listId, itemId, body) {
       if (sid && !db.get('SELECT id FROM suppliers WHERE id = ?', sid)) throw unprocessable('Lieferant nicht gefunden.');
       if (sid !== item.supplier_id) { changes.lieferant = { von: item.supplier_id, nach: sid }; db.run('UPDATE purchase_items SET supplier_id = ? WHERE id = ?', sid, itemId); }
     }
+    // Flaschengröße wechseln (0/null = Hauptgröße)
+    let refresh = !!body.refresh_price;
+    if (body.variant_id !== undefined && item.article_id) {
+      const pick = require('./variants').resolve(db, item.article_id, body.variant_id || 0);
+      if ((pick.id || null) !== (item.variant_id || null)) {
+        changes.groesse = { von: item.variant_label || 'Hauptgröße', nach: pick.label || 'Hauptgröße' };
+        db.run('UPDATE purchase_items SET variant_id = ?, variant_label = ? WHERE id = ?', pick.id, pick.label, itemId);
+        refresh = true;
+      }
+    }
+    if (changes.lieferant) refresh = true;
+    // Preis aus den hinterlegten Lieferantenpreisen/Angeboten nachziehen (Stammdaten – kein Preisrecht nötig)
+    if (refresh && body.unit_price_est === undefined && item.article_id) {
+      const cur = db.get('SELECT supplier_id, variant_id, unit_price_est FROM purchase_items WHERE id = ?', itemId);
+      let p = require('./offers').priceFor(db, item.article_id, cur.supplier_id, cur.variant_id || 0);
+      if (p === null && changes.groesse) {
+        const a = db.get('SELECT price_net FROM articles WHERE id = ?', item.article_id);
+        const v = cur.variant_id ? db.get('SELECT price_net FROM article_variants WHERE id = ?', cur.variant_id) : null;
+        p = v && v.price_net !== null ? v.price_net : a.price_net;
+      }
+      if (p !== null && round3(p) !== cur.unit_price_est) {
+        changes.preis = { von: cur.unit_price_est, nach: round3(p) };
+        db.run('UPDATE purchase_items SET unit_price_est = ? WHERE id = ?', round3(p), itemId);
+      }
+    }
     if (body.unit_price_est !== undefined) {
       if (!can('prices.manage')) throw forbidden('Nur berechtigte Benutzer dürfen Einkaufspreise ändern.');
       const p = Number(body.unit_price_est);
@@ -180,7 +205,7 @@ function loadList(db, id) {
     LEFT JOIN users cb ON cb.id = pl.closed_by WHERE pl.id = ?`, id);
   if (!list) throw notFound('Einkaufsliste nicht gefunden.');
   const items = db.all(`
-    SELECT pi.*, COALESCE(a.name, pi.free_name) AS article_name, (pi.article_id IS NULL) AS is_free, a.article_no, COALESCE(pi.variant_label, a.pack_size) AS pack_size, a.current_stock, a.min_stock, a.max_stock,
+    SELECT pi.*, COALESCE(a.name, pi.free_name) AS article_name, (pi.article_id IS NULL) AS is_free, a.article_no, COALESCE(pi.variant_label, a.pack_size) AS pack_size, a.pack_size AS main_size, a.current_stock, a.min_stock, a.max_stock,
            a.order_step, a.min_order_qty, a.stock_checked_at, a.check_result, a.price_net, a.active AS article_active,
            COALESCE(u.name, pi.free_unit) AS unit_name, COALESCE(u.plural, pi.free_unit) AS unit_plural, a.units_per_order, ou.name AS order_unit_name, ou.plural AS order_unit_plural, CASE WHEN pi.article_id IS NULL THEN 'Sonderwünsche' ELSE c.name END AS category_name,
            CASE WHEN pi.article_id IS NULL THEN 100000 ELSE c.sort_order END AS category_sort,
@@ -196,6 +221,17 @@ function loadList(db, id) {
     LEFT JOIN users ab ON ab.id = pi.added_by
     WHERE pi.list_id = ?
     ORDER BY (pi.article_id IS NULL), COALESCE(c.sort_order, 9999), COALESCE(a.name, pi.free_name) COLLATE NOCASE`, id);
+
+  // weitere Flaschengrößen der Artikel auf der Liste (eine Abfrage) – für die Größenwahl am PC
+  const artIds = [...new Set(items.filter((i) => i.article_id).map((i) => i.article_id))];
+  if (artIds.length) {
+    const vars = new Map();
+    for (const v of db.all(`SELECT id, article_id, label FROM article_variants WHERE article_id IN (${artIds.map(() => '?').join(',')}) ORDER BY sort_order, id`, ...artIds)) {
+      if (!vars.has(v.article_id)) vars.set(v.article_id, []);
+      vars.get(v.article_id).push({ id: v.id, label: v.label });
+    }
+    for (const it of items) if (vars.has(it.article_id)) it.sizes = [{ id: 0, label: it.main_size || 'Hauptgröße' }, ...vars.get(it.article_id)];
+  }
 
   const groups = new Map();
   let estTotal = 0;

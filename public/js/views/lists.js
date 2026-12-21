@@ -142,7 +142,8 @@ async function renderDetail(el, { can, setTitle, setActions }, id) {
         <tbody><tr class="group-row"><td colspan="${showRecv ? 9 : 8}">${esc(k)} <small>(${items.length})</small></td></tr>
         ${items.map((i) => `<tr data-item="${i.id}" class="${i.purchased ? 'is-purchased' : ''}">
           <td><button class="tick ${i.purchased ? 'on' : ''}" data-i="purchased" ${closedish() || !(can('list.create') || can('print')) ? 'disabled' : ''} aria-label="eingekauft">${i.purchased ? '✓' : ''}</button></td>
-          <td><strong>${esc(i.article_name)}</strong>${i.is_free ? ' <span class="pill pill-extra">Sonderwunsch</span>' : ''}<br><small class="muted">${esc([i.article_no, i.pack_size].filter(Boolean).join(' · '))}</small>
+          <td><strong>${esc(i.article_name)}</strong>${i.is_free ? ' <span class="pill pill-extra">Sonderwunsch</span>' : ''}<br><small class="muted">${esc([i.article_no, ed && i.sizes && !i.qty_received ? '' : i.pack_size].filter(Boolean).join(' · '))}</small>
+            ${ed && i.sizes && !i.qty_received ? `<select class="input-sm size-sel" data-i="size" title="Flaschengröße">${i.sizes.map((z) => `<option value="${z.id}" ${z.id === (i.variant_id || 0) ? 'selected' : ''}>${esc(z.label)}</option>`).join('')}</select>` : ''}
             ${i.note ? `<div class="note-text">„${esc(i.note)}“</div>` : ''}${!i.is_free && !i.article_active ? '<div class="text-red small">Artikel inaktiv</div>' : ''}</td>
           <td class="num">${ed ? `<div class="stepper stepper-sm"><button data-i="qty-">−</button><input data-i="qty" inputmode="decimal" value="${fmtQty(i.qty)}"><button data-i="qty+">+</button></div>` : `<strong>${fmtQty(i.qty)}</strong>`}
             <small>${esc(unitFor(i.qty, i.unit_name, i.unit_plural))}</small>${orderText(i.qty, i).base ? `<div class="small text-blue"><b>${esc(orderText(i.qty, i).main)}</b></div>` : ''}
@@ -205,6 +206,7 @@ async function renderDetail(el, { can, setTitle, setActions }, id) {
         ${tab === 'items' && editable() && can('list.create') ? `<div class="btn-row">
           <button class="btn" id="add-art">+ Artikel hinzufügen</button>
           <button class="btn" id="add-extra">${icon('plus')} Sonderwunsch</button>
+          ${list.status === 'draft' || list.status === 'ready' ? `<button class="btn" id="smart">${icon('sparkles')} Smarter Einkauf</button>` : ''}
           ${list.status === 'draft' ? '<button class="btn" id="add-rec">Empfehlungen übernehmen</button><button class="btn" id="merge">Listen zusammenführen</button><button class="btn" id="to-mode">Im Einkaufsmodus bearbeiten</button>' : ''}
         </div>` : ''}
       </div>
@@ -225,6 +227,7 @@ async function renderDetail(el, { can, setTitle, setActions }, id) {
       try { const r = await post(`/api/lists/${id}/recommendations`); toast(`${r.added} Empfehlung(en) übernommen.`, r.added ? 'success' : 'info'); reload(r.list); } catch (e) { toast(e.message, 'error'); }
     });
     el.querySelector('#merge')?.addEventListener('click', mergeDialog);
+    el.querySelector('#smart')?.addEventListener('click', () => smartDialog(id, { canPrice: can('list.create'), onDone: (l) => reload(l) }));
     el.querySelector('#to-mode')?.addEventListener('click', async () => { await post(`/api/lists/${id}/activate`); navigate('/mode'); });
     el.querySelectorAll('[data-reprint]').forEach((b) => b.addEventListener('click', () => reprint(Number(b.dataset.reprint))));
     bindItems();
@@ -282,6 +285,7 @@ async function renderDetail(el, { can, setTitle, setActions }, id) {
       const itemId = Number(tr.dataset.item);
       try {
         if (e.target.dataset.i === 'supplier') reload(await put(`/api/lists/${id}/items/${itemId}`, { supplier_id: e.target.value || null }));
+        if (e.target.dataset.i === 'size') reload(await put(`/api/lists/${id}/items/${itemId}`, { variant_id: Number(e.target.value) || 0 }));
         if (e.target.dataset.i === 'price') {
           const p = parseNum(e.target.value);
           if (!(p >= 0)) { toast('Ungültiger Preis.', 'error'); return; }
@@ -493,3 +497,53 @@ function detailText(d) {
   }).join(' · ');
 }
 export { detailText };
+
+/** Smarter Einkauf: je Position den günstigsten Lieferanten (laufende Angebote zuerst) vorschlagen – „kauf da“. */
+async function smartDialog(listId, { canPrice, onDone }) {
+  let s;
+  try { s = await get(`/api/lists/${listId}/smart`); } catch (e) { toast(e.message, 'error'); return; }
+  const deDate = (d) => (d ? d.split('-').reverse().join('.') : '');
+  const pick = new Set(s.items.filter((x) => x.recommend).map((x) => x.item_id));
+  const offerTxt = (o) => (o.offer ? ` <span class="pill pill-offer">Angebot${o.valid_until ? ' bis ' + deDate(o.valid_until) : ''}</span>` : '');
+  const row = (x) => {
+    const can = s.editable && canPrice && x.best.price < x.current.price - 0.004;
+    return `<div class="smart-row ${x.recommend ? 'is-rec' : ''}">
+      <label class="smart-check">${can ? `<input type="checkbox" data-pick="${x.item_id}" ${pick.has(x.item_id) ? 'checked' : ''}>` : ''}</label>
+      <div class="smart-main">
+        <div class="smart-title"><strong>${esc(x.article_name)}</strong>${x.size ? ` <small class="muted">${esc(x.size)}</small>` : ''} <small class="muted">· ${fmtQty(x.qty)} ${esc(unitFor(x.qty, x.unit_name, x.unit_plural))}</small></div>
+        ${x.best.price < x.current.price - 0.004
+    ? `<div class="smart-go">${x.move ? `Kauf bei <strong>${esc(x.best.supplier_name)}</strong>` : `Bleib bei <strong>${esc(x.best.supplier_name)}</strong> – dort gilt ein günstigerer Preis`}: ${fmtEur(x.best.price)} statt ${fmtEur(x.current.price)}${offerTxt(x.best)}${x.best.note ? ` <small class="muted">${esc(x.best.note)}</small>` : ''}</div>`
+    : `<div class="smart-ok">${icon('check', { size: 14 })} ${esc(x.current.supplier_name)} ist schon am günstigsten.</div>`}
+        <div class="smart-offers">${x.offers.map((o) => `<span class="${o.current ? 'cur' : ''}">${esc(o.supplier_name)} ${fmtEur(o.price)}${o.offer ? '*' : ''}</span>`).join('')}</div>
+        ${x.warnings.map((w) => `<div class="small text-amber">${esc(w)}</div>`).join('')}
+        ${x.tip ? `<div class="small text-blue">Tipp: ${esc(x.tip.size)} bei ${esc(x.tip.supplier_name)} kostet ${fmtEur(x.tip.per_liter)} je Liter statt ${fmtEur(x.tip.current_per_liter)} – Größe in der Liste umstellen.</div>` : ''}
+      </div>
+      <div class="smart-save ${x.saving > 0 ? 'text-green' : 'muted'}">${x.saving > 0 ? '− ' + fmtEur(x.saving) : '–'}</div>
+    </div>`;
+  };
+  const t = s.totals;
+  const body = `
+    <p class="muted small">Verglichen werden die Preise, die du am Artikel unter „Preise je Lieferant &amp; Angebote“ eingetragen hast (gleiche Größe, Angebote nur solange sie gelten). Versandkosten und Mindestbestellwerte der Lieferanten sind berücksichtigt. Es gibt keine automatische Preisabfrage aus dem Internet.</p>
+    ${s.items.length ? `<div class="smart-sum">
+        <div><span>Ersparnis Ware</span><strong class="text-green">${fmtEur(t.goods_saving)}</strong></div>
+        ${t.new_shipping ? `<div><span>zusätzlicher Versand</span><strong>+ ${fmtEur(t.new_shipping)}</strong></div>` : ''}
+        ${t.saved_shipping ? `<div><span>entfallender Versand</span><strong class="text-green">− ${fmtEur(t.saved_shipping)}</strong></div>` : ''}
+        <div><span>Unterm Strich</span><strong class="${t.net_saving > 0 ? 'text-green' : ''}">${fmtEur(t.net_saving)}</strong></div>
+      </div>
+      <div class="smart-list">${s.items.map(row).join('')}</div>
+      <p class="muted small">* = Angebot</p>` : emptyState('Für die Positionen dieser Liste sind noch keine Preise anderer Lieferanten hinterlegt. Trag sie beim Artikel unter „Weitere Angaben → Preise je Lieferant & Angebote“ ein, z. B. Cola bei Metro und beim Getränkehändler.')}
+    ${s.items.length && s.no_data ? `<p class="muted small">${s.no_data} weitere Position${s.no_data === 1 ? '' : 'en'} ohne Vergleichspreise.</p>` : ''}
+    ${!s.editable ? '<p class="small text-amber">Die Liste ist schon bestellt – Vorschläge nur zur Info.</p>' : ''}`;
+  const anyApply = s.editable && canPrice && s.items.some((x) => x.best.price < x.current.price - 0.004);
+  const m = modal({
+    title: 'Smarter Einkauf', wide: true, body,
+    actions: [{ label: 'Schließen' }, ...(anyApply ? [{ label: 'Ausgewählte übernehmen', cls: 'btn-primary', icon: 'check', onClick: async () => {
+      if (!pick.size) { toast('Nichts ausgewählt.', 'info'); return false; }
+      const r = await post(`/api/lists/${listId}/smart`, { item_ids: [...pick] });
+      toast(`${r.applied} Position${r.applied === 1 ? '' : 'en'} umgestellt – kauf da!`, 'success');
+      onDone(r.list);
+      return true;
+    } }] : [])],
+  });
+  m.body.querySelectorAll('[data-pick]').forEach((c) => c.addEventListener('change', () => { if (c.checked) pick.add(Number(c.dataset.pick)); else pick.delete(Number(c.dataset.pick)); }));
+}

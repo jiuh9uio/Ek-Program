@@ -199,6 +199,7 @@ module.exports = function register(router, { config, log }) {
       // Alles, was an Artikeln hängt: Listen (inkl. Positionen, Verlauf), Zählungen, Bestandsbewegungen, Codes, Chargen
       db.run('DELETE FROM refill_requests');
       db.run('DELETE FROM refill_items');
+      db.run('DELETE FROM supplier_prices');
       db.run('DELETE FROM article_variants');
       db.run('DELETE FROM purchase_lists');
       db.run('DELETE FROM stock_counts');

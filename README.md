@@ -184,7 +184,24 @@ Manche Ware gibt es im Laden in mehreren Größen, z. B. Aperol 0,7 / 1 / 1,5 l.
 - **Am Handy:** Nach dem Scannen stehen die Größen mit Preis und Preis je Liter zur Wahl. Die Regel wählt eine vor, der günstigste hat eine Markierung. Frei umwählen geht immer.
 - **Auf der Liste:** Die gewählte Größe steht beim Artikel (statt der Hauptgröße) und der Preis ist der dieser Größe, auch in PDF, A4 und Bon. Pro Artikel gilt **eine Größe je Liste**: Wählst du eine andere, ersetzt sie die alte.
 - **Mengen:** Die Menge zählt Flaschen, egal welche Größe. Bestand, MIN/MAX und „schon bestellt“ rechnen nicht auf Liter um. Bei Größen außer der Hauptgröße gibt es keine Karton-Umschaltung.
-- *Artikel zusammenführen* nimmt Größen und Regel mit.
+- **Am PC:** In der Einkaufsliste steht bei solchen Artikeln eine Größenauswahl. Beim Umstellen zieht der Preis der Größe mit.
+- *Artikel zusammenführen* und *Duplizieren* nehmen Größen und Regel mit. Im **CSV-Export/-Import** stehen sie in den Spalten „Weitere Größen“ (z. B. `1 l=12,50 | 1,5 l=21`) und „Größen-Regel“ (`Hauptgröße` oder `Günstigste`). Fehlt die Spalte beim Import, bleiben die Größen, wie sie sind. Ist sie leer, werden die weiteren Größen gelöscht.
+
+## Smarter Einkauf: Angebote vergleichen („kauf da“)
+
+Beispiel Cola: Beim Stammlieferanten kostet die Flasche 1,49 €, Getränke Hans hat diese Woche ein Angebot für 1,09 €. Das Programm rechnet aus, wo du kaufen solltest.
+
+- **Preise eintragen:** Artikel öffnen → *Weitere Angaben* → **Preise je Lieferant & Angebote**. Je Zeile kommen hier der Lieferant, die Größe (falls mehrere), der Preis je Einheit netto (wie der Einkaufspreis), *Angebot ab/bis* und eine Notiz („Prospekt KW 52“) hinein. Ohne „bis“ gilt der Preis dauerhaft. Beim Stammlieferanten gilt ohne Eintrag der Einkaufspreis des Artikels. Oben steht, wer heute am günstigsten ist.
+- **Regeln:**
+  - Ein laufendes Angebot schlägt beim selben Lieferanten den Dauerpreis.
+  - Abgelaufene oder noch nicht begonnene Angebote zählen nicht. „Bis“ gilt einschließlich des Tages.
+  - Verglichen wird dieselbe Größe. Ist eine andere Größe je Liter günstiger, erscheint ein Tipp.
+- **Auf der Liste:** Der Knopf **Smarter Einkauf** zeigt je Position den günstigsten Lieferanten, die Ersparnis und alle bekannten Preise. Häkchen setzen, dann *Ausgewählte übernehmen*: Lieferant und Preis der Position werden umgestellt. Danach bestellst du wie gewohnt je Lieferant.
+- **Versand und Mindestbestellwert** sind berücksichtigt:
+  - Ein Lieferant, der noch nicht auf der Liste steht, wird nur empfohlen, wenn die Ersparnis seine Versandkosten übersteigt.
+  - Wird ein Mindestbestellwert danach nicht erreicht, steht ein Hinweis dabei.
+- Stellst du in der Liste von Hand einen anderen Lieferanten ein, zieht der dort hinterlegte Preis automatisch mit.
+- **Wichtig:** Es gibt **keine automatische Preisabfrage aus dem Internet**. Preise und Angebote (z. B. aus dem Prospekt) trägst du selbst ein. *Duplizieren* und *Artikel zusammenführen* nehmen sie mit.
 
 ## Anmeldungen im Protokoll (mit Gerät)
 
@@ -399,7 +416,7 @@ Damit die Bedienung schlicht bleibt, sind Konfetti, Abzeichen, „Erfolge“ und
 | **MIN/MAX** | Bestellempfehlung, sobald *Ist-Bestand + bereits bestellt ≤ MIN*: auffüllen bis MAX, aufgerundet auf Gebindeschritt und Mindestbestellmenge. Offene Mengen aus allen Listen werden abgezogen (Schutz vor Doppelbestellungen). MAX ist ein Zielwert: Mit Berechtigung darf er überschritten werden, Servicemitarbeiter werden serverseitig begrenzt |
 | **Statusfarben** | 🟢 ausreichend · 🟡 MIN erreicht · 🔴 unter MIN · ⚪ nicht kontrolliert (oder Kontrolle älter als X Tage) · 🔵 Nachbestellung ausgelöst |
 | **Einkaufsmodus** | Touch-optimiert mit großer Checkbox, MIN/MAX, Ist-Bestand und Bestellmenge mit ± sowie automatischer Empfehlung, außerdem „Bestand ausreichend“, „Nicht verfügbar“ und Bemerkung. Zwei Arbeitsweisen: **Schnellauswahl** und **Bestandskontrolle**. Sortierung nach Lagerort, Kategorie oder Lieferant; Suche; Filter (Bedarf, nicht kontrolliert, auf der Liste). Jede Eingabe wird sofort gespeichert; bei Funkloch wird automatisch erneut gesendet. Mit *Enter* springt der Cursor zum nächsten Artikel. **Nicht kontrollierte Artikel werden nie als Bestand 0 behandelt** |
-| **Einkaufslisten** | Positionen hinzufügen und entfernen, Mengen ändern, als eingekauft abhaken. Speichern, abschließen, erneut öffnen, nach Lieferant/Kategorie/Lagerort gruppieren. Doppelte Artikel werden automatisch zusammengeführt (auch ganze Listen). Geschätzte Preise und Gesamtkosten inklusive Versand, Warnung bei Mindestbestellwert, PDF (A4 quer mit Abhak-Kästchen), Bondruck (auch ein Bon je Lieferant) |
+| **Einkaufslisten** | Positionen hinzufügen und entfernen, Mengen ändern, als eingekauft abhaken. Speichern, abschließen, erneut öffnen, nach Lieferant/Kategorie/Lagerort gruppieren. Doppelte Artikel werden automatisch zusammengeführt (auch ganze Listen). Geschätzte Preise und Gesamtkosten inklusive Versand, Warnung bei Mindestbestellwert, PDF (A4 quer mit Abhak-Kästchen), Bondruck (auch ein Bon je Lieferant). **Smarter Einkauf**: Angebote der Lieferanten vergleichen und mit einem Klick dort kaufen, wo es am günstigsten ist |
 | **Status-Workflow** | Entwurf → Einkaufsbereit → Bestellt (Freigabe nur Admin) → Teilweise/Vollständig geliefert → Abgeschlossen; Storniert. Erneutes Öffnen ist möglich |
 | **Wareneingang** | Gelieferte Mengen und tatsächliche Preise erfassen, optional mit MHD. Die Mengen werden dem Bestand zugebucht, Korrekturen sind möglich, der neue Einkaufspreis kann optional übernommen werden |
 | **Lager** | Bestandsübersicht mit Lagerwert, Lagerjournal aller Bewegungen, MHD-Chargen mit Warnung und FIFO-Abbau, Verbrauchsauswertung (Renner, Ladenhüter, Lagerwert-Verlauf), MIN/MAX-Vorschläge aus dem Verbrauch |
@@ -493,7 +510,7 @@ windows/               Update-Datei, Installer-Ergänzungen
 npm install
 npm start                 # Programmfenster öffnen (Electron)
 npm run server            # nur Kern ohne Fenster: http://localhost:8080
-npm test                  # 114 Tests: Gerät im Anmelde-Protokoll, Flaschengrößen, Artikel zweier Geräte zusammenführen, Nachfüllen (Housekeeping), Zertifikate fürs Handy, Abgleich zwischen zwei Geräten, WLAN per https, Artikel zurücksetzen, Sammeländerung/Bestellart, Gebinde-Aufteilung, Handy mit PC-Liste koppeln, Getränke-Katalog/Fass-Portionen/Gebinde, Artikel schnell anlegen, Handy-Einkauf, Bestellen je Lieferant, Runden, Berechnungen, Lager/MHD/Verbrauch, Bestandsbuchungen, Rechte, Druck (simulierte Drucker), PDF, Sicherung
+npm test                  # 120 Tests: Smarter Einkauf (Angebote je Lieferant, Versand, Mindestbestellwert), Größen in Liste/CSV/Duplikat, Gerät im Anmelde-Protokoll, Flaschengrößen, Artikel zweier Geräte zusammenführen, Nachfüllen (Housekeeping), Zertifikate fürs Handy, Abgleich zwischen zwei Geräten, WLAN per https, Artikel zurücksetzen, Sammeländerung/Bestellart, Gebinde-Aufteilung, Handy mit PC-Liste koppeln, Getränke-Katalog/Fass-Portionen/Gebinde, Artikel schnell anlegen, Handy-Einkauf, Bestellen je Lieferant, Runden, Berechnungen, Lager/MHD/Verbrauch, Bestandsbuchungen, Rechte, Druck (simulierte Drucker), PDF, Sicherung
 npm run build:win         # → dist-app/EK-Service-Setup-<Version>.exe (Installer, unter Windows bauen)
 npm run build:portable    # → dist-app/EK-Service-Programm-<Version>.zip (Programmordner, baubar unter Windows/Linux)
 node scripts/make-icon.js # Programmsymbol assets/icon.ico aus assets/icon.svg neu erzeugen (benötigt Playwright)
