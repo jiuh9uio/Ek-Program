@@ -723,3 +723,11 @@ input:focus, select:focus, textarea:focus { background: #fff; }
 .size-sel { height: 34px; min-height: 34px; padding: 2px 8px; font-size: .9rem; }
 .per-sel { margin-top: 4px; height: 32px; min-height: 32px; padding: 2px 6px; font-size: .82rem; }
 .per-hint { display: block; text-align: right; }
+
+/* ---------- Lieferscheine ---------- */
+tr.clickable { cursor: pointer; }
+.dn-head { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.dn-table input[data-f="name"] { width: 100%; min-width: 160px; }
+.dn-table td small { display: block; }
+.dn-unit { width: 110px; }
+.pick-row { width: 100%; text-align: left; background: var(--surface); cursor: pointer; font: inherit; color: inherit; }

@@ -441,4 +441,30 @@ module.exports = [
   );
   CREATE INDEX idx_supplier_prices_article ON supplier_prices(article_id);
   `,
+  // ---------- Migration 15: Lieferscheine (z. B. Bierfässer: neu erhalten / Leergut zurück) ----------
+  // Nur ein Formular zum Ausfüllen und Drucken – bucht keinen Bestand.
+  `
+  CREATE TABLE delivery_notes (
+    id            INTEGER PRIMARY KEY,
+    number        TEXT NOT NULL UNIQUE,
+    date          TEXT NOT NULL,
+    supplier_id   INTEGER REFERENCES suppliers(id) ON DELETE SET NULL,
+    supplier_name TEXT,
+    note          TEXT,
+    created_by    INTEGER REFERENCES users(id),
+    created_at    TEXT NOT NULL,
+    updated_at    TEXT NOT NULL
+  );
+  CREATE TABLE delivery_note_items (
+    id          INTEGER PRIMARY KEY,
+    note_id     INTEGER NOT NULL REFERENCES delivery_notes(id) ON DELETE CASCADE,
+    article_id  INTEGER REFERENCES articles(id) ON DELETE SET NULL,
+    name        TEXT NOT NULL,
+    unit        TEXT,
+    qty_in      REAL NOT NULL DEFAULT 0 CHECK (qty_in >= 0),
+    qty_out     REAL NOT NULL DEFAULT 0 CHECK (qty_out >= 0),
+    sort_order  INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE INDEX idx_dn_items ON delivery_note_items(note_id);
+  `,
 ];

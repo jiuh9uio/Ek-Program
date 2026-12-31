@@ -175,6 +175,15 @@ Wurden auf beiden Geräten neue Artikel angelegt, ohne dazwischen abzugleichen, 
 - Strichcodes vom Hersteller (EAN), die auf dem anderen Gerät schon zu einem anderen Artikel gehören, werden nicht übernommen, nur gemeldet.
 - Vorher wird auf beiden Geräten automatisch gesichert. Beide Geräte brauchen mindestens Version 1.5.57.
 
+## Lieferscheine (z. B. Bierfässer)
+
+Unter **Einkaufen → Lieferscheine** gibt es ein einfaches Formular zum Ausdrucken: Wie viele **neue Fässer** sind gekommen, wie viel **Leergut** ging zurück?
+
+- **Neuer Lieferschein:** Datum und Lieferant (aus der Liste oder frei eingetragen, z. B. „Brauerei …“) angeben. Positionen kommen über *Artikel hinzufügen* (Fässer stehen oben) oder als *Eigener Posten* (z. B. „CO2-Flasche 10 kg“) dazu. Je Position gibt es „Neu erhalten“ und „Leergut zurück“ mit −/+. Unten stehen die Summen.
+- Ein neuer Lieferschein übernimmt die Positionen des letzten, mit Menge 0. Du musst nur noch die Zahlen eintragen.
+- **Drucken:** *A4 drucken* (Formular mit Unterschriftsfeldern „Übergeben“ und „Erhalten“) oder *Bon* auf dem Bondrucker. Jeder Lieferschein bekommt eine Nummer (LS-00001 …) und lässt sich später wieder öffnen, ändern und nachdrucken.
+- Der Lieferschein ist nur ein Formular: Er **verändert keinen Bestand**.
+
 ## Mehrere Flaschengrößen je Artikel (Aperol, Lillet …)
 
 Manche Ware gibt es im Laden in mehreren Größen, z. B. Aperol 0,7 / 1 / 1,5 l. Der Artikel und sein QR-Code bleiben **einer**, die Größe wählst du erst beim Einkauf.
@@ -510,7 +519,7 @@ windows/               Update-Datei, Installer-Ergänzungen
 npm install
 npm start                 # Programmfenster öffnen (Electron)
 npm run server            # nur Kern ohne Fenster: http://localhost:8080
-npm test                  # 120 Tests: Smarter Einkauf (Angebote je Lieferant, Versand, Mindestbestellwert), Größen in Liste/CSV/Duplikat, Gerät im Anmelde-Protokoll, Flaschengrößen, Artikel zweier Geräte zusammenführen, Nachfüllen (Housekeeping), Zertifikate fürs Handy, Abgleich zwischen zwei Geräten, WLAN per https, Artikel zurücksetzen, Sammeländerung/Bestellart, Gebinde-Aufteilung, Handy mit PC-Liste koppeln, Getränke-Katalog/Fass-Portionen/Gebinde, Artikel schnell anlegen, Handy-Einkauf, Bestellen je Lieferant, Runden, Berechnungen, Lager/MHD/Verbrauch, Bestandsbuchungen, Rechte, Druck (simulierte Drucker), PDF, Sicherung
+npm test                  # 121 Tests: Lieferscheine, Smarter Einkauf (Angebote je Lieferant, Versand, Mindestbestellwert), Größen in Liste/CSV/Duplikat, Gerät im Anmelde-Protokoll, Flaschengrößen, Artikel zweier Geräte zusammenführen, Nachfüllen (Housekeeping), Zertifikate fürs Handy, Abgleich zwischen zwei Geräten, WLAN per https, Artikel zurücksetzen, Sammeländerung/Bestellart, Gebinde-Aufteilung, Handy mit PC-Liste koppeln, Getränke-Katalog/Fass-Portionen/Gebinde, Artikel schnell anlegen, Handy-Einkauf, Bestellen je Lieferant, Runden, Berechnungen, Lager/MHD/Verbrauch, Bestandsbuchungen, Rechte, Druck (simulierte Drucker), PDF, Sicherung
 npm run build:win         # → dist-app/EK-Service-Setup-<Version>.exe (Installer, unter Windows bauen)
 npm run build:portable    # → dist-app/EK-Service-Programm-<Version>.zip (Programmordner, baubar unter Windows/Linux)
 node scripts/make-icon.js # Programmsymbol assets/icon.ico aus assets/icon.svg neu erzeugen (benötigt Playwright)

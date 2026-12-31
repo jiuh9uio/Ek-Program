@@ -12,6 +12,7 @@ const VIEWS = {
   lists: { label: 'Einkaufslisten', group: 'shop', load: () => import('./views/lists.js') },
   count: { label: 'Zählungen', group: 'shop', load: () => import('./views/count.js'), perm: ['stock.count'] },
   mode: { label: 'Schnellmodus', group: 'shop', load: () => import('./views/mode.js'), perm: ['stock.count', 'list.create'] },
+  delivery: { label: 'Lieferscheine', group: 'shop', load: () => import('./views/deliverynotes.js'), perm: ['list.create', 'goods.receive', 'print'] },
   articles: { label: 'Artikel', icon: 'package', load: () => import('./views/articles.js') },
   stock: { label: 'Bestand', group: 'store', feature: 'warehouse', load: () => import('./views/warehouse.js').then((m) => ({ render: m.renderStock })), perm: ['stock.count'] },
   journal: { label: 'Journal', group: 'store', feature: 'warehouse', load: () => import('./views/warehouse.js').then((m) => ({ render: m.renderJournal })), perm: ['stock.count'] },
