@@ -53,7 +53,9 @@ function suggest(i, counted) {
   if (counted === null || !(i.max_stock > 0) || i.unavailable_since) return 0;
   const eff = counted + (i.on_order || 0);
   if (eff > i.min_stock + 1e-9) return 0;
-  const step = i.step > 0 ? i.step : (i.order_step > 0 ? i.order_step : 1);
+  // Fässer nur ganz (Zähleinheit Glas, Bestelleinheit Fass à n Gläser)
+  const keg = i.order_unit_name === 'Fass' && Number(i.units_per_order) > 1;
+  const step = keg ? Number(i.units_per_order) : i.step > 0 ? i.step : (i.order_step > 0 ? i.order_step : 1);
   let q = Math.ceil((i.max_stock - eff) / step - 1e-9) * step;
   if (q <= 0) return 0;
   if (i.min_order_qty > 0 && q < i.min_order_qty) q = Math.ceil(i.min_order_qty / step - 1e-9) * step;

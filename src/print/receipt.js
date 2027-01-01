@@ -69,9 +69,18 @@ function unitLabel(qty, unit, plural) {
 }
 
 /** Menge in Bestelleinheit, falls hinterlegt: { main: '2 Kartons', base: '12 Flaschen' | null } */
+/** Fässer werden nur ganz gekauft: angebrochene Menge (in Gläsern gezählt) auf volle Fässer aufrunden, mindestens 1. */
+function kegCount(qty, i) {
+  const upo = Number(i.units_per_order) || 1;
+  if (i.order_unit_name !== 'Fass' || !(upo > 1)) return null;
+  return Math.max(1, Math.ceil(Number(qty) / upo - 1e-6));
+}
+
 function orderQty(qty, i) {
   const base = `${fmtQty(qty)} ${unitLabel(qty, i.unit_name, i.unit_plural)}`.trim();
   const upo = Number(i.units_per_order) || 1;
+  const kegs = kegCount(qty, i);
+  if (kegs !== null) return { main: `${kegs} ${kegs === 1 ? 'Fass' : (i.order_unit_plural || 'Fässer')}`, base: null };
   const sp = packSplit(qty, i);
   if (sp) return sp.packs ? { main: mixedText(qty, i), base: `= ${base}` } : { main: base, base: null };
   if (upo > 1 && i.order_unit_name) {
@@ -120,6 +129,7 @@ function buildListDoc(list, opts = {}) {
   if (list.note) wrap('Hinweis: ' + list.note, W).forEach((l) => line(l));
 
   let estTotal = 0;
+  const oneSupplier = new Set(items.map((i) => i.supplier_id || 0)).size <= 1; // Lieferant nicht bei jeder Zeile wiederholen
   for (const g of sorted) {
     line('');
     wrap(g.name.toUpperCase(), W).forEach((l) => line(l, { bold: true }));
@@ -131,8 +141,9 @@ function buildListDoc(list, opts = {}) {
       const extra = [];
       if (oq.base) extra.push(oq.base);
       if (i.is_free) extra.push('Sonderwunsch');
-      if (i.pack_size) extra.push(i.pack_size);
-      if (groupBy !== 'supplier' && !opts.supplierName && i.supplier_name) extra.push(i.supplier_name);
+      // Gebindegröße nur, wenn sie nicht schon im Namen steht (z. B. „Pils Fass 50 l“)
+      if (i.pack_size && !normalizeText(i.article_name).toLowerCase().includes(normalizeText(i.pack_size).toLowerCase())) extra.push(i.pack_size);
+      if (groupBy !== 'supplier' && !opts.supplierName && i.supplier_name && !oneSupplier) extra.push(i.supplier_name);
       if (opts.showPrices) extra.push(`ca. ${(qty * i.unit_price_est).toFixed(2).replace('.', ',')} EUR`);
       if (extra.length) wrap(extra.join(' | '), W - 4).forEach((l) => line('    ' + l));
       if (i.note) wrap('! ' + i.note, W - 4).forEach((l) => line('    ' + l));
@@ -299,4 +310,4 @@ function toText(doc, width = 48) {
   }).join('\n');
 }
 
-module.exports = { orderQty, buildListDoc, buildTestDoc, toEscPos, toEposXml, toText, encodeText, wrap, itemLines, fmtQty, unitLabel, normalizeText, fmtDate, fmtDateTime, CODEPAGES };
+module.exports = { kegCount, orderQty, buildListDoc, buildTestDoc, toEscPos, toEposXml, toText, encodeText, wrap, itemLines, fmtQty, unitLabel, normalizeText, fmtDate, fmtDateTime, CODEPAGES };

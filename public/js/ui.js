@@ -176,6 +176,11 @@ export function emptyState(text, icon = 'inbox') { return `<div class="empty"><d
 export function orderText(qty, a) {
   const upo = Number(a.units_per_order) || 1;
   const baseTxt = `${fmtQty(qty)} ${unitFor(qty, a.unit_name, a.unit_plural)}`.trim();
+  // Fässer werden nur ganz gekauft: auf volle Fässer aufrunden, keine Gläser-Umrechnung
+  if (upo > 1 && a.order_unit_name === 'Fass') {
+    const k = Math.max(1, Math.ceil(Number(qty) / upo - 1e-6));
+    return { n: k, upo, keg: true, main: `${k} ${k === 1 ? 'Fass' : (a.order_unit_plural || 'Fässer')}`, base: '', unit: (x) => unitFor(x, 'Fass', a.order_unit_plural || 'Fässer') };
+  }
   if (upo > 1 && a.order_unit_name) {
     const n = Math.round((Number(qty) / upo) * 1000) / 1000;
     // angebrochenes Gebinde: „1 Karton + 2 Flaschen“ statt „1,333 Kartons“ (Fässer bleiben „1,5 Fässer“)
