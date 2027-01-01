@@ -39,10 +39,13 @@ export async function newListWizard() {
         </div>
         <label class="field"><span>Bezeichnung (optional)</span><input name="title" placeholder="z. B. Wocheneinkauf"></label>
         ${counting ? `<div class="count-opts">
-          <div class="field"><span>Welche Lagerorte zählen? <button type="button" class="link-btn" data-all="loc">alle/keine</button></span><div class="chip-checks">${chips(locs, 'loc')}</div></div>
-          <div class="field"><span>Welche Kategorien? <button type="button" class="link-btn" data-all="cat">alle/keine</button></span><div class="chip-checks">${chips(cats, 'cat')}</div></div>
+          <div class="loc-cat">
+          <p class="muted small">Optional – nichts ändern heißt: alles. Bei gewähltem Lieferanten werden einfach alle seine Artikel durchgegangen.</p>
+          <div class="field"><span>Nur bestimmte Lagerorte? <button type="button" class="link-btn" data-all="loc">alle/keine</button></span><div class="chip-checks">${chips(locs, 'loc')}</div></div>
+          <div class="field"><span>Nur bestimmte Kategorien? <button type="button" class="link-btn" data-all="cat">alle/keine</button></span><div class="chip-checks">${chips(cats, 'cat')}</div></div>
+          </div>
           <label class="check"><input type="checkbox" name="only_due"> Nur fällige Artikel (nicht aktuell gezählt oder knapp)</label>
-          <label class="check"><input type="checkbox" name="only_minmax" checked> Nur Artikel mit hinterlegtem MIN/MAX</label>
+          <label class="check"><input type="checkbox" name="only_minmax"> Nur Artikel mit hinterlegtem MIN/MAX</label>
           <button type="button" class="btn" id="save-round">${icon('star')} Diese Auswahl als feste Runde speichern</button>
         </div>` : ''}
       </details>
@@ -53,7 +56,7 @@ export async function newListWizard() {
         const f = mm.body.querySelector('#wf');
         if (mode === 'count') {
           const sel = (n) => [...f.querySelectorAll(`input[name=${n}]`)];
-          const pick = (n) => { const all = sel(n); const on = all.filter((x) => x.checked).map((x) => Number(x.value)); if (!on.length) throw new Error('Bitte mindestens einen Lagerort und eine Kategorie wählen.'); return on.length === all.length ? [] : on; };
+          const pick = (n) => { const all = sel(n); const on = all.filter((x) => x.checked).map((x) => Number(x.value)); return !on.length || on.length === all.length ? [] : on; }; // nichts gewählt = alles
           const c = await post('/api/counts', { title: f.title.value, ...selection(f, pick) });
           toast(`Zählung ${c.number} gestartet – ${c.items.length} Artikel.`, 'success');
           navigate(`/count/${c.id}`);
@@ -67,7 +70,8 @@ export async function newListWizard() {
   });
   function selection(f, pick) {
     const supId = Number(f.querySelector('input[name=sup]:checked')?.value) || null;
-    return { supplier_ids: supId ? [supId] : [], location_ids: pick('loc'), category_ids: pick('cat'), only_due: f.only_due.checked, only_minmax: f.only_minmax.checked };
+    // Lieferant gewählt → einfach alle seine Artikel durchgehen, Lagerorte/Kategorien spielen keine Rolle
+    return { supplier_ids: supId ? [supId] : [], location_ids: supId ? [] : pick('loc'), category_ids: supId ? [] : pick('cat'), only_due: f.only_due.checked, only_minmax: f.only_minmax.checked };
   }
   m.body.querySelector('#phone-start')?.addEventListener('click', async (e) => {
     e.currentTarget.disabled = true;
@@ -89,7 +93,7 @@ export async function newListWizard() {
     const f = m.body.querySelector('#wf');
     try {
       const sel = (n) => [...f.querySelectorAll(`input[name=${n}]`)];
-      const pick = (n) => { const all = sel(n); const on = all.filter((x) => x.checked).map((x) => Number(x.value)); if (!on.length) throw new Error('Bitte mindestens einen Lagerort und eine Kategorie wählen.'); return on.length === all.length ? [] : on; };
+      const pick = (n) => { const all = sel(n); const on = all.filter((x) => x.checked).map((x) => Number(x.value)); return !on.length || on.length === all.length ? [] : on; }; // nichts gewählt = alles
       const data = selection(f, pick);
       const name = await promptDialog('Wie soll die Runde heißen? (z. B. Service, Bar, Getränke Huber)', { title: 'Feste Einkaufsrunde', value: f.title.value, ok: 'Speichern' });
       if (!name) return;
@@ -97,7 +101,11 @@ export async function newListWizard() {
       toast(`Runde „${name}“ gespeichert – sie steht jetzt auf der Startseite.`, 'success');
     } catch (e) { toast(e.message, 'error'); }
   });
-  const sync = () => { const c = m.body.querySelector('.count-opts'); if (c) c.hidden = m.body.querySelector('input[name=mode]:checked').value !== 'count'; };
+  const sync = () => {
+    const c = m.body.querySelector('.count-opts'); if (c) c.hidden = m.body.querySelector('input[name=mode]:checked').value !== 'count';
+    const lc = m.body.querySelector('.loc-cat'); if (lc) lc.hidden = !!Number(m.body.querySelector('input[name=sup]:checked')?.value);
+  };
+  m.body.querySelectorAll('input[name=sup]').forEach((r) => r.addEventListener('change', sync));
   m.body.querySelectorAll('input[name=mode]').forEach((r) => r.addEventListener('change', sync));
   m.body.querySelectorAll('[data-all]').forEach((b) => b.addEventListener('click', () => {
     const boxes = [...m.body.querySelectorAll(`input[name=${b.dataset.all}]`)];

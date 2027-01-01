@@ -53,7 +53,7 @@ Die Daten bleiben bei Updates und auch beim Deinstallieren erhalten.
 
 Der Ablauf funktioniert wie in Inventursystemen großer Firmen:
 
-1. Auf der Startseite **„🛒 Einkauf starten“** antippen und bei **„Wo kaufst du ein?“** den Einkaufsort antippen, z. B. *Großmarkt* (oder *Überall*), dann **„Los geht’s“**. Unter *Weitere Optionen* lassen sich Lagerorte und Kategorien eingrenzen oder eine Liste ohne Zählen anlegen.
+1. Auf der Startseite **„🛒 Einkauf starten“** antippen und bei **„Wo kaufst du ein?“** den Einkaufsort antippen, z. B. *Großmarkt* (oder *Überall*), dann **„Los geht’s“**. Mit einem gewählten Lieferanten gehst du einfach **alle seine Artikel** durch. Lagerort, Kategorie und MIN/MAX spielen dann keine Rolle. Unter *Weitere Optionen* kannst du bei *Überall* optional Lagerorte und Kategorien eingrenzen (nichts ändern heißt alles) oder eine Liste ohne Zählen anlegen.
 2. Das System legt einen **Zählbeleg** (z. B. `INV-00001`) und eine leere **Einkaufsliste** (z. B. `EK-00002`) an.
 3. Es führt dich in Laufwegreihenfolge Artikel für Artikel durchs Lager: *„Coca-Cola 0,2 l – Wie viele Kästen sind noch da?“*
 4. Du tippst die Menge über den großen Ziffernblock ein, z. B. **2**. Das System zeigt sofort: **„🛒 Nachkaufen: 8 Kästen (auffüllen bis MAX 10)“**.
