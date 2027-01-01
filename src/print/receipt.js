@@ -69,18 +69,23 @@ function unitLabel(qty, unit, plural) {
 }
 
 /** Menge in Bestelleinheit, falls hinterlegt: { main: '2 Kartons', base: '12 Flaschen' | null } */
-/** Fässer werden nur ganz gekauft: angebrochene Menge (in Gläsern gezählt) auf volle Fässer aufrunden, mindestens 1. */
+/** Fass-Artikel (gezählt in Gläsern, bestellt in Fässern): Anzahl ganzer Fässer – oder null, wenn die Menge kein
+ *  Vielfaches eines Fasses ist. Es wird nie auf- oder abgerundet: Menge × EK netto muss immer die Summe ergeben. */
 function kegCount(qty, i) {
   const upo = Number(i.units_per_order) || 1;
   if (i.order_unit_name !== 'Fass' || !(upo > 1)) return null;
-  return Math.max(1, Math.ceil(Number(qty) / upo - 1e-6));
+  const n = Number(qty) / upo;
+  return n > 0 && Math.abs(n - Math.round(n)) < 1e-6 ? Math.round(n) : null;
 }
 
 function orderQty(qty, i) {
   const base = `${fmtQty(qty)} ${unitLabel(qty, i.unit_name, i.unit_plural)}`.trim();
   const upo = Number(i.units_per_order) || 1;
-  const kegs = kegCount(qty, i);
-  if (kegs !== null) return { main: `${kegs} ${kegs === 1 ? 'Fass' : (i.order_unit_plural || 'Fässer')}`, base: null };
+  if (i.order_unit_name === 'Fass' && upo > 1) {
+    // ganze Fässer → „2 Fässer“; sonst die echte Menge in der Zähleinheit (keine „0,033 Fässer“)
+    const kegs = kegCount(qty, i);
+    return { main: kegs !== null ? `${kegs} ${kegs === 1 ? 'Fass' : (i.order_unit_plural || 'Fässer')}` : base, base: null };
+  }
   const sp = packSplit(qty, i);
   if (sp) return sp.packs ? { main: mixedText(qty, i), base: `= ${base}` } : { main: base, base: null };
   if (upo > 1 && i.order_unit_name) {

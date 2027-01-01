@@ -69,15 +69,18 @@ test('Lieferschein anlegen, ändern, Vorlage für den nächsten, löschen', asyn
   assert.equal(db.get('SELECT COUNT(*) AS n FROM delivery_note_items WHERE note_id = ?', dn.id).n, 0);
 });
 
-test('Einkaufsbon: Fässer nur ganz, ohne Gläser-Umrechnung und ohne doppelten Lieferanten', () => {
+test('Einkaufsbon: Fässer ohne Kauderwelsch, Menge passt immer zur Summe', () => {
+  const keg = (name, qty, upo, ps, price) => ({ article_name: name, qty, unit_name: 'Glas 0,5 l', unit_plural: 'Gläser 0,5 l', order_unit_name: 'Fass', order_unit_plural: 'Fässer', units_per_order: upo, pack_size: ps, supplier_id: 7, supplier_name: 'Tippner Bier', category_name: 'Bier', unit_price_est: price });
   const list = { number: 'EK-1', title: '', note: null, items: [
-    { article_name: 'Tippner Hefeweizen Fass 30 l', qty: 2, unit_name: 'Glas 0,5 l', unit_plural: 'Gläser 0,5 l', order_unit_name: 'Fass', order_unit_plural: 'Fässer', units_per_order: 60, pack_size: '30 l', supplier_id: 7, supplier_name: 'Tippner Bier', category_name: 'Bier', unit_price_est: 1 },
-    { article_name: 'Tippner Pils Fass 50 l', qty: 250, unit_name: 'Glas 0,5 l', unit_plural: 'Gläser 0,5 l', order_unit_name: 'Fass', order_unit_plural: 'Fässer', units_per_order: 100, pack_size: '50 l', supplier_id: 7, supplier_name: 'Tippner Bier', category_name: 'Bier', unit_price_est: 1 },
+    keg('Tippner Hefeweizen Fass 30 l', 2, 60, '30 l', 40), // angebrochen → echte Menge, nicht „1 Fass“
+    keg('Tippner Pils Fass 50 l', 200, 100, '50 l', 0.55), // ganze Fässer
   ] };
-  const text = receipt.toText(receipt.buildListDoc(list, { width: 48 }), 48);
-  assert.match(text, /Tippner Hefeweizen Fass 30 l\s+1 Fass\n/);
-  assert.match(text, /Tippner Pils Fass 50 l\s+3 Fässer\n/);
-  assert.doesNotMatch(text, /Gläser|0,033|\| 30 l|Tippner Bier\n/);
+  const text = receipt.toText(receipt.buildListDoc(list, { width: 48, showPrices: true }), 48);
+  assert.match(text, /Tippner Hefeweizen Fass 30 l\s+2 Gläser 0,5 l\n/);
+  assert.match(text, /ca\. 80,00 EUR/);
+  assert.match(text, /Tippner Pils Fass 50 l\s+2 Fässer\n/);
+  assert.doesNotMatch(text, /0,033|\| 30 l|Tippner Bier\n|1 Fass\n/);
   assert.equal(receipt.kegCount(60, list.items[0]), 1);
-  assert.equal(receipt.kegCount(61, list.items[0]), 2);
+  assert.equal(receipt.kegCount(61, list.items[0]), null);
+  assert.equal(receipt.kegCount(2, list.items[0]), null);
 });

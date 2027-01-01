@@ -191,9 +191,11 @@ function listPdf(list, { company = '', groupBy = 'supplier', userName = '', show
       const upo = Number(i.units_per_order) || 1;
       const mixed = mixedText(i.qty, i); // z. B. 8 Flaschen bei Karton à 6 → in Flaschen, Hinweis „1 Karton + 2 Flaschen“
       const inOrder = upo > 1 && i.order_unit_name && !mixed;
-      const keg = i.order_unit_name === 'Fass' && upo > 1; // Fässer: nur ganze, ohne Gläser-Umrechnung
-      const q = keg ? Math.max(1, Math.ceil(i.qty / upo - 1e-6)) : inOrder ? Math.round((i.qty / upo) * 1000) / 1000 : i.qty;
-      const unit = keg ? (q === 1 ? 'Fass' : (i.order_unit_plural || 'Fässer')) : inOrder ? (Math.abs(q - 1) < 1e-9 ? i.order_unit_name : (i.order_unit_plural || i.order_unit_name)) + ` (${qtyFmt(i.qty)})` : (Math.abs(i.qty - 1) < 1e-9 ? i.unit_name : (i.unit_plural || i.unit_name)) + (mixed && packSplit(i.qty, i).packs ? ` (${mixed})` : '');
+      // Fässer: ganze Fässer als „2 Fässer“, sonst echte Menge in der Zähleinheit (nie runden – Menge × EK = Summe)
+      const kegN = i.order_unit_name === 'Fass' && upo > 1 && Math.abs(i.qty / upo - Math.round(i.qty / upo)) < 1e-6 && i.qty > 0 ? Math.round(i.qty / upo) : null;
+      const kegPart = i.order_unit_name === 'Fass' && upo > 1 && kegN === null;
+      const q = kegN !== null ? kegN : kegPart ? i.qty : inOrder ? Math.round((i.qty / upo) * 1000) / 1000 : i.qty;
+      const unit = kegN !== null ? (kegN === 1 ? 'Fass' : (i.order_unit_plural || 'Fässer')) : kegPart ? (Math.abs(i.qty - 1) < 1e-9 ? i.unit_name : (i.unit_plural || i.unit_name)) : inOrder ? (Math.abs(q - 1) < 1e-9 ? i.order_unit_name : (i.order_unit_plural || i.order_unit_name)) + ` (${qtyFmt(i.qty)})` : (Math.abs(i.qty - 1) < 1e-9 ? i.unit_name : (i.unit_plural || i.unit_name)) + (mixed && packSplit(i.qty, i).packs ? ` (${mixed})` : '');
       const vals = {
         name: i.article_name, qty: qtyFmt(q), unit: unit || '', pack: i.pack_size || '', supplier: i.supplier_name || '',
         location: i.location_name || '', price: eur(i.unit_price_est), total: eur(i.est_total), note: '',
